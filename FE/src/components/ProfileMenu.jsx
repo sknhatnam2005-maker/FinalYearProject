@@ -1,8 +1,14 @@
 import React from "react";
-import { User, Settings, LogOut } from "lucide-react";
+import { User, Settings, LogOut, Sun, Moon, Monitor } from "lucide-react";
 import { C } from "../constants";
 
-export default function ProfileMenu({ onClose, onViewProfile, onLogout }) {
+const THEMES = [
+  { key: "light", label: "Sáng", icon: Sun },
+  { key: "dark", label: "Tối", icon: Moon },
+  { key: "system", label: "Hệ thống", icon: Monitor },
+];
+
+export default function ProfileMenu({ onClose, onViewProfile, onLogout, theme, onThemeChange }) {
   const items = [
     { icon: User, label: "Trang cá nhân", onClick: onViewProfile },
     { icon: Settings, label: "Cài đặt", onClick: onClose },
@@ -18,6 +24,28 @@ export default function ProfileMenu({ onClose, onViewProfile, onLogout }) {
             <span className="text-sm">{item.label}</span>
           </button>
         ))}
+        <div className="px-4 pt-2 pb-2.5 mt-1" style={{ borderTop: `1px solid ${C.line}` }}>
+          <div className="text-[10.5px] font-semibold uppercase tracking-wide mb-1.5" style={{ color: C.mute, fontFamily: "'IBM Plex Mono', monospace" }}>
+            Giao diện
+          </div>
+          <div className="grid grid-cols-3 gap-1 p-0.5 rounded-xl" style={{ background: C.paper }}>
+            {THEMES.map((t) => (
+              <button
+                key={t.key}
+                onClick={() => onThemeChange(t.key)}
+                className="flex flex-col items-center gap-0.5 py-1.5 rounded-lg text-[11px] font-medium"
+                style={{
+                  fontFamily: "'Inter', sans-serif",
+                  background: theme === t.key ? C.card : "transparent",
+                  color: theme === t.key ? C.ink : C.mute,
+                  boxShadow: theme === t.key ? "0 1px 3px rgba(0,0,0,0.15)" : "none",
+                }}
+              >
+                <t.icon size={15} /> {t.label}
+              </button>
+            ))}
+          </div>
+        </div>
       </div>
     </>
   );

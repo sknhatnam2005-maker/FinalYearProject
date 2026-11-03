@@ -13,16 +13,34 @@ import Post from "./models/Post.js";
 import Comment from "./models/Comment.js";
 import Like from "./models/Like.js";
 import Follow from "./models/Follow.js";
-import Group from "./models/Group.js";
 import Message from "./models/Message.js";
 import Notification from "./models/Notification.js";
 import Friendship from "./models/Friendship.js";
 import Subject, { normalizeText } from "./models/Subject.js";
 import { seedSubjects } from "./seedSubjects.js";
 import { checkSubject } from "./subjectClassifier.js";
+import { findSimilarQuestions } from "./duplicates.js";
 import { registerLiveRoutes } from "./live.js";
 import { registerGoogleAuth } from "./googleAuth.js";
+import { checkEmailDomain, emailVerificationEnabled, verifiedEmailOf, registerEmailVerifyRoutes } from "./emailVerify.js";
 import { parseMedia, mediaLabel, registerGifRoutes } from "./media.js";
+import { applyReaction } from "./reactions.js";
+import { registerBookmarkRoutes, backfillBookmarkSubjects, keepNotesOfDeletedPost } from "./bookmarks.js";
+import { registerSearchRoutes, backfillPostSearch } from "./search.js";
+import { parsePoll, registerPollRoutes } from "./polls.js";
+import ChatGroup from "./models/ChatGroup.js";
+import { registerChatGroupRoutes, groupConversations, groupUnreadCount } from "./chatGroups.js";
+import { registerCallRoutes } from "./calls.js";
+import { registerGroupCallRoutes } from "./groupCalls.js";
+import { registerFocusRoutes } from "./focus.js";
+import { registerDeckRoutes, ensureProgress } from "./decks.js";
+import { registerSrsRoutes, startSrsReminders, migrateLeitner } from "./srs.js";
+import { registerQuizRoutes, detachQuizzes } from "./quizzes.js";
+import { registerReportRoutes, seedModerators } from "./reports.js";
+import { registerVoteRoutes, attachMyVotes, byScore } from "./votes.js";
+import CommentVote from "./models/CommentVote.js";
+import { registerReputationRoutes, refreshReputation, answererPairs, rebuildReputation, repByAuthor, POINTS } from "./reputation.js";
+import { HIDDEN_STATUSES } from "./models/Moderation.js";
 import { findProfanity, profanityMessage, maskProfanity } from "./profanity.js";
 
 const app = express();
@@ -31,6 +49,12 @@ app.use(express.json({ limit: "5mb" }));
 
 await connectDB();
 await seedSubjects();
+await seedModerators();
+await rebuildReputation();
+await backfillPostSearch();
+await migrateLeitner();
+await backfillBookmarkSubjects();
+startSrsReminders();
 
 // ---------- Auth ----------
 
@@ -68,12 +92,51 @@ function selfUser(user) {
   return { ...rest, id: user._id };
 }
 
+// Email so sánh không phân biệt hoa/thường ("Nam@Gmail.com" và "nam@gmail.com" là một)
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const normalizeEmail = (email) => String(email || "").trim().toLowerCase();
+const emailQuery = (email) => ({ email: new RegExp(`^${escapeRegex(email)}$`, "i") });
+
+// Kiểm tra trước khi đăng ký (FE gọi khi đang gõ ở bước 1): email / username đã có người dùng chưa
+app.get("/api/auth/check", async (req, res) => {
+  const result = {};
+  if (req.query.email !== undefined) {
+    const email = normalizeEmail(req.query.email);
+    if (!EMAIL_RE.test(email)) result.email = { valid: false };
+    else {
+      const user = await User.findOne(emailQuery(email)).select("passwordHash");
+      // google: tài khoản chỉ đăng nhập bằng Google → FE gợi ý bấm nút Google
+      result.email = { valid: true, taken: !!user, google: !!user && !user.passwordHash };
+      // Tên miền không nhận thư / email dùng một lần / gõ nhầm tên miền (chỉ cần kiểm tra khi chưa có ai dùng)
+      if (!user) {
+        const domain = await checkEmailDomain(email);
+        Object.assign(result.email, { domainOk: domain.ok, reason: domain.reason, suggestion: domain.suggestion, mailbox: domain.mailbox });
+      }
+    }
+  }
+  if (req.query.handle !== undefined) {
+    const handle = normalizeHandle(req.query.handle);
+    result.handle = HANDLE_RE.test(handle) ? { valid: true, taken: !!(await User.exists(handleQuery(handle))) } : { valid: false };
+  }
+  res.json(result);
+});
+
+registerEmailVerifyRoutes(app, { normalizeEmail, emailQuery, EMAIL_RE, generateToken, selfUser });
+
 app.post("/api/auth/register", async (req, res) => {
   try {
-    const { name, email, password } = req.body;
+    const { name, password } = req.body;
+    const email = normalizeEmail(req.body.email);
     const handle = normalizeHandle(req.body.handle);
     if (!name || !handle || !email || !password) {
       return res.status(400).json({ message: "Vui lòng điền đầy đủ thông tin" });
+    }
+    if (!EMAIL_RE.test(email)) return res.status(400).json({ message: "Email không hợp lệ" });
+    const domain = await checkEmailDomain(email);
+    if (!domain.ok) return res.status(400).json({ message: domain.reason });
+    // Đã bật gửi mã thì phải có token chứng minh đã nhập đúng mã gửi về chính email này
+    if (emailVerificationEnabled() && verifiedEmailOf(req.body.emailToken) !== email) {
+      return res.status(400).json({ message: "Vui lòng xác nhận email bằng mã đã gửi về hộp thư", code: "EMAIL_NOT_VERIFIED" });
     }
     if (!HANDLE_RE.test(handle)) return res.status(400).json({ message: HANDLE_RULE });
     if (rejectProfanity(res, name, handle, req.body.school)) return;
@@ -86,8 +149,8 @@ app.post("/api/auth/register", async (req, res) => {
     if (await User.exists(handleQuery(handle))) {
       return res.status(409).json({ message: `@${handle} đã có người dùng` });
     }
-    if (await User.exists({ email })) {
-      return res.status(409).json({ message: "Email đã được sử dụng" });
+    if (await User.exists(emailQuery(email))) {
+      return res.status(409).json({ message: "Email này đã được đăng ký. Hãy đăng nhập hoặc dùng email khác." });
     }
     const passwordHash = await bcrypt.hash(password, 10);
     const user = await User.create({ name, handle, email, passwordHash, ...roleCheck.value, ...personal.value });
@@ -100,8 +163,8 @@ app.post("/api/auth/register", async (req, res) => {
 
 app.post("/api/auth/login", async (req, res) => {
   try {
-    const { email, password } = req.body;
-    const user = await User.findOne({ email });
+    const { password } = req.body;
+    const user = await User.findOne(emailQuery(normalizeEmail(req.body.email)));
     if (!user) return res.status(401).json({ message: "Email hoặc mật khẩu không đúng" });
     if (!user.passwordHash) {
       return res.status(400).json({ message: "Tài khoản này đăng ký bằng Google. Vui lòng bấm \"Tiếp tục với Google\"." });
@@ -117,6 +180,9 @@ app.post("/api/auth/login", async (req, res) => {
 
 registerGoogleAuth(app, { generateToken, selfUser, handleQuery, escapeRegex });
 registerGifRoutes(app, { requireAuth });
+registerChatGroupRoutes(app, { requireAuth });
+registerCallRoutes(app, { requireAuth });
+registerGroupCallRoutes(app, { requireAuth });
 
 app.get("/api/auth/me", requireAuth, async (req, res) => {
   const user = await User.findById(req.userId).select("-passwordHash");
@@ -189,25 +255,28 @@ async function friendIdsOf(userId) {
   return links.map((f) => (f.requesterId.equals(me) ? f.recipientId : f.requesterId));
 }
 
-// Điều kiện Mongo: những bản ghi mà viewer được xem
+// Điều kiện Mongo: những bản ghi mà viewer được xem.
+// Nội dung bị ẩn / gỡ do vi phạm (moderation.status) chỉ chủ nhân còn thấy (kèm nhãn lý do)
 async function visibleFilter(viewerId, ownerField = "authorId") {
-  const isPublic = { visibility: { $nin: ["friends", "private"] } };
+  const notHidden = { "moderation.status": { $nin: HIDDEN_STATUSES } };
+  const isPublic = { visibility: { $nin: ["friends", "private"] }, ...notHidden };
   if (!viewerId) return isPublic;
   const me = new mongoose.Types.ObjectId(viewerId);
   return {
     $or: [
       isPublic,
       { [ownerField]: me },
-      { visibility: "friends", [ownerField]: { $in: await friendIdsOf(viewerId) } },
+      { visibility: "friends", [ownerField]: { $in: await friendIdsOf(viewerId) }, ...notHidden },
     ],
   };
 }
 
 async function canView(viewerId, doc, ownerField = "authorId") {
   const owner = doc[ownerField]?._id || doc[ownerField];
+  if (viewerId && String(owner) === String(viewerId)) return true;
+  if (HIDDEN_STATUSES.includes(doc.moderation?.status)) return false;
   if (!doc.visibility || doc.visibility === "public") return true;
   if (!viewerId) return false;
-  if (String(owner) === String(viewerId)) return true;
   if (doc.visibility === "private") return false;
   return !!(await Friendship.exists({
     status: "accepted",
@@ -224,6 +293,16 @@ async function findVisiblePost(viewerId, postId) {
   const post = await Post.findById(postId);
   return post && (await canView(viewerId, post)) ? post : null;
 }
+
+registerBookmarkRoutes(app, { requireAuth, findVisiblePost, visibleFilter, notFoundPost: NOT_FOUND_POST, rejectProfanity });
+registerSearchRoutes(app, { optionalAuth, visibleFilter });
+registerPollRoutes(app, { requireAuth, findVisiblePost, notFoundPost: NOT_FOUND_POST });
+registerDeckRoutes(app, { requireAuth, visibleFilter, canView, rejectProfanity });
+registerSrsRoutes(app, { requireAuth, canView, findVisiblePost, rejectProfanity, ensureProgress });
+registerQuizRoutes(app, { requireAuth, visibleFilter, canView, findVisiblePost, rejectProfanity });
+registerReportRoutes(app, { requireAuth, findVisiblePost });
+registerVoteRoutes(app, { requireAuth, findVisiblePost });
+registerReputationRoutes(app, { optionalAuth });
 
 // ---------- Posts ----------
 
@@ -255,6 +334,8 @@ app.post("/api/posts", requireAuth, async (req, res) => {
   if (!subject || !(await Subject.exists({ label: subject }))) {
     return res.status(400).json({ message: "Vui lòng chọn môn học" });
   }
+  const { poll, error: pollError } = parsePoll(req.body.poll);
+  if (pollError) return res.status(400).json({ message: pollError });
   const me = await User.findById(req.userId).select("role teachingSubjects");
   if (!(await canPostInSubject(me, subject))) {
     return res.status(403).json({
@@ -307,8 +388,8 @@ app.post("/api/posts", requireAuth, async (req, res) => {
     tags,
     type,
     attachments,
-    semester: (req.body.semester || "").trim().slice(0, 40),
     lecturer: (req.body.lecturer || "").trim().slice(0, 60),
+    poll,
     subjectMismatch: !check.ok,
     visibility: VISIBILITIES.includes(req.body.visibility) ? req.body.visibility : "public",
   });
@@ -326,12 +407,23 @@ async function roleAwareCheck(user, content, subject) {
   return { ...check, suggestion: null };
 }
 
-// Kiểm tra nhanh khi người dùng đang gõ (FE gọi có debounce), không lưu gì
+// Kiểm tra nhanh khi người dùng đang gõ (FE gọi có debounce), không lưu gì.
+// type = "question" → kèm similar: các câu hỏi gần giống đã có lời giải (xem duplicates.js)
 app.post("/api/subjects/check", requireAuth, async (req, res) => {
-  const { content = "", subject = "" } = req.body;
-  if (!subject || content.length > 20000) return res.json({ ok: true });
-  const me = await User.findById(req.userId).select("role teachingSubjects");
-  res.json(await roleAwareCheck(me, content, subject));
+  const { content = "", subject = "", type = "post" } = req.body;
+  if (content.length > 20000) return res.json({ ok: true, similar: [] });
+  const [check, similar] = await Promise.all([
+    subject
+      ? User.findById(req.userId).select("role teachingSubjects").then((me) => roleAwareCheck(me, content, subject))
+      : { ok: true },
+    type === "question"
+      ? visibleFilter(req.userId).then((visible) => findSimilarQuestions({ content, subject, visible })).catch((err) => {
+          console.error("Không tìm được câu hỏi tương tự:", err.message);
+          return [];
+        })
+      : [],
+  ]);
+  res.json({ ...check, similar });
 });
 
 // Chọn / bỏ chọn câu trả lời hay nhất — chỉ người hỏi, chỉ với bài dạng câu hỏi
@@ -348,16 +440,19 @@ app.post("/api/posts/:id/accept/:commentId", requireAuth, async (req, res) => {
 
   // Bấm lại vào câu đang được chọn = bỏ chọn
   const unaccept = post.acceptedCommentId?.equals(comment._id);
+  const previous = post.acceptedCommentId && !unaccept ? await Comment.findById(post.acceptedCommentId).select("authorId") : null;
   post.acceptedCommentId = unaccept ? null : comment._id;
   await post.save();
+  await refreshReputation([comment.authorId, previous?.authorId].map((userId) => ({ userId, subject: post.subject })));
 
   if (!unaccept) {
     await notify({
       userId: comment.authorId,
       actorId: req.userId,
       postId: post._id,
+      commentId: comment._id,
       type: "answer_accepted",
-      text: "đã chọn câu trả lời của bạn là hay nhất ✓",
+      text: `đã chọn câu trả lời của bạn là hay nhất ✓ (+${POINTS.accepted} điểm uy tín môn ${post.subject})`,
     });
   }
   res.json({ acceptedCommentId: post.acceptedCommentId });
@@ -373,6 +468,7 @@ app.put("/api/posts/:id", requireAuth, async (req, res) => {
 
   const { content, subject, tags } = req.body;
   if (rejectProfanity(res, content, ...(Array.isArray(tags) ? tags : []))) return;
+  const oldSubject = post.subject;
   if (content !== undefined) post.content = content;
   if (subject !== undefined) post.subject = subject;
   if (tags !== undefined) post.tags = tags;
@@ -381,6 +477,9 @@ app.put("/api/posts/:id", requireAuth, async (req, res) => {
     post.visibility = req.body.visibility;
   }
   await post.save();
+  if (post.type === "question" && post.subject !== oldSubject) {
+    await refreshReputation(await answererPairs(post._id, [oldSubject, post.subject]));
+  }
 
   const populated = await post.populate("authorId", "name handle avatarColor avatarUrl role");
   res.json(populated);
@@ -394,15 +493,20 @@ app.delete("/api/posts/:id", requireAuth, async (req, res) => {
     return res.status(403).json({ message: "Bạn không có quyền xóa bài viết này" });
   }
 
+  const repPairs = post.type === "question" ? await answererPairs(post._id, [post.subject]) : [];
   // Ảnh trong bình luận cũng xoá theo
   const commentFiles = await Comment.find({ postId: post._id, "media.fileId": { $ne: null } }).distinct("media.fileId");
   await Promise.all([
     post.deleteOne(),
     Comment.deleteMany({ postId: post._id }),
+    CommentVote.deleteMany({ postId: post._id }),
     ...commentFiles.map((id) => uploads().delete(id).catch(() => {})),
     Like.deleteMany({ postId: post._id }),
+    keepNotesOfDeletedPost(post), // mục sổ tay có ghi chú được giữ lại
+    detachQuizzes(post._id),
     ...post.attachments.map((a) => uploads().delete(a.fileId).catch(() => {})),
   ]);
+  await refreshReputation(repPairs);
   res.json({ success: true });
 });
 
@@ -523,9 +627,9 @@ app.get("/api/files/:id", async (req, res) => {
 
 // ---------- Library ----------
 
-// Mỗi file đính kèm là một "tài liệu"; lọc theo môn, học kỳ, giảng viên, loại file, từ khoá
+// Mỗi file đính kèm là một "tài liệu"; lọc theo môn, giảng viên, loại file, từ khoá
 app.get("/api/library", optionalAuth, async (req, res) => {
-  const { subject, semester, lecturer, type, q } = req.query;
+  const { subject, lecturer, type, q } = req.query;
   const page = Math.max(1, parseInt(req.query.page) || 1);
   const PAGE_SIZE = 24;
 
@@ -536,7 +640,6 @@ app.get("/api/library", optionalAuth, async (req, res) => {
     $and: [await visibleFilter(req.userId)],
   };
   if (subject) postMatch.subject = subject;
-  if (semester) postMatch.semester = semester;
   if (lecturer) postMatch.lecturer = new RegExp(`^${escapeRegex(lecturer)}$`, "i");
 
   const fileMatch = {};
@@ -569,7 +672,6 @@ app.get("/api/library", optionalAuth, async (req, res) => {
               size: "$attachments.size",
               postId: "$_id",
               subject: 1,
-              semester: 1,
               lecturer: 1,
               createdAt: 1,
               // Chỉ lấy trường công khai, không để lộ email/passwordHash
@@ -594,12 +696,11 @@ app.get("/api/library/facets", optionalAuth, async (req, res) => {
   ];
   const [facets] = await Post.aggregate([
     { $match: { attachments: { $elemMatch: { kind: { $ne: "photo" } } }, $and: [await visibleFilter(req.userId)] } },
-    { $facet: { subjects: countBy("subject"), semesters: countBy("semester"), lecturers: countBy("lecturer") } },
+    { $facet: { subjects: countBy("subject"), lecturers: countBy("lecturer") } },
   ]);
   const shape = (rows) => rows.map((r) => ({ value: r._id, count: r.count }));
   res.json({
     subjects: shape(facets.subjects),
-    semesters: shape(facets.semesters),
     lecturers: shape(facets.lecturers),
   });
 });
@@ -625,11 +726,21 @@ app.post("/api/posts/:id/like", requireAuth, async (req, res) => {
 // ---------- Comments ----------
 
 app.get("/api/posts/:id/comments", optionalAuth, async (req, res) => {
-  if (!(await findVisiblePost(req.userId, req.params.id))) return res.status(404).json({ message: NOT_FOUND_POST });
-  const comments = await Comment.find({ postId: req.params.id })
+  const post = await findVisiblePost(req.userId, req.params.id);
+  if (!post) return res.status(404).json({ message: NOT_FOUND_POST });
+  // Bình luận bị ẩn / gỡ do vi phạm chỉ người viết còn thấy
+  const hiddenFilter = { "moderation.status": { $nin: HIDDEN_STATUSES } };
+  const comments = await Comment.find({ postId: req.params.id, ...(req.userId ? { $or: [hiddenFilter, { authorId: req.userId }] } : hiddenFilter) })
     .populate("authorId", "name handle avatarColor avatarUrl role")
-    .sort({ createdAt: 1 });
-  res.json(comments);
+    .sort({ createdAt: 1 })
+    .lean();
+  // Bài câu hỏi: câu trả lời điểm bình chọn cao lên trước (câu được chấp nhận FE tự ghim lên đầu)
+  if (post.type === "question") {
+    comments.sort(byScore);
+    const reps = await repByAuthor(post.subject, comments.map((c) => c.authorId?._id).filter(Boolean));
+    comments.forEach((c) => (c.authorRep = reps.get(String(c.authorId?._id))?.points || 0));
+  }
+  res.json(await attachMyVotes(comments, req.userId));
 });
 
 app.post("/api/posts/:id/comments", requireAuth, async (req, res) => {
@@ -647,7 +758,7 @@ app.post("/api/posts/:id/comments", requireAuth, async (req, res) => {
   const comment = await Comment.create({ postId: post._id, authorId: req.userId, content, media });
   const preview = content ? (content.length > 60 ? `${content.slice(0, 60)}…` : content) : mediaLabel(media);
   const verb = post.type === "question" ? "đã trả lời câu hỏi của bạn" : "đã bình luận";
-  await notify({ userId: post.authorId, actorId: req.userId, postId: post._id, type: "comment", text: `${verb}: "${preview}"` });
+  await notify({ userId: post.authorId, actorId: req.userId, postId: post._id, commentId: comment._id, type: "comment", text: `${verb}: "${preview}"` });
 
   await comment.populate("authorId", "name handle avatarColor avatarUrl role");
   res.status(201).json(comment);
@@ -673,6 +784,18 @@ app.put("/api/comments/:id", requireAuth, async (req, res) => {
   res.json(comment);
 });
 
+// Thả cảm xúc vào bình luận (ai xem được bài viết thì thả được)
+app.post("/api/comments/:id/react", requireAuth, async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ message: "Không tìm thấy bình luận" });
+  const comment = await Comment.findById(req.params.id);
+  if (!comment || !(await findVisiblePost(req.userId, comment.postId))) {
+    return res.status(404).json({ message: "Không tìm thấy bình luận" });
+  }
+  if (!applyReaction(comment, req.userId, req.body.emoji)) return res.status(400).json({ message: "Cảm xúc không hợp lệ" });
+  await comment.save();
+  res.json({ reactions: comment.reactions });
+});
+
 // Xóa bình luận — người viết bình luận hoặc chủ bài viết mới được xóa
 app.delete("/api/comments/:id", requireAuth, async (req, res) => {
   const comment = await Comment.findById(req.params.id);
@@ -682,7 +805,8 @@ app.delete("/api/comments/:id", requireAuth, async (req, res) => {
     comment.authorId.toString() === req.userId || (post && post.authorId.toString() === req.userId);
   if (!canDelete) return res.status(403).json({ message: "Bạn không có quyền xóa bình luận này" });
 
-  await comment.deleteOne();
+  await Promise.all([comment.deleteOne(), CommentVote.deleteMany({ commentId: comment._id })]);
+  if (post?.type === "question") await refreshReputation([{ userId: comment.authorId, subject: post.subject }]);
   if (comment.media?.fileId) uploads().delete(comment.media.fileId).catch(() => {});
   if (post) {
     // Xoá đúng câu trả lời hay nhất thì câu hỏi quay về trạng thái chưa giải quyết
@@ -975,35 +1099,6 @@ app.get("/api/users/:id/following", async (req, res) => {
   res.json(follows.map((f) => f.followingId));
 });
 
-// ---------- Groups ----------
-
-app.get("/api/groups", async (req, res) => {
-  const filter = req.query.subject ? { subject: req.query.subject } : {};
-  const groups = await Group.find(filter).populate("memberIds", "name handle avatarColor avatarUrl role");
-  res.json(groups);
-});
-
-app.post("/api/groups", requireAuth, async (req, res) => {
-  const { name, subject } = req.body;
-  if (rejectProfanity(res, name)) return;
-  const group = await Group.create({ name, subject, memberIds: [req.userId] });
-  res.status(201).json(group);
-});
-
-app.post("/api/groups/:id/join", requireAuth, async (req, res) => {
-  const userId = req.userId;
-  const group = await Group.findById(req.params.id);
-  if (!group) return res.status(404).json({ message: "Không tìm thấy nhóm" });
-  const isMember = group.memberIds.some((m) => m.toString() === userId);
-  if (isMember) {
-    group.memberIds = group.memberIds.filter((m) => m.toString() !== userId);
-  } else {
-    group.memberIds.push(userId);
-  }
-  await group.save();
-  res.json({ joined: !isMember });
-});
-
 // ---------- Messages ----------
 
 const USER_PUBLIC = "name handle avatarColor avatarUrl role";
@@ -1012,7 +1107,7 @@ const USER_PUBLIC = "name handle avatarColor avatarUrl role";
 app.get("/api/conversations", requireAuth, async (req, res) => {
   const me = new mongoose.Types.ObjectId(req.userId);
   const rows = await Message.aggregate([
-    { $match: { $or: [{ senderId: me }, { receiverId: me }] } },
+    { $match: { groupId: null, $or: [{ senderId: me }, { receiverId: me }] } },
     { $sort: { createdAt: -1 } },
     { $addFields: { partnerId: { $cond: [{ $eq: ["$senderId", me] }, "$receiverId", "$senderId"] } } },
     {
@@ -1033,22 +1128,23 @@ app.get("/api/conversations", requireAuth, async (req, res) => {
 
   const users = await User.find({ _id: { $in: rows.map((r) => r._id) } }).select(USER_PUBLIC);
   const byId = Object.fromEntries(users.map((u) => [u._id.toString(), u]));
-  res.json(
-    rows
-      .filter((r) => byId[r._id.toString()])
-      .map((r) => ({
-        user: byId[r._id.toString()],
-        lastMessage: r.lastMessage || mediaLabel(r.lastMedia && { kind: r.lastMedia }),
-        lastFromMe: r.lastSenderId.toString() === req.userId,
-        lastAt: r.lastAt,
-        unread: r.unread,
-      }))
-  );
+  const direct = rows
+    .filter((r) => byId[r._id.toString()])
+    .map((r) => ({
+      user: byId[r._id.toString()],
+      lastMessage: r.lastMessage || mediaLabel(r.lastMedia && { kind: r.lastMedia }),
+      lastFromMe: r.lastSenderId.toString() === req.userId,
+      lastAt: r.lastAt,
+      unread: r.unread,
+    }));
+  // Gộp hội thoại riêng và nhóm, mới nhất lên đầu
+  const groups = await groupConversations(req.userId);
+  res.json([...direct, ...groups].sort((a, b) => new Date(b.lastAt) - new Date(a.lastAt)));
 });
 
 app.get("/api/conversations/unread-count", requireAuth, async (req, res) => {
   const count = await Message.countDocuments({ receiverId: req.userId, isRead: { $ne: true } });
-  res.json({ count });
+  res.json({ count: count + (await groupUnreadCount(req.userId)) });
 });
 
 // Tin nhắn với một người. ?after=<ISO> chỉ lấy tin mới (dùng khi polling),
@@ -1080,7 +1176,11 @@ app.get("/api/messages/:otherUserId", requireAuth, async (req, res) => {
     { senderId: otherUserId, receiverId: req.userId, isRead: { $ne: true } },
     { isRead: true }
   );
-  res.json({ messages, hasMore });
+  // ?reactedAfter=<ISO>: tin (cũ) vừa được thả / gỡ cảm xúc từ lần poll trước
+  const reacted = req.query.reactedAfter
+    ? await Message.find({ $or: filter.$or, reactedAt: { $gt: new Date(req.query.reactedAfter) } }).select("reactions")
+    : [];
+  res.json({ messages, hasMore, reacted, now: new Date() });
 });
 
 app.post("/api/messages", requireAuth, async (req, res) => {
@@ -1100,12 +1200,28 @@ app.post("/api/messages", requireAuth, async (req, res) => {
   res.status(201).json(message);
 });
 
+// Thả cảm xúc vào tin nhắn: tin riêng thì người gửi / người nhận, tin nhóm thì thành viên nhóm
+app.post("/api/messages/:id/react", requireAuth, async (req, res) => {
+  const message = mongoose.isValidObjectId(req.params.id) && (await Message.findById(req.params.id));
+  let allowed = false;
+  if (message && !message.system) {
+    allowed = message.groupId
+      ? await ChatGroup.exists({ _id: message.groupId, memberIds: req.userId })
+      : [String(message.senderId), String(message.receiverId)].includes(req.userId);
+  }
+  if (!allowed) return res.status(404).json({ message: "Không tìm thấy tin nhắn" });
+  if (!applyReaction(message, req.userId, req.body.emoji)) return res.status(400).json({ message: "Cảm xúc không hợp lệ" });
+  message.reactedAt = new Date();
+  await message.save();
+  res.json({ reactions: message.reactions });
+});
+
 // ---------- Notifications ----------
 
 // Tạo thông báo — bỏ qua khi tự tương tác với chính mình
-async function notify({ userId, actorId, postId, liveId, type, text }) {
+async function notify({ userId, actorId, postId, commentId, liveId, type, text }) {
   if (!userId || userId.toString() === actorId.toString()) return;
-  await Notification.create({ userId, actorId, postId, liveId, type, text });
+  await Notification.create({ userId, actorId, postId, commentId, liveId, type, text });
 }
 
 // Chỉ người dùng đang đăng nhập mới xem/đánh dấu được thông báo của chính mình
@@ -1130,6 +1246,7 @@ app.post("/api/notifications/:id/read", requireAuth, async (req, res) => {
 // ---------- Livestream ----------
 
 registerLiveRoutes(app, { requireAuth, optionalAuth, canView, visibleFilter, friendIdsOf, notify });
+registerFocusRoutes(app, { requireAuth, friendIdsOf });
 
 const PORT = process.env.PORT || 5000;
 app.listen(PORT, () => console.log(`🚀 Server chạy tại http://localhost:${PORT}`));

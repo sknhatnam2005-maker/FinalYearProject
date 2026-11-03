@@ -1,19 +1,14 @@
 import React from "react";
-import { FileText, Download, CalendarDays, GraduationCap } from "lucide-react";
-import { C } from "../constants";
+import { FileText, Download, GraduationCap } from "lucide-react";
+import { C, alpha } from "../constants";
 import { fileUrl, formatSize } from "../api";
 
 const font = { fontFamily: "'Inter', sans-serif" };
 
-export function DocMeta({ semester, lecturer }) {
-  if (!semester && !lecturer) return null;
+export function DocMeta({ lecturer }) {
+  if (!lecturer) return null;
   return (
     <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11.5px]" style={{ ...font, color: C.ink2 }}>
-      {semester && (
-        <span className="flex items-center gap-1">
-          <CalendarDays size={12} color={C.mute} /> {semester}
-        </span>
-      )}
       {lecturer && (
         <span className="flex items-center gap-1">
           <GraduationCap size={13} color={C.mute} /> GV. {lecturer}
@@ -24,14 +19,14 @@ export function DocMeta({ semester, lecturer }) {
 }
 
 // Ảnh hiện dạng lưới (bấm để xem ảnh gốc), PDF hiện dạng thẻ có nút mở/tải
-export default function Attachments({ items, semester, lecturer }) {
+export default function Attachments({ items, lecturer }) {
   if (!items?.length) return null;
   const images = items.filter((a) => a.mimeType.startsWith("image/"));
   const docs = items.filter((a) => !a.mimeType.startsWith("image/"));
 
   return (
     <div className="mt-3 space-y-2">
-      <DocMeta semester={semester} lecturer={lecturer} />
+      <DocMeta lecturer={lecturer} />
 
       {images.length > 0 && (
         <div className={`grid gap-1.5 ${images.length === 1 ? "grid-cols-1" : "grid-cols-2"}`}>
@@ -50,7 +45,7 @@ export default function Attachments({ items, semester, lecturer }) {
 
       {docs.map((a) => (
         <div key={a.fileId} className="flex items-center gap-3 px-3 py-2.5 rounded-xl" style={{ background: C.paper, border: `1px solid ${C.line}` }}>
-          <span className="w-10 h-10 rounded-lg flex items-center justify-center shrink-0" style={{ background: `${C.coral}1a` }}>
+          <span className="w-10 h-10 rounded-lg flex items-center justify-center shrink-0" style={{ background: `${alpha(C.coral, "1a")}` }}>
             <FileText size={20} color={C.coral} />
           </span>
           <a href={fileUrl(a.fileId)} target="_blank" rel="noreferrer" className="flex-1 min-w-0 hover:underline">

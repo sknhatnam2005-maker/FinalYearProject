@@ -1,17 +1,19 @@
 import React, { useState, useRef, useEffect } from "react";
-import { Paperclip, Send, PenLine, HelpCircle, X, Loader2, FileText, AlertCircle, AlertTriangle, ImagePlus } from "lucide-react";
-import { C } from "../constants";
-import { semesterOptions } from "../data";
+import { Paperclip, Send, PenLine, HelpCircle, X, Loader2, FileText, AlertCircle, AlertTriangle, ImagePlus, BarChart3 } from "lucide-react";
+import { PollEditor, EMPTY_POLL, pollError, pollPayload } from "./Poll";
+import { C, alpha } from "../constants";
 import { api, uploadFile, compressImage, formatSize, ACCEPTED_FILES } from "../api";
 import Avatar from "./Avatar";
 import VisibilityPicker, { loadLastVisibility } from "./VisibilityPicker";
 import SubjectPicker, { loadRecentSubjects, rememberSubject } from "./SubjectPicker";
+import SimilarQuestions from "./SimilarQuestions";
+import { MarkupTools, MarkupPreview } from "./Markup";
 
 const MAX_FILES = 10;
 const IMAGE_TYPES = "image/jpeg,image/png,image/webp,image/gif";
 const font = { fontFamily: "'Inter', sans-serif" };
 
-export default function Composer({ onPost, user }) {
+export default function Composer({ onPost, user, onOpenPost }) {
   const [text, setText] = useState("");
   const [subject, setSubject] = useState(() => loadRecentSubjects()[0] || user?.teachingSubjects?.[0] || "");
 
@@ -27,6 +29,7 @@ export default function Composer({ onPost, user }) {
       .catch(() => {});
   }, [user?.role, user?.teachingSubjects?.join("|")]);
   const [dragging, setDragging] = useState(false);
+  const [poll, setPoll] = useState(null); // null = không kèm bình chọn
   const photoInput = useRef(null);
   const [posting, setPosting] = useState(false);
   const [type, setType] = useState("post");
@@ -35,11 +38,17 @@ export default function Composer({ onPost, user }) {
 
   // Mỗi file được upload ngay khi chọn để lúc bấm Đăng không phải chờ
   const [files, setFiles] = useState([]); // { key, name, size, mimeType, previewUrl, status, fileId, error }
-  const [semester, setSemester] = useState("");
   const [lecturer, setLecturer] = useState("");
   const [lecturerOptions, setLecturerOptions] = useState([]);
   const [error, setError] = useState("");
   const fileInput = useRef(null);
+  const textRef = useRef(null);
+  useEffect(() => {
+    const el = textRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 420)}px`;
+  }, [text]);
 
   const hasFiles = files.length > 0;
   const photos = files.filter((f) => f.kind === "photo");
@@ -116,13 +125,15 @@ export default function Composer({ onPost, user }) {
   const reset = () => {
     files.forEach((f) => f.previewUrl && URL.revokeObjectURL(f.previewUrl));
     setText("");
+    setPoll(null);
     setType("post");
     setFiles([]);
-    setSemester("");
     setLecturer("");
     setError("");
     setMismatch(null);
     setKeepSubject("");
+    setSimilar([]);
+    setDismissedSimilar([]);
   };
 
   // ---------- Kiểm tra nội dung có khớp môn đã chọn ----------
@@ -132,19 +143,29 @@ export default function Composer({ onPost, user }) {
   const [keepSubject, setKeepSubject] = useState("");
   const checkText = [text, ...files.map((f) => f.name)].join(" ");
 
+  // Câu hỏi trùng: khi đặt câu hỏi, cùng lượt kiểm tra trả về các câu gần giống đã có lời giải.
+  // dismissedSimilar: id các câu người dùng đã bấm ẩn — không hiện lại cho bản nháp này
+  const [similar, setSimilar] = useState([]);
+  const [dismissedSimilar, setDismissedSimilar] = useState([]);
+  const shownSimilar = isQuestion ? similar.filter((q) => !dismissedSimilar.includes(q._id)) : [];
+
   useEffect(() => {
-    if (!subject || text.trim().length < 15) {
+    if ((!subject && !isQuestion) || text.trim().length < 15) {
       setMismatch(null);
+      setSimilar([]);
       return;
     }
     const t = setTimeout(() => {
       api
-        .checkSubject(checkText, subject)
-        .then((r) => setMismatch(r.ok ? null : r))
+        .checkSubject(checkText, subject, type)
+        .then((r) => {
+          setMismatch(r.ok ? null : r);
+          setSimilar(r.similar || []);
+        })
         .catch(() => {});
     }, 700);
     return () => clearTimeout(t);
-  }, [checkText, subject]);
+  }, [checkText, subject, type]);
 
   const showWarning = mismatch && keepSubject !== subject;
 
@@ -160,6 +181,10 @@ export default function Composer({ onPost, user }) {
       setError("Chọn môn học cho bài đăng nhé.");
       return;
     }
+    if (poll && pollError(poll)) {
+      setError(pollError(poll));
+      return;
+    }
     setPosting(true);
     setError("");
     try {
@@ -168,8 +193,8 @@ export default function Composer({ onPost, user }) {
         subject,
         type,
         attachments: files.filter((f) => f.status === "done").map((f) => ({ fileId: f.fileId, kind: f.kind })),
-        semester: hasDocs ? semester : "",
         lecturer: hasDocs ? lecturer : "",
+        poll: poll ? pollPayload(poll) : undefined,
         ignoreSubjectWarning: keepSubject === subject,
         visibility,
       });
@@ -218,7 +243,7 @@ export default function Composer({ onPost, user }) {
       style={{ background: C.card, border: `1px ${dragging ? "dashed" : "solid"} ${dragging ? C.green : isQuestion ? C.mustard : C.line}` }}
     >
       {dragging && (
-        <div className="absolute inset-0 z-10 rounded-2xl flex items-center justify-center pointer-events-none" style={{ background: `${C.green}14` }}>
+        <div className="absolute inset-0 z-10 rounded-2xl flex items-center justify-center pointer-events-none" style={{ background: `${alpha(C.green, "14")}` }}>
           <span className="text-sm font-semibold" style={{ ...font, color: C.green }}>Thả ảnh hoặc PDF vào đây</span>
         </div>
       )}
@@ -246,6 +271,7 @@ export default function Composer({ onPost, user }) {
         <Avatar label={user?.name || "Bạn"} color={C.ink} src={user?.avatarUrl} />
         <div className="flex-1 min-w-0">
           <textarea
+            ref={textRef}
             value={text}
             onChange={(e) => setText(e.target.value)}
             onPaste={onPaste}
@@ -254,12 +280,13 @@ export default function Composer({ onPost, user }) {
                 ? "Bạn đang bí ở đâu? Mô tả rõ câu hỏi, bạn đã thử những gì... (dán ảnh chụp màn hình bằng Ctrl+V)"
                 : hasDocs
                 ? "Mô tả tài liệu: slide chương mấy, đề thi năm nào, ghi chú gì..."
-                : "Bạn đang học gì hôm nay? Chia sẻ với cộng đồng nhé..."
+                : "Bạn đang học gì hôm nay? Chia sẻ với cộng đồng nhé... (thêm #hashtag để mọi người dễ tìm)"
             }
             rows={2}
             className="w-full resize-none outline-none text-[15px] bg-transparent placeholder:opacity-60"
-            style={{ ...font, color: C.ink }}
+            style={{ ...font, color: C.ink, maxHeight: 420 }}
           />
+          <MarkupPreview text={text} className="mt-2" />
 
           {photos.length > 0 && (
             <div className="mt-2 grid grid-cols-3 sm:grid-cols-4 gap-2">
@@ -307,7 +334,7 @@ export default function Composer({ onPost, user }) {
                     {f.previewUrl ? (
                       <img src={f.previewUrl} alt="" className="w-9 h-9 rounded-lg object-cover shrink-0" />
                     ) : (
-                      <span className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0" style={{ background: `${C.coral}1a` }}>
+                      <span className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0" style={{ background: `${alpha(C.coral, "1a")}` }}>
                         <FileText size={18} color={C.coral} />
                       </span>
                     )}
@@ -330,21 +357,7 @@ export default function Composer({ onPost, user }) {
               </div>
 
               {/* Thông tin để tài liệu được xếp đúng chỗ trong Thư viện */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                <div>
-                  <input
-                    list="semester-options"
-                    value={semester}
-                    onChange={(e) => setSemester(e.target.value)}
-                    maxLength={40}
-                    placeholder="Học kỳ (vd. Fall 2025)"
-                    className="w-full px-3 py-1.5 rounded-lg text-xs outline-none"
-                    style={inputStyle}
-                  />
-                  <datalist id="semester-options">
-                    {semesterOptions().map((s) => <option key={s} value={s} />)}
-                  </datalist>
-                </div>
+              <div>
                 <div>
                   <input
                     list="lecturer-options"
@@ -361,18 +374,26 @@ export default function Composer({ onPost, user }) {
                 </div>
               </div>
               <div className="text-[11px]" style={{ ...font, color: C.mute }}>
-                Tài liệu sẽ được lưu vào <b>Thư viện</b>, mọi người tìm được theo môn, học kỳ và giảng viên.
+                Tài liệu sẽ được lưu vào <b>Thư viện</b>, mọi người tìm được theo môn và giảng viên.
               </div>
             </div>
           )}
 
+          {poll && <PollEditor value={poll} onChange={setPoll} onRemove={() => setPoll(null)} />}
+
+          <SimilarQuestions
+            items={shownSimilar}
+            onOpen={onOpenPost}
+            onDismiss={() => setDismissedSimilar((d) => [...d, ...shownSimilar.map((q) => q._id)])}
+          />
+
           {showWarning && (
             <div
               className="mt-3 rounded-xl px-3 py-2.5 text-sm"
-              style={{ ...font, background: `${C.mustard}1c`, border: `1px solid ${C.mustard}`, color: C.ink2 }}
+              style={{ ...font, background: `${alpha(C.mustard, "1c")}`, border: `1px solid ${C.mustard}`, color: C.ink2 }}
             >
               <div className="flex items-start gap-2">
-                <AlertTriangle size={16} color="#B97A1C" className="shrink-0 mt-0.5" />
+                <AlertTriangle size={16} color={C.mustardDeep} className="shrink-0 mt-0.5" />
                 <div className="min-w-0">
                   Nội dung có vẻ thuộc {mismatch.suggestion ? "môn" : "nhóm môn"}{" "}
                   <b style={{ color: C.ink }}>{mismatch.suggestion || mismatch.groupName}</b>, không phải{" "}
@@ -435,6 +456,15 @@ export default function Composer({ onPost, user }) {
             ))}
             <input ref={photoInput} type="file" accept={IMAGE_TYPES} multiple hidden onChange={pickFiles("photo")} />
             <input ref={fileInput} type="file" accept={ACCEPTED_FILES} multiple hidden onChange={pickFiles("document")} />
+            <button
+              onClick={() => setPoll((p) => (p ? null : EMPTY_POLL))}
+              title={poll ? "Bỏ bình chọn" : "Tạo bình chọn"}
+              className="w-8 h-8 shrink-0 rounded-full flex items-center justify-center hover:bg-black/5"
+              style={{ color: poll ? C.green : C.ink2 }}
+            >
+              <BarChart3 size={18} />
+            </button>
+            <MarkupTools inputRef={textRef} value={text} setValue={setText} placement="down" />
             <VisibilityPicker compact value={visibility} onChange={setVisibility} />
 
             <div className="w-px h-5 mx-1 shrink-0" style={{ background: C.line }} />

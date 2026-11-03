@@ -19,23 +19,6 @@ export function subjectColor(name) {
   return SUBJECT_PALETTE[h % SUBJECT_PALETTE.length];
 }
 
-// Học kỳ theo kiểu FPT (Spring/Summer/Fall), từ kỳ hiện tại lùi về 3 năm
-export function semesterOptions(now = new Date()) {
-  const year = now.getFullYear();
-  const month = now.getMonth() + 1;
-  const terms = ["Spring", "Summer", "Fall"];
-  const current = month <= 4 ? 0 : month <= 8 ? 1 : 2;
-  const list = [];
-  for (let y = year, t = current; list.length < 10; t--) {
-    if (t < 0) {
-      t = 2;
-      y--;
-    }
-    list.push(`${terms[t]} ${y}`);
-  }
-  return list;
-}
-
 export const people = [
   { name: "Minh Anh", handle: "@minhanh.study", subject: "Toán học" },
   { name: "Đức Huy", handle: "@huy.code", subject: "Lập trình" },

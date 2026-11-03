@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { X, Search, Loader2, Users } from "lucide-react";
-import { C } from "../constants";
+import { C, DEFAULT_AVATAR_COLOR } from "../constants";
 import { api } from "../api";
 import Avatar from "./Avatar";
 import FriendButton from "./FriendButton";
@@ -129,7 +129,7 @@ export default function FriendsModal({ initialTab = "friends", onClose, onOpenPe
                   <Avatar
                     label={p.name}
                     size={42}
-                    color={p.avatarColor && p.avatarColor !== C.ink ? p.avatarColor : C.mustard}
+                    color={p.avatarColor && p.avatarColor !== DEFAULT_AVATAR_COLOR ? p.avatarColor : C.mustard}
                     src={p.avatarUrl}
                   />
                   <div className="min-w-0">

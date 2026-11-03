@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
-import { Mic, MicOff, Video, VideoOff, MonitorUp, Camera, PhoneOff, Eye, Send, Loader2, Volume2, ArrowLeft, RotateCw } from "lucide-react";
-import { C } from "../constants";
+import { Mic, MicOff, Video, VideoOff, MonitorUp, Camera, PhoneOff, Eye, Send, Loader2, Volume2, ArrowLeft, RotateCw, Maximize, Minimize, Maximize2, X } from "lucide-react";
+import { C, alpha, DEFAULT_AVATAR_COLOR } from "../constants";
 import { api } from "../api";
 import Avatar from "./Avatar";
 import RoleBadge from "./RoleBadge";
@@ -33,7 +33,9 @@ function useElapsed(since) {
  * - Người xem: chờ offer từ người phát, trả answer, nhận video qua ontrack.
  * Tín hiệu (offer/answer/ICE) đi qua BE bằng cách poll mỗi giây.
  */
-export default function LiveRoom({ stream: initialInfo, isHost, mediaStream, noMic = false, currentUser, onExit }) {
+// minimized: người dùng sang mục khác → thu nhỏ thành cửa sổ nổi ở góc, buổi live vẫn tiếp tục.
+// Chỉ đổi class (không gỡ thẻ <video>) để hình không bị ngắt.
+export default function LiveRoom({ stream: initialInfo, isHost, mediaStream, noMic = false, currentUser, onExit, minimized = false, onExpand }) {
   const [info, setInfo] = useState(initialInfo);
   const [status, setStatus] = useState("live");
   const [viewerCount, setViewerCount] = useState(initialInfo.viewerCount || 0);
@@ -312,7 +314,7 @@ export default function LiveRoom({ stream: initialInfo, isHost, mediaStream, noM
       setTimeout(() => {
         if (mounted.current) return;
         if (isHost) {
-          // Rời phòng (kể cả bấm sang mục khác trên menu) = kết thúc buổi live
+          // Rời phòng = kết thúc buổi live (sang mục khác thì phòng chỉ thu nhỏ, không bị gỡ)
           api.endLive(info._id).catch(() => {});
           for (const id of [...peers.current.keys()]) closePeer(id);
           localStream.current?.getTracks().forEach((t) => t.stop());
@@ -349,6 +351,19 @@ export default function LiveRoom({ stream: initialInfo, isHost, mediaStream, noM
     }
   };
 
+  // Xem toàn màn hình (khung video kèm các nút điều khiển)
+  const stageRef = useRef(null);
+  const [fullscreen, setFullscreen] = useState(false);
+  useEffect(() => {
+    const onChange = () => setFullscreen(document.fullscreenElement === stageRef.current);
+    document.addEventListener("fullscreenchange", onChange);
+    return () => document.removeEventListener("fullscreenchange", onChange);
+  }, []);
+  const toggleFullscreen = () => {
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    else stageRef.current?.requestFullscreen?.().catch(() => {});
+  };
+
   const host = info.host || {};
   const controlBtn = (active, onClick, OnIcon, OffIcon, title, danger) => (
     <button
@@ -361,20 +376,25 @@ export default function LiveRoom({ stream: initialInfo, isHost, mediaStream, noM
     </button>
   );
 
+  const closeMini = () => (isHost && status === "live" ? endLive() : onExit());
+
   return (
-    <div className="space-y-3">
+    <div
+      className={minimized ? "fixed z-40 right-4 bottom-20 md:bottom-4 w-72 sm:w-80 rounded-2xl" : "space-y-3"}
+      style={minimized ? { boxShadow: "0 12px 32px rgba(28,37,65,0.35)" } : undefined}
+    >
       <button
         onClick={isHost && status === "live" ? endLive : onExit}
-        className="flex items-center gap-1.5 text-xs font-medium hover:opacity-70"
+        className={`${minimized ? "hidden" : "flex"} items-center gap-1.5 text-xs font-medium hover:opacity-70`}
         style={{ ...mono, color: C.mute }}
       >
         <ArrowLeft size={14} /> {isHost && status === "live" ? "Kết thúc và quay lại" : "Quay lại danh sách"}
       </button>
 
-      <div className="rounded-2xl overflow-hidden flex flex-col lg:flex-row" style={{ background: C.card, border: `1px solid ${C.line}` }}>
+      <div className={`rounded-2xl overflow-hidden flex flex-col ${minimized ? "" : "lg:flex-row"}`} style={{ background: C.card, border: `1px solid ${C.line}` }}>
         {/* Video */}
         <div className="flex-1 min-w-0">
-          <div className="relative bg-black aspect-video">
+          <div ref={stageRef} className={`relative bg-black ${fullscreen ? "w-full h-full" : "aspect-video"}`}>
             <video
               ref={videoRef}
               autoPlay
@@ -396,6 +416,16 @@ export default function LiveRoom({ stream: initialInfo, isHost, mediaStream, noM
                 <Eye size={12} /> {viewerCount}
               </span>
             </div>
+            {document.fullscreenEnabled && !minimized && (
+              <button
+                onClick={toggleFullscreen}
+                title={fullscreen ? "Thoát toàn màn hình" : "Toàn màn hình"}
+                className="absolute top-3 right-3 w-8 h-8 rounded-md flex items-center justify-center hover:opacity-85"
+                style={{ background: "rgba(0,0,0,0.6)", color: "#fff" }}
+              >
+                {fullscreen ? <Minimize size={16} /> : <Maximize size={16} />}
+              </button>
+            )}
 
             {/* Trạng thái phía người xem */}
             {!isHost && status === "live" && !connected && (
@@ -441,8 +471,22 @@ export default function LiveRoom({ stream: initialInfo, isHost, mediaStream, noM
             )}
           </div>
 
-          <div className="p-4 flex items-start gap-3">
-            <Avatar label={host.name || "?"} size={40} color={host.avatarColor && host.avatarColor !== C.ink ? host.avatarColor : C.mustard} src={host.avatarUrl} />
+          {/* Thanh dưới cửa sổ thu nhỏ */}
+          {minimized && (
+            <div className="flex items-center gap-2 pl-3 pr-1.5 py-1.5">
+              <div className="flex-1 min-w-0 text-xs font-semibold truncate" style={{ ...font, color: C.ink }} title={info.title}>
+                {isHost ? "Bạn đang phát: " : ""}{info.title}
+              </div>
+              <button onClick={onExpand} title="Mở lại phòng live" className="w-7 h-7 rounded-full flex items-center justify-center hover:opacity-70" style={{ color: C.ink }}>
+                <Maximize2 size={15} />
+              </button>
+              <button onClick={closeMini} title={isHost && status === "live" ? "Kết thúc buổi live" : "Đóng"} className="w-7 h-7 rounded-full flex items-center justify-center hover:opacity-70" style={{ color: C.coral }}>
+                <X size={16} />
+              </button>
+            </div>
+          )}
+          <div className={`p-4 items-start gap-3 ${minimized ? "hidden" : "flex"}`}>
+            <Avatar label={host.name || "?"} size={40} color={host.avatarColor && host.avatarColor !== DEFAULT_AVATAR_COLOR ? host.avatarColor : C.mustard} src={host.avatarUrl} />
             <div className="min-w-0">
               <div className="font-semibold leading-snug" style={{ fontFamily: "'Fraunces', serif", color: C.ink }}>{info.title}</div>
               <div className="flex items-center gap-1.5 flex-wrap text-xs mt-0.5" style={{ ...font, color: C.mute }}>
@@ -451,21 +495,22 @@ export default function LiveRoom({ stream: initialInfo, isHost, mediaStream, noM
               </div>
             </div>
           </div>
-          {isHost && noMic && status === "live" && (
-            <div className="mx-4 mb-3 flex items-center gap-2 text-xs px-3 py-2 rounded-lg" style={{ ...font, background: `${C.mustard}1c`, color: C.ink2 }}>
-              <MicOff size={14} color="#B97A1C" className="shrink-0" />
+          {isHost && noMic && status === "live" && !minimized && (
+            <div className="mx-4 mb-3 flex items-center gap-2 text-xs px-3 py-2 rounded-lg" style={{ ...font, background: `${alpha(C.mustard, "1c")}`, color: C.ink2 }}>
+              <MicOff size={14} color={C.mustardDeep} className="shrink-0" />
               Không tìm thấy micro nên buổi live đang phát hình không có tiếng. Cắm tai nghe có mic rồi phát lại nếu cần nói.
             </div>
           )}
-          {error && <div className="px-4 pb-3 text-xs" style={{ ...font, color: C.coral }}>{error}</div>}
+          {error && !minimized && <div className="px-4 pb-3 text-xs" style={{ ...font, color: C.coral }}>{error}</div>}
         </div>
 
         {/* Chat */}
-        <div className="lg:w-80 flex flex-col h-80 lg:h-auto" style={{ borderLeft: `1px solid ${C.line}`, borderTop: `1px solid ${C.line}` }}>
+        <div className={`lg:w-80 shrink-0 relative h-80 lg:h-auto ${minimized ? "hidden" : ""}`} style={{ borderLeft: `1px solid ${C.line}`, borderTop: `1px solid ${C.line}` }}>
+        <div className="flex flex-col h-full lg:absolute lg:inset-0">
           <div className="px-4 py-2.5 text-sm font-semibold" style={{ ...font, color: C.ink, borderBottom: `1px solid ${C.line}` }}>
             Trò chuyện trực tiếp
           </div>
-          <div ref={chatRef} className="flex-1 overflow-y-auto px-4 py-2 space-y-2 lg:max-h-[420px]">
+          <div ref={chatRef} className="flex-1 overflow-y-auto px-4 py-2 space-y-2">
             {chat.length ? (
               chat.map((m) => (
                 <div key={m._id} className="text-sm leading-snug break-words" style={font}>
@@ -498,6 +543,7 @@ export default function LiveRoom({ stream: initialInfo, isHost, mediaStream, noM
               <Send size={15} />
             </button>
           </form>
+        </div>
         </div>
       </div>
     </div>

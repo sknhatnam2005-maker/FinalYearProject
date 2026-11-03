@@ -1,16 +1,17 @@
 import React, { useState, useEffect } from "react";
 import { Search, Loader2, FileText, Download, ExternalLink, MessageSquareText, Library, X } from "lucide-react";
-import { C } from "../constants";
+import { C, alpha } from "../constants";
 import { subjectColor } from "../data";
 import SubjectPicker from "./SubjectPicker";
 import { api, fileUrl, formatSize, timeAgo } from "../api";
 import EmptyState from "./EmptyState";
 import SubjectTag from "./SubjectTag";
 import { DocMeta } from "./Attachments";
+import { SaveButton } from "./Saved";
 
 const font = { fontFamily: "'Inter', sans-serif" };
 const mono = { fontFamily: "'IBM Plex Mono', monospace" };
-const EMPTY_FILTERS = { subject: "", semester: "", lecturer: "", type: "", q: "" };
+const EMPTY_FILTERS = { subject: "", type: "", q: "" };
 
 function DocCard({ doc, onOpenPost }) {
   const isImage = doc.mimeType.startsWith("image/");
@@ -20,7 +21,7 @@ function DocCard({ doc, onOpenPost }) {
         {isImage ? (
           <img src={fileUrl(doc._id)} alt={doc.name} loading="lazy" className="w-full h-full object-cover hover:opacity-90" />
         ) : (
-          <div className="w-full h-full flex flex-col items-center justify-center gap-1" style={{ background: `${C.coral}12` }}>
+          <div className="w-full h-full flex flex-col items-center justify-center gap-1" style={{ background: `${alpha(C.coral, "12")}` }}>
             <FileText size={34} color={C.coral} />
             <span className="text-[10px] font-semibold tracking-wider" style={{ ...mono, color: C.coral }}>PDF</span>
           </div>
@@ -30,8 +31,11 @@ function DocCard({ doc, onOpenPost }) {
         <a href={fileUrl(doc._id)} target="_blank" rel="noreferrer" className="text-sm font-semibold leading-snug line-clamp-2 hover:underline" style={{ ...font, color: C.ink }} title={doc.name}>
           {doc.name}
         </a>
-        <div><SubjectTag name={doc.subject} /></div>
-        <DocMeta semester={doc.semester} lecturer={doc.lecturer} />
+        <div className="flex items-center justify-between gap-2">
+          <SubjectTag name={doc.subject} />
+          <SaveButton postId={String(doc.postId)} subject={doc.subject} withLabel={false} size={15} />
+        </div>
+        <DocMeta lecturer={doc.lecturer} />
         <div className="text-[11px] mt-auto pt-1" style={{ ...font, color: C.mute }}>
           {doc.author?.name || "Người dùng"} · {timeAgo(doc.createdAt)} · {formatSize(doc.size)}
         </div>
@@ -62,7 +66,7 @@ function DocCard({ doc, onOpenPost }) {
 export default function LibraryPage({ onOpenPost }) {
   const [filters, setFilters] = useState(EMPTY_FILTERS);
   const [search, setSearch] = useState("");
-  const [facets, setFacets] = useState({ subjects: [], semesters: [], lecturers: [] });
+  const [facets, setFacets] = useState({ subjects: [] });
   const [docs, setDocs] = useState([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -114,9 +118,8 @@ export default function LibraryPage({ onOpenPost }) {
   };
 
   const set = (key, value) => setFilters((f) => ({ ...f, [key]: f[key] === value ? "" : value }));
-  const activeCount = ["subject", "semester", "lecturer", "type"].filter((k) => filters[k]).length + (filters.q ? 1 : 0);
+  const activeCount = ["subject", "type"].filter((k) => filters[k]).length + (filters.q ? 1 : 0);
 
-  const selectStyle = { ...font, background: C.card, border: `1px solid ${C.line}`, color: C.ink };
   const chip = (active, color = C.ink) => ({
     ...font,
     background: active ? color : C.card,
@@ -181,19 +184,7 @@ export default function LibraryPage({ onOpenPost }) {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-          <select value={filters.semester} onChange={(e) => setFilters((f) => ({ ...f, semester: e.target.value }))} className="px-3 py-2 rounded-lg text-sm outline-none" style={selectStyle}>
-            <option value="">Mọi học kỳ</option>
-            {facets.semesters.map((s) => (
-              <option key={s.value} value={s.value}>{s.value} ({s.count})</option>
-            ))}
-          </select>
-          <select value={filters.lecturer} onChange={(e) => setFilters((f) => ({ ...f, lecturer: e.target.value }))} className="px-3 py-2 rounded-lg text-sm outline-none" style={selectStyle}>
-            <option value="">Mọi giảng viên</option>
-            {facets.lecturers.map((l) => (
-              <option key={l.value} value={l.value}>{l.value} ({l.count})</option>
-            ))}
-          </select>
+        <div>
           <div className="flex gap-1">
             {[
               { key: "", label: "Tất cả" },

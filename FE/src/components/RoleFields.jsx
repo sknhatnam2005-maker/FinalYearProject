@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { GraduationCap, School, Presentation, Search, X, Loader2, Plus } from "lucide-react";
-import { C } from "../constants";
+import { C, alpha } from "../constants";
 import { api } from "../api";
 import { ROLES, GENDERS, suggestRole, roleAgeError, ageFromBirthDate } from "../roles";
 import BirthDateInput from "./BirthDateInput";
@@ -45,7 +45,7 @@ function TeachingSubjectsInput({ value, onChange }) {
             <span
               key={label}
               className="flex items-center gap-1 text-xs font-medium pl-2.5 pr-1 py-1 rounded-full"
-              style={{ ...font, background: `${subjectColor(label)}1f`, color: subjectColor(label) }}
+              style={{ ...font, background: `${alpha(subjectColor(label), "1f")}`, color: subjectColor(label) }}
             >
               {label}
               <button type="button" onClick={() => toggle(label)} className="p-0.5 rounded-full hover:opacity-70">
@@ -108,7 +108,7 @@ export default function RoleFields({ value, onChange }) {
   };
 
   const ageError = roleAgeError(value.role, age);
-  const inputStyle = { ...font, border: `1px solid ${C.line}`, color: C.ink, background: "#fff" };
+  const inputStyle = { ...font, border: `1px solid ${C.line}`, color: C.ink, background: C.card };
 
   return (
     <div className="space-y-3">
@@ -171,7 +171,7 @@ export default function RoleFields({ value, onChange }) {
                 className="flex flex-col items-center gap-1 px-1 py-2.5 rounded-xl transition-colors"
                 style={{
                   ...font,
-                  background: active ? `${r.color}14` : C.card,
+                  background: active ? `${alpha(r.color, "14")}` : C.card,
                   border: `1.5px solid ${active ? r.color : C.line}`,
                   color: active ? r.color : C.ink2,
                 }}

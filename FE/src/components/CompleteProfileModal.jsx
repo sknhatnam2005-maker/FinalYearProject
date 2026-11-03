@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { Loader2 } from "lucide-react";
-import { C } from "../constants";
+import { C, alpha } from "../constants";
 import { api } from "../api";
 import RoleFields, { roleFieldsError } from "./RoleFields";
 
@@ -47,7 +47,7 @@ export default function CompleteProfileModal({ user, onDone, onLogout }) {
         <RoleFields value={info} onChange={setInfo} />
 
         {error && (
-          <div className="text-xs px-3 py-2 rounded-lg" style={{ background: `${C.coral}1a`, color: C.coral, fontFamily: "'Inter', sans-serif" }}>
+          <div className="text-xs px-3 py-2 rounded-lg" style={{ background: `${alpha(C.coral, "1a")}`, color: C.coral, fontFamily: "'Inter', sans-serif" }}>
             {error}
           </div>
         )}

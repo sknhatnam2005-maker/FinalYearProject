@@ -39,7 +39,7 @@ export default function BirthDateInput({ value, onChange, invalid = false }) {
 
   const style = {
     ...font,
-    background: "#fff",
+    background: C.card,
     border: `1px solid ${invalid ? C.coral : C.line}`,
     color: C.ink,
   };

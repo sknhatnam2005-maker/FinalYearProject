@@ -1,9 +1,13 @@
 import React, { useState, useEffect, useRef, useLayoutEffect } from "react";
-import { Send, Search, ArrowLeft, Loader2, MessageCircle, RotateCw } from "lucide-react";
-import { C } from "../constants";
+import { Send, Search, ArrowLeft, Loader2, MessageCircle, RotateCw, UsersRound, Info, Phone, Video } from "lucide-react";
+import { C, alpha } from "../constants";
 import { api } from "../api";
 import Avatar from "./Avatar";
 import EmptyState from "./EmptyState";
+import { GroupAvatar, CreateGroupModal, GroupInfoModal } from "./GroupChat";
+import { useCall } from "./CallManager";
+import { ReactionButton, ReactionSummary, myReaction, toggleReactionLocal } from "./Reactions";
+import { RichText } from "./Markup";
 import { MediaTools, MediaPreview, MediaView, useMediaAttachment, mediaPayload, insertAtCursor } from "./MediaPicker";
 
 const LIST_POLL_MS = 5000;
@@ -24,6 +28,15 @@ function formatDay(date) {
   if (d.toDateString() === today.toDateString()) return "Hôm nay";
   if (d.toDateString() === yesterday.toDateString()) return "Hôm qua";
   return d.toLocaleDateString("vi-VN");
+}
+
+// Một dòng trong danh sách hội thoại là người (c.user) hoặc nhóm (c.group, có isGroup)
+const targetOf = (c) => c.group || c.user;
+
+// Nhóm lấy từ nhiều nguồn (danh sách / tạo mới / thông tin nhóm) → gom về một dạng
+function normalizeGroup(g) {
+  const members = g.members || g.preview || [];
+  return { _id: g._id, name: g.name, avatarUrl: g.avatarUrl || "", isGroup: true, members, memberCount: g.memberCount ?? members.length };
 }
 
 function formatListTime(date) {
@@ -49,6 +62,10 @@ export default function MessagesPage({ currentUser, initialPerson, onUnreadChang
   const [listLoading, setListLoading] = useState(true);
   const [selected, setSelected] = useState(null);
   const [resolveError, setResolveError] = useState("");
+  const { startCall, startGroupCall, joinGroupCall, inCall } = useCall();
+  const [groupCall, setGroupCall] = useState(null); // cuộc gọi đang diễn ra trong nhóm đang mở
+  const [creatingGroup, setCreatingGroup] = useState(false);
+  const [showGroupInfo, setShowGroupInfo] = useState(false);
 
   const [query, setQuery] = useState("");
   const [results, setResults] = useState([]);
@@ -65,6 +82,7 @@ export default function MessagesPage({ currentUser, initialPerson, onUnreadChang
   const scrollRef = useRef(null);
   const inputRef = useRef(null);
   const stickToBottom = useRef(true);
+  const reactedCursor = useRef(null); // thời điểm server lần trước, để lấy cảm xúc mới trên tin cũ
   const prevScrollHeight = useRef(null);
 
   // ---------- Danh sách hội thoại ----------
@@ -113,8 +131,13 @@ export default function MessagesPage({ currentUser, initialPerson, onUnreadChang
     return () => clearTimeout(t);
   }, [query]);
 
-  const openChat = (user) => {
-    setSelected(user);
+  // Tin nhắn riêng và nhóm dùng chung khung chat, chỉ khác API
+  const fetchMessages = (opts) =>
+    selected.isGroup ? api.getGroupMessages(selected._id, opts) : api.getMessages(selected._id, opts);
+
+  const openChat = (target) => {
+    setSelected(target.isGroup ? normalizeGroup(target) : target);
+    setShowGroupInfo(false);
     setQuery("");
     setResolveError("");
   };
@@ -130,14 +153,14 @@ export default function MessagesPage({ currentUser, initialPerson, onUnreadChang
     setSendError("");
     attachment.clear(); // ảnh đang chọn thuộc cuộc trò chuyện trước
     stickToBottom.current = true;
-    api
-      .getMessages(selected._id)
-      .then(({ messages, hasMore }) => {
+    fetchMessages()
+      .then(({ messages, hasMore, now }) => {
         if (cancelled) return;
+        reactedCursor.current = now;
         setMessages(messages);
         setHasMore(hasMore);
         // Server vừa đánh dấu đã đọc → cập nhật badge và danh sách
-        setConversations((cs) => cs.map((c) => (c.user._id === selected._id ? { ...c, unread: 0 } : c)));
+        setConversations((cs) => cs.map((c) => (targetOf(c)._id === selected._id ? { ...c, unread: 0 } : c)));
         onUnreadChange?.();
       })
       .catch(() => {})
@@ -158,7 +181,12 @@ export default function MessagesPage({ currentUser, initialPerson, onUnreadChang
       const after = lastServerTime();
       if (!after) return;
       try {
-        const { messages: fresh } = await api.getMessages(selected._id, { after });
+        const { messages: fresh, reacted = [], now } = await fetchMessages({ after, reactedAfter: reactedCursor.current });
+        if (now) reactedCursor.current = now;
+        if (reacted.length) {
+          const byId = Object.fromEntries(reacted.map((m) => [m._id, m.reactions]));
+          setMessages((ms) => ms.map((m) => (byId[m._id] ? { ...m, reactions: byId[m._id] } : m)));
+        }
         if (!fresh.length) return;
         setMessages((ms) => {
           const known = new Set(ms.map((m) => m._id));
@@ -178,7 +206,7 @@ export default function MessagesPage({ currentUser, initialPerson, onUnreadChang
     setLoadingOlder(true);
     prevScrollHeight.current = scrollRef.current.scrollHeight;
     try {
-      const { messages: older, hasMore: more } = await api.getMessages(selected._id, { before: messages[0].createdAt });
+      const { messages: older, hasMore: more } = await fetchMessages({ before: messages[0].createdAt });
       setMessages((ms) => [...older, ...ms]);
       setHasMore(more);
     } finally {
@@ -206,14 +234,16 @@ export default function MessagesPage({ currentUser, initialPerson, onUnreadChang
 
   const deliver = async (tempId, content, media) => {
     try {
-      const saved = await api.sendMessage(selected._id, content, mediaPayload(media));
+      const saved = selected.isGroup
+        ? await api.sendGroupMessage(selected._id, content, mediaPayload(media))
+        : await api.sendMessage(selected._id, content, mediaPayload(media));
       // Polling có thể đã kéo tin này về trước khi request gửi trả lời → bỏ bản tạm cho khỏi trùng
       setMessages((ms) =>
         ms.some((m) => m._id === saved._id) ? ms.filter((m) => m._id !== tempId) : ms.map((m) => (m._id === tempId ? saved : m))
       );
       setConversations((cs) => {
-        const rest = cs.filter((c) => c.user._id !== selected._id);
-        return [{ user: selected, lastMessage: content || (media.kind === "gif" ? "[GIF]" : "[Ảnh]"), lastFromMe: true, lastAt: saved.createdAt, unread: 0 }, ...rest];
+        const rest = cs.filter((c) => targetOf(c)._id !== selected._id);
+        return [{ [selected.isGroup ? "group" : "user"]: selected, lastMessage: content || (media.kind === "gif" ? "[GIF]" : "[Ảnh]"), lastFromMe: true, lastAt: saved.createdAt, unread: 0 }, ...rest];
       });
     } catch {
       setMessages((ms) => ms.map((m) => (m._id === tempId ? { ...m, pending: false, failed: true } : m)));
@@ -238,6 +268,24 @@ export default function MessagesPage({ currentUser, initialPerson, onUnreadChang
     deliver(tempId, content, media);
   };
 
+  const react = async (m, emoji) => {
+    const before = m.reactions || [];
+    const setReactions = (reactions) => setMessages((ms) => ms.map((x) => (x._id === m._id ? { ...x, reactions } : x)));
+    setReactions(toggleReactionLocal(before, currentUser.id, emoji));
+    try {
+      const { reactions } = await api.reactMessage(m._id, emoji);
+      setReactions(reactions);
+    } catch (err) {
+      setReactions(before);
+      setSendError(err.message);
+    }
+  };
+
+  // Tên người trong cuộc trò chuyện, cho tooltip "ai đã thả cảm xúc"
+  const names = selected
+    ? Object.fromEntries((selected.isGroup ? selected.members || [] : [selected]).map((u) => [String(u._id), u.name]))
+    : {};
+
   const retry = (m) => {
     setMessages((ms) => ms.map((x) => (x._id === m._id ? { ...x, pending: true, failed: false } : x)));
     deliver(m._id, m.content, m.media);
@@ -250,6 +298,41 @@ export default function MessagesPage({ currentUser, initialPerson, onUnreadChang
     el.style.height = "auto";
     el.style.height = `${Math.min(el.scrollHeight, 120)}px`;
   }, [draft]);
+
+  // ---------- Nhóm ----------
+
+  // Hỏi xem nhóm đang mở có cuộc gọi không (để hiện thanh "Tham gia")
+  const loadGroupCall = () => {
+    if (!selected?.isGroup) return;
+    const id = selected._id;
+    api.getGroupCall(id).then((c) => setGroupCall((prev) => (selected?._id === id ? c : prev))).catch(() => {});
+  };
+  useEffect(() => {
+    setGroupCall(null);
+    loadGroupCall();
+  }, [selected?._id, inCall]);
+  usePolling(loadGroupCall, LIST_POLL_MS, !!selected?.isGroup);
+
+  const onGroupCreated = (group) => {
+    setCreatingGroup(false);
+    setQuery("");
+    loadConversations();
+    openChat(group);
+  };
+
+  const onGroupChanged = (group) => {
+    const g = normalizeGroup(group);
+    setSelected((s) => (s?._id === g._id ? g : s));
+    setConversations((cs) => cs.map((c) => (c.group?._id === g._id ? { ...c, group: { ...c.group, ...g, preview: g.members.slice(0, 3) } } : c)));
+  };
+
+  const onGroupLeft = () => {
+    const id = selected._id;
+    setShowGroupInfo(false);
+    setSelected(null);
+    setConversations((cs) => cs.filter((c) => c.group?._id !== id));
+    onUnreadChange?.();
+  };
 
   // ---------- Render ----------
 
@@ -268,8 +351,18 @@ export default function MessagesPage({ currentUser, initialPerson, onUnreadChang
         style={{ borderRight: `1px solid ${C.line}` }}
       >
         <div className="px-4 pt-3 pb-3 space-y-2" style={{ borderBottom: `1px solid ${C.line}` }}>
-          <div className="text-base font-semibold" style={{ color: C.ink, fontFamily: "'Fraunces', serif" }}>
-            Tin nhắn
+          <div className="flex items-center justify-between">
+            <span className="text-base font-semibold" style={{ color: C.ink, fontFamily: "'Fraunces', serif" }}>
+              Tin nhắn
+            </span>
+            <button
+              onClick={() => setCreatingGroup(true)}
+              className="flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1.5 rounded-full hover:opacity-80"
+              style={{ ...font, background: C.paper, color: C.ink, border: `1px solid ${C.line}` }}
+              title="Tạo nhóm chat"
+            >
+              <UsersRound size={14} /> Tạo nhóm
+            </button>
           </div>
           <div className="flex items-center gap-2 px-3 py-1.5 rounded-full" style={{ background: C.paper, border: `1px solid ${C.line}` }}>
             <Search size={14} style={{ color: C.mute }} />
@@ -290,20 +383,26 @@ export default function MessagesPage({ currentUser, initialPerson, onUnreadChang
               <Loader2 className="animate-spin" color={C.mute} size={20} />
             </div>
           ) : listItems.length ? (
-            listItems.map(({ user, lastMessage, lastFromMe, lastAt, unread }) => {
-              const isActive = selected?._id === user._id;
+            listItems.map((item) => {
+              const { lastMessage, lastFromMe, lastAt, unread } = item;
+              const target = targetOf(item);
+              const isActive = selected?._id === target._id;
               return (
                 <button
-                  key={user._id}
-                  onClick={() => openChat(user)}
+                  key={target._id}
+                  onClick={() => openChat(target)}
                   className="w-full flex items-center gap-3 px-4 py-3 text-left hover:brightness-95"
-                  style={{ background: isActive ? "#FBF3E2" : C.card }}
+                  style={{ background: isActive ? C.highlight : C.card }}
                 >
-                  <Avatar label={user.name} size={42} color={user.avatarColor || C.mustard} src={user.avatarUrl} />
+                  {target.isGroup ? (
+                    <GroupAvatar members={target.preview || target.members} src={target.avatarUrl} size={42} />
+                  ) : (
+                    <Avatar label={target.name} size={42} color={target.avatarColor || C.mustard} src={target.avatarUrl} />
+                  )}
                   <div className="flex-1 min-w-0">
                     <div className="flex items-baseline justify-between gap-2">
                       <span className={`text-sm truncate ${unread ? "font-bold" : "font-semibold"}`} style={{ ...font, color: C.ink }}>
-                        {user.name}
+                        {target.name}
                       </span>
                       {lastAt && (
                         <span className="text-[11px] shrink-0" style={{ color: unread ? C.coral : C.mute, fontFamily: "'IBM Plex Mono', monospace" }}>
@@ -313,7 +412,7 @@ export default function MessagesPage({ currentUser, initialPerson, onUnreadChang
                     </div>
                     <div className="flex items-center gap-2">
                       <span className={`text-xs truncate flex-1 ${unread ? "font-semibold" : ""}`} style={{ ...font, color: unread ? C.ink2 : C.mute }}>
-                        {lastMessage !== undefined ? `${lastFromMe ? "Bạn: " : ""}${lastMessage}` : `@${user.handle}`}
+                        {lastMessage !== undefined ? `${lastFromMe ? "Bạn: " : ""}${lastMessage}` : `@${target.handle}`}
                       </span>
                       {unread > 0 && (
                         <span className="min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-semibold flex items-center justify-center" style={{ background: C.coral, color: "#fff" }}>
@@ -329,7 +428,7 @@ export default function MessagesPage({ currentUser, initialPerson, onUnreadChang
             <div className="px-4 py-8 text-center text-sm" style={{ ...font, color: C.mute }}>
               {query.trim()
                 ? searching ? "Đang tìm..." : "Không tìm thấy người dùng nào."
-                : "Chưa có cuộc trò chuyện nào. Tìm một người ở ô phía trên để bắt đầu."}
+                : "Chưa có cuộc trò chuyện nào. Tìm một người ở ô phía trên hoặc bấm Tạo nhóm để bắt đầu."}
             </div>
           )}
         </div>
@@ -351,16 +450,51 @@ export default function MessagesPage({ currentUser, initialPerson, onUnreadChang
               <button onClick={() => setSelected(null)} className="sm:hidden p-1 -ml-1 hover:opacity-70" style={{ color: C.ink }}>
                 <ArrowLeft size={18} />
               </button>
-              <Avatar label={selected.name} size={36} color={selected.avatarColor || C.mustard} src={selected.avatarUrl} />
-              <div className="min-w-0">
+              {selected.isGroup ? (
+                <GroupAvatar members={selected.members} src={selected.avatarUrl} size={36} />
+              ) : (
+                <Avatar label={selected.name} size={36} color={selected.avatarColor || C.mustard} src={selected.avatarUrl} />
+              )}
+              <div className="min-w-0 flex-1">
                 <div className="text-sm font-semibold truncate" style={{ ...font, color: C.ink }}>
                   {selected.name}
                 </div>
                 <div className="text-xs truncate" style={{ color: C.mute, fontFamily: "'IBM Plex Mono', monospace" }}>
-                  @{selected.handle}
+                  {selected.isGroup ? `${selected.memberCount} thành viên` : `@${selected.handle}`}
                 </div>
               </div>
+              <button onClick={() => (selected.isGroup ? startGroupCall(selected, "audio") : startCall(selected, "audio"))} disabled={inCall} className="p-2 rounded-full hover:bg-black/5 disabled:opacity-40" style={{ color: C.ink2 }} title="Gọi thoại">
+                <Phone size={18} />
+              </button>
+              <button onClick={() => (selected.isGroup ? startGroupCall(selected, "video") : startCall(selected, "video"))} disabled={inCall} className="p-2 rounded-full hover:bg-black/5 disabled:opacity-40" style={{ color: C.ink2 }} title="Gọi video">
+                <Video size={19} />
+              </button>
+              {selected.isGroup && (
+                <button onClick={() => setShowGroupInfo(true)} className="p-2 rounded-full hover:bg-black/5" style={{ color: C.ink2 }} title="Thông tin nhóm">
+                  <Info size={18} />
+                </button>
+              )}
             </div>
+
+            {selected.isGroup && groupCall && !inCall && (
+              <div className="px-4 py-2 flex items-center gap-3" style={{ background: `${alpha(C.green, "14")}`, borderBottom: `1px solid ${C.line}` }}>
+                <span className="relative flex w-2.5 h-2.5 shrink-0">
+                  <span className="absolute inline-flex w-full h-full rounded-full animate-ping opacity-60" style={{ background: C.green }} />
+                  <span className="relative inline-flex w-2.5 h-2.5 rounded-full" style={{ background: C.green }} />
+                </span>
+                <span className="flex-1 min-w-0 text-xs truncate" style={{ ...font, color: C.greenDeep }}>
+                  <b>{groupCall.type === "video" ? "Cuộc gọi video nhóm" : "Cuộc gọi nhóm"}</b> đang diễn ra · {groupCall.participants.length} người:{" "}
+                  {groupCall.participants.map((p) => p.user.name).join(", ")}
+                </span>
+                <button
+                  onClick={() => joinGroupCall(groupCall)}
+                  className="shrink-0 flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full hover:opacity-90"
+                  style={{ ...font, background: C.green, color: "#fff" }}
+                >
+                  {groupCall.type === "video" ? <Video size={13} /> : <Phone size={13} />} Tham gia
+                </button>
+              </div>
+            )}
 
             <div ref={scrollRef} onScroll={onScroll} className="flex-1 overflow-y-auto px-4 py-3">
               {chatLoading ? (
@@ -379,9 +513,12 @@ export default function MessagesPage({ currentUser, initialPerson, onUnreadChang
                     const next = messages[i + 1];
                     const mine = m.senderId === currentUser.id;
                     const newDay = !prev || formatDay(prev.createdAt) !== formatDay(m.createdAt);
-                    const sameAsPrev = prev && !newDay && prev.senderId === m.senderId && new Date(m.createdAt) - new Date(prev.createdAt) < GROUP_GAP_MS;
+                    const sameAsPrev = prev && !prev.system && !newDay && prev.senderId === m.senderId && new Date(m.createdAt) - new Date(prev.createdAt) < GROUP_GAP_MS;
                     const lastInGroup =
-                      !next || next.senderId !== m.senderId || new Date(next.createdAt) - new Date(m.createdAt) >= GROUP_GAP_MS || formatDay(next.createdAt) !== formatDay(m.createdAt);
+                      !next || next.system || next.senderId !== m.senderId || new Date(next.createdAt) - new Date(m.createdAt) >= GROUP_GAP_MS || formatDay(next.createdAt) !== formatDay(m.createdAt);
+                    // Trong nhóm: tên người gửi ở tin đầu, ảnh đại diện ở tin cuối mỗi cụm
+                    const showSender = selected.isGroup && !mine && !m.system;
+                    const sender = m.sender || {};
 
                     return (
                       <React.Fragment key={m._id}>
@@ -390,8 +527,21 @@ export default function MessagesPage({ currentUser, initialPerson, onUnreadChang
                             {formatDay(m.createdAt)}
                           </div>
                         )}
-                        <div className={`flex ${mine ? "justify-end" : "justify-start"} ${sameAsPrev ? "mt-0.5" : "mt-3"}`}>
+                        {m.system ? (
+                          <div className="text-center text-[11.5px] my-2 px-6" style={{ ...font, color: C.mute }}>
+                            {m.content}
+                          </div>
+                        ) : (
+                        <div className={`group/msg flex items-end gap-2 ${mine ? "justify-end" : "justify-start"} ${sameAsPrev ? "mt-0.5" : "mt-3"} ${m.reactions?.length ? "mb-2" : ""}`}>
+                          {showSender && (
+                            <div className="w-7 shrink-0 mb-5">
+                              {lastInGroup && <Avatar label={sender.name || "?"} size={28} color={sender.avatarColor || C.mustard} src={sender.avatarUrl} />}
+                            </div>
+                          )}
                           <div className={`max-w-[75%] flex flex-col ${mine ? "items-end" : "items-start"}`}>
+                            {showSender && !sameAsPrev && (
+                              <span className="text-[11px] mb-0.5 px-1" style={{ ...font, color: C.mute }}>{sender.name || "Thành viên cũ"}</span>
+                            )}
                             {m.media && (
                               <div className={m.content ? "mb-0.5" : ""} style={{ opacity: m.pending ? 0.6 : 1, outline: m.failed && !m.content ? `1px solid ${C.coral}` : "none", borderRadius: 12 }}>
                                 <MediaView media={m.media} maxWidth={300} maxHeight={320} />
@@ -407,9 +557,17 @@ export default function MessagesPage({ currentUser, initialPerson, onUnreadChang
                                   outline: m.failed ? `1px solid ${C.coral}` : "none",
                                 }}
                               >
-                                {m.content}
+                                <RichText text={m.content} hashtags={false} />
                               </div>
                             )}
+                            {/* Cảm xúc nằm đè mép dưới bong bóng (kiểu Messenger) */}
+                            <ReactionSummary
+                              reactions={m.reactions}
+                              userId={currentUser.id}
+                              names={names}
+                              onPick={(e) => react(m, e)}
+                              className={`-mt-2 relative z-[1] px-2 ${mine ? "justify-end" : ""}`}
+                            />
                             {m.failed ? (
                               <button onClick={() => retry(m)} className="flex items-center gap-1 text-[11px] mt-0.5 hover:opacity-70" style={{ ...font, color: C.coral }}>
                                 <RotateCw size={11} /> Gửi lỗi · Thử lại
@@ -422,14 +580,21 @@ export default function MessagesPage({ currentUser, initialPerson, onUnreadChang
                               )
                             )}
                           </div>
+                          {/* Nút thả cảm xúc: hiện khi rê chuột vào tin, nằm phía trong (giữa tin và lề) */}
+                          {!m.pending && !m.failed && (
+                            <div className={`self-center sm:opacity-0 sm:group-hover/msg:opacity-100 focus-within:opacity-100 ${mine ? "order-first" : ""}`}>
+                              <ReactionButton current={myReaction(m.reactions, currentUser.id)} onPick={(e) => react(m, e)} align={mine ? "right" : "left"} size={16} custom />
+                            </div>
+                          )}
                         </div>
+                        )}
                       </React.Fragment>
                     );
                   })}
                 </>
               ) : (
                 <div className="text-center text-xs mt-6" style={{ ...font, color: C.mute }}>
-                  Hãy gửi lời chào đầu tiên tới {selected.name}!
+                  {selected.isGroup ? "Hãy gửi tin nhắn đầu tiên cho cả nhóm!" : `Hãy gửi lời chào đầu tiên tới ${selected.name}!`}
                 </div>
               )}
             </div>
@@ -474,6 +639,16 @@ export default function MessagesPage({ currentUser, initialPerson, onUnreadChang
           </>
         )}
       </div>
+      {creatingGroup && <CreateGroupModal onClose={() => setCreatingGroup(false)} onCreated={onGroupCreated} />}
+      {showGroupInfo && selected?.isGroup && (
+        <GroupInfoModal
+          groupId={selected._id}
+          currentUserId={currentUser.id}
+          onClose={() => setShowGroupInfo(false)}
+          onChanged={onGroupChanged}
+          onLeft={onGroupLeft}
+        />
+      )}
     </div>
   );
 }

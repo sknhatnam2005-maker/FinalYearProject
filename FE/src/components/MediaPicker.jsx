@@ -186,7 +186,7 @@ function Popover({ onClose, children, align = "left" }) {
   );
 }
 
-function EmojiPanel({ onPick }) {
+export function EmojiPanel({ onPick }) {
   const [group, setGroup] = useState(0);
   return (
     <div>

@@ -4,6 +4,13 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Góc Học</title>
+    <script>
+      // Áp dụng chế độ sáng/tối đã chọn trước khi tải app (xem src/theme.js)
+      try {
+        var t = localStorage.getItem("gochoc_theme");
+        if (t === "light" || t === "dark") document.documentElement.setAttribute("data-theme", t);
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

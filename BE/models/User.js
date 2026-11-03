@@ -19,6 +19,8 @@ const userSchema = new mongoose.Schema(
     role: { type: String, enum: ["hoc_sinh", "sinh_vien", "giang_vien", null], default: null },
     teachingSubjects: { type: [String], default: [] }, // chỉ dùng cho giảng viên (label môn)
     coverUrl: { type: String, default: "" },
+    // Kiểm duyệt viên: xử lý báo cáo vi phạm. Cấp qua biến môi trường MODERATOR_EMAILS (xem reports.js)
+    isModerator: { type: Boolean, default: false },
   },
   { timestamps: true }
 );

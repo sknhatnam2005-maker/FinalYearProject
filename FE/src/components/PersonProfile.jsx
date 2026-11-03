@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { ArrowLeft, MessageCircle, Loader2, UserX, BookOpen, School } from "lucide-react";
-import { C } from "../constants";
+import { C, DEFAULT_AVATAR_COLOR } from "../constants";
 import { api } from "../api";
 import Avatar from "./Avatar";
 import RoleBadge from "./RoleBadge";
@@ -8,6 +8,7 @@ import SubjectTag from "./SubjectTag";
 import FriendButton from "./FriendButton";
 import EmptyState from "./EmptyState";
 import SectionLabel from "./SectionLabel";
+import { SubjectStrengths } from "./Reputation";
 import PostCard from "./PostCard";
 
 // person có thể là user thật (có _id) hoặc chỉ có handle (vd. từ link) → tra ra user thật
@@ -66,7 +67,7 @@ export default function PersonProfile({ person, currentUser, onBack, onMessage, 
     );
   }
 
-  const color = profile.avatarColor && profile.avatarColor !== C.ink ? profile.avatarColor : C.mustard;
+  const color = profile.avatarColor && profile.avatarColor !== DEFAULT_AVATAR_COLOR ? profile.avatarColor : C.mustard;
   const isSelf = profile.friendStatus === "self";
 
   return (
@@ -132,7 +133,7 @@ export default function PersonProfile({ person, currentUser, onBack, onMessage, 
             </p>
           )}
           {profile.friendStatus === "incoming" && (
-            <div className="mt-3 text-xs px-3 py-2 rounded-lg" style={{ background: "#FBF3E2", color: C.ink2, fontFamily: "'Inter', sans-serif" }}>
+            <div className="mt-3 text-xs px-3 py-2 rounded-lg" style={{ background: C.highlight, color: C.ink2, fontFamily: "'Inter', sans-serif" }}>
               {profile.name} đã gửi cho bạn lời mời kết bạn.
             </div>
           )}
@@ -141,6 +142,7 @@ export default function PersonProfile({ person, currentUser, onBack, onMessage, 
             <span><b>{profile.postCount}</b> bài viết</span>
             <span><b>{profile.friendCount}</b> bạn bè</span>
           </div>
+          <SubjectStrengths userId={profile._id} name={profile.name} onOpenTopic={postProps?.onOpenTopic} />
         </div>
       </div>
 

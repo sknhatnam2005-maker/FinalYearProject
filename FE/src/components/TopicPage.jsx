@@ -1,11 +1,12 @@
 import React from "react";
 import { ArrowLeft, Hash } from "lucide-react";
-import { C } from "../constants";
+import { C, alpha } from "../constants";
 import { subjectColor } from "../data";
 import PostCard from "./PostCard";
 import EmptyState from "./EmptyState";
+import { ExpertsCard } from "./Reputation";
 
-export default function TopicPage({ subjectName, posts, currentUser, onBack, onToggleLike, onOpenTopic, onUpdatePost, onDeletePost }) {
+export default function TopicPage({ subjectName, posts, currentUser, onBack, onToggleLike, onOpenTopic, onUpdatePost, onDeletePost, onOpenPerson }) {
   const s = { color: subjectColor(subjectName) };
   const topicPosts = posts.filter((p) => p.subject === subjectName);
 
@@ -17,7 +18,7 @@ export default function TopicPage({ subjectName, posts, currentUser, onBack, onT
           <ArrowLeft size={14} /> Quay lại
         </button>
         <div className="flex items-center gap-3">
-          <span className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0" style={{ background: `${s.color}1f` }}>
+          <span className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0" style={{ background: `${alpha(s.color, "1f")}` }}>
             <Hash size={18} color={s.color} />
           </span>
           <div>
@@ -28,6 +29,8 @@ export default function TopicPage({ subjectName, posts, currentUser, onBack, onT
           </div>
         </div>
       </div>
+
+      <ExpertsCard subject={subjectName} currentUserId={currentUser.id} onOpenPerson={onOpenPerson} />
 
       {topicPosts.length ? (
         topicPosts.map((p) => (

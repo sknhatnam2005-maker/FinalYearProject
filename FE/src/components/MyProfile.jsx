@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useRef } from "react";
 import { Pencil, Check, X, Loader2, Camera, Trash2, School, Lock } from "lucide-react";
-import { C } from "../constants";
+import { C, alpha, DEFAULT_AVATAR_COLOR } from "../constants";
 import { api, resizeImage } from "../api";
 import Avatar from "./Avatar";
 import RoleBadge from "./RoleBadge";
+import { SubjectStrengths } from "./Reputation";
 import SubjectTag from "./SubjectTag";
 import RoleFields, { roleFieldsError } from "./RoleFields";
 import { GENDERS } from "../roles";
@@ -27,7 +28,7 @@ function ImageButton({ onClick, children, title }) {
   );
 }
 
-export default function MyProfile({ user, postCount, onUpdated, onOpenPerson, children }) {
+export default function MyProfile({ user, postCount, onUpdated, onOpenPerson, onOpenTopic, children }) {
   const [editing, setEditing] = useState(false);
   const [form, setForm] = useState({});
   const [saving, setSaving] = useState(false);
@@ -37,7 +38,7 @@ export default function MyProfile({ user, postCount, onUpdated, onOpenPerson, ch
   const avatarInput = useRef(null);
   const coverInput = useRef(null);
 
-  const avatarColor = user.avatarColor && user.avatarColor !== C.ink ? user.avatarColor : C.mustard;
+  const avatarColor = user.avatarColor && user.avatarColor !== DEFAULT_AVATAR_COLOR ? user.avatarColor : C.mustard;
   const avatarUrl = editing ? form.avatarUrl : user.avatarUrl;
   const coverUrl = editing ? form.coverUrl : user.coverUrl;
 
@@ -261,13 +262,14 @@ export default function MyProfile({ user, postCount, onUpdated, onOpenPerson, ch
                   <button
                     onClick={() => setFriendsModalTab("incoming")}
                     className="flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full hover:opacity-80"
-                    style={{ background: `${C.coral}1a`, color: C.coral }}
+                    style={{ background: `${alpha(C.coral, "1a")}`, color: C.coral }}
                   >
                     <span className="w-1.5 h-1.5 rounded-full" style={{ background: C.coral }} />
                     {incomingCount} lời mời kết bạn
                   </button>
                 )}
               </div>
+              <SubjectStrengths userId={user._id || user.id} onOpenTopic={onOpenTopic} />
             </>
           )}
         </div>

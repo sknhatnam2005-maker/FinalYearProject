@@ -1,9 +1,9 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   BookOpen, Loader2, ArrowLeft, ArrowRight, Eye, EyeOff, User, AtSign, Mail, Lock,
-  CheckCircle2, Library, Radio, Users,
+  CheckCircle2, XCircle, Library, Radio, Users,
 } from "lucide-react";
-import { C, FONTS } from "../constants";
+import { C, FONTS, alpha, BRAND } from "../constants";
 import { api, saveToken } from "../api";
 import RoleFields, { roleFieldsError } from "./RoleFields";
 import GoogleButton from "./GoogleButton";
@@ -13,7 +13,7 @@ const serif = { fontFamily: "'Fraunces', serif" };
 
 const FEATURES = [
   { icon: CheckCircle2, title: "Hỏi đáp có lời giải hay nhất", desc: "Câu hỏi đã giải quyết được đánh dấu ✓, không trôi mất như trên mạng xã hội." },
-  { icon: Library, title: "Thư viện tài liệu theo môn", desc: "Slide, đề thi, ghi chép lọc theo môn, học kỳ, giảng viên." },
+  { icon: Library, title: "Thư viện tài liệu theo môn", desc: "Slide, đề thi, ghi chép lọc theo môn, giảng viên." },
   { icon: Radio, title: "Lớp học trực tiếp", desc: "Livestream giảng bài, chia sẻ màn hình, trò chuyện cùng lúc." },
   { icon: Users, title: "Kết nối bạn học", desc: "Tìm bạn dễ dàng." },
 ];
@@ -25,7 +25,7 @@ function Field({ label, icon: Icon, hint, error, right, children }) {
       <span className="block text-xs font-semibold mb-1.5" style={{ ...font, color: C.ink2 }}>{label}</span>
       <span
         className="flex items-center gap-2 px-3 rounded-xl transition-shadow focus-within:shadow-[0_0_0_3px_rgba(28,37,65,0.12)]"
-        style={{ background: "#fff", border: `1px solid ${error ? C.coral : C.line}` }}
+        style={{ background: C.card, border: `1px solid ${error ? C.coral : C.line}` }}
       >
         {Icon && <Icon size={16} color={C.mute} className="shrink-0" />}
         {children}
@@ -91,18 +91,18 @@ function PasswordField({ label, value, onChange, placeholder, error, showStrengt
 
 function BrandPanel() {
   return (
-    <div className="hidden lg:flex flex-col justify-between relative overflow-hidden rounded-3xl p-10" style={{ background: C.ink, color: C.paper }}>
+    <div className="hidden lg:flex flex-col justify-between relative overflow-hidden rounded-3xl p-10" style={{ background: BRAND.navy, color: BRAND.cream }}>
       {/* Hoạ tiết nền: các đường kẻ như trang vở */}
       <div
         className="absolute inset-0 opacity-[0.07] pointer-events-none"
-        style={{ backgroundImage: `repeating-linear-gradient(0deg, ${C.paper} 0 1px, transparent 1px 34px)` }}
+        style={{ backgroundImage: `repeating-linear-gradient(0deg, ${BRAND.cream} 0 1px, transparent 1px 34px)` }}
       />
       <div className="absolute -right-24 -top-24 w-72 h-72 rounded-full opacity-20" style={{ background: C.mustard }} />
       <div className="absolute -left-16 -bottom-20 w-56 h-56 rounded-full opacity-10" style={{ background: C.coral }} />
 
       <div className="relative flex items-center gap-2.5">
         <div className="w-10 h-10 rounded-xl flex items-center justify-center" style={{ background: C.mustard }}>
-          <BookOpen size={20} color={C.ink} />
+          <BookOpen size={20} color={BRAND.navy} />
         </div>
         <span style={{ ...serif, fontWeight: 700 }} className="text-2xl">Góc Học</span>
       </div>
@@ -137,10 +137,241 @@ function BrandPanel() {
   );
 }
 
-// Đăng ký 2 bước: (1) tài khoản, (2) thông tin cá nhân + vai trò
+// Hỏi BE xem email / username đã có người dùng chưa, sau khi ngừng gõ 0,5 giây.
+// Trả về null (chưa kiểm tra) | "checking" | { valid, taken, google }
+function useAvailability(field, value, enabled) {
+  const [state, setState] = useState(null);
+  useEffect(() => {
+    const v = value.trim();
+    if (!enabled || !v || (field === "handle" && v.length < 3) || (field === "email" && !v.includes("@"))) {
+      setState(null);
+      return;
+    }
+    setState("checking");
+    let active = true;
+    const t = setTimeout(() => {
+      api
+        .checkAccount({ [field]: v })
+        .then((r) => active && setState(r[field]))
+        .catch(() => active && setState(null));
+    }, 500);
+    return () => {
+      active = false;
+      clearTimeout(t);
+    };
+  }, [field, value, enabled]);
+  return state;
+}
+
+function SuggestEmail({ email, onPick }) {
+  return (
+    <>
+      Có phải ý bạn là{" "}
+      <button type="button" onClick={() => onPick(email)} className="font-semibold underline hover:opacity-70" style={{ color: C.ink }}>
+        {email}
+      </button>
+      ?
+    </>
+  );
+}
+
+// Biểu tượng bên phải ô nhập: đang kiểm tra / dùng được / đã có người dùng
+function AvailabilityIcon({ state }) {
+  if (state === "checking") return <Loader2 size={15} className="animate-spin shrink-0" color={C.mute} />;
+  if (!state || !state.valid) return null;
+  return state.taken || state.domainOk === false ? <XCircle size={16} className="shrink-0" color={C.coral} /> : <CheckCircle2 size={16} className="shrink-0" color={C.green} />;
+}
+
+// Quên mật khẩu: (1) nhập email → (2) nhập mã 6 số gửi về email → (3) đặt mật khẩu mới, xong thì đăng nhập luôn.
+// Dùng lại luồng gửi mã của bước xác nhận email lúc đăng ký.
+function ForgotPassword({ initialEmail, onBack, onAuthed }) {
+  const [step, setStep] = useState("email"); // email | code | password
+  const [email, setEmail] = useState(initialEmail || "");
+  const [code, setCode] = useState("");
+  const [token, setToken] = useState(null);
+  const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [resendIn, setResendIn] = useState(0);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+  const cleanEmail = email.trim().toLowerCase();
+
+  useEffect(() => {
+    if (resendIn <= 0) return;
+    const t = setTimeout(() => setResendIn((n) => n - 1), 1000);
+    return () => clearTimeout(t);
+  }, [resendIn]);
+
+  const run = async (fn) => {
+    setError("");
+    setLoading(true);
+    try {
+      await fn();
+    } catch (err) {
+      setError(err.message);
+      if (err.data?.code === "RESET_EXPIRED") {
+        setToken(null);
+        setCode("");
+        setStep("email");
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const sendCode = () =>
+    run(async () => {
+      try {
+        const r = await api.sendResetCode(cleanEmail);
+        setResendIn(r.resendAfter || 60);
+      } catch (err) {
+        // Vừa gửi mã cách đây chưa lâu → dùng luôn mã đó
+        if (err.status !== 429 || !err.data?.retryAfter) throw err;
+        setResendIn(err.data.retryAfter);
+      }
+      setCode("");
+      setStep("code");
+    });
+
+  const submit = (e) => {
+    e.preventDefault();
+    if (step === "email") {
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) return setError("Nhập đúng email bạn dùng để đăng ký");
+      return sendCode();
+    }
+    if (step === "code") {
+      if (code.length !== 6) return setError("Mã xác nhận gồm 6 chữ số");
+      return run(async () => {
+        const r = await api.verifyResetCode(cleanEmail, code);
+        setToken(r.token);
+        setStep("password");
+      });
+    }
+    if (password.length < 6) return setError("Mật khẩu cần ít nhất 6 ký tự");
+    if (password !== confirm) return setError("Mật khẩu nhập lại không khớp");
+    run(async () => {
+      const data = await api.resetPassword(token, password);
+      saveToken(data.token);
+      onAuthed(data.user);
+    });
+  };
+
+  const steps = ["email", "code", "password"];
+  const TEXT = {
+    email: ["Quên mật khẩu", "Nhập email tài khoản của bạn, Góc Học sẽ gửi mã 6 số để đặt lại mật khẩu.", "Gửi mã"],
+    code: ["Nhập mã xác nhận", `Nhập mã 6 số vừa gửi tới ${cleanEmail}. Không thấy thì xem thêm mục Spam / Quảng cáo.`, "Xác nhận"],
+    password: ["Đặt mật khẩu mới", "Đặt xong bạn sẽ được đăng nhập ngay.", "Đổi mật khẩu & đăng nhập"],
+  };
+  const [title, subtitle, action] = TEXT[step];
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={step === "email" ? onBack : () => { setStep(step === "password" ? "code" : "email"); setError(""); }}
+        className="flex items-center gap-1 text-xs font-medium mb-4 hover:opacity-70"
+        style={{ ...font, color: C.ink2 }}
+      >
+        <ArrowLeft size={13} /> {step === "email" ? "Quay lại đăng nhập" : "Quay lại"}
+      </button>
+
+      <div className="mb-5">
+        <h2 style={{ ...serif, color: C.ink, fontWeight: 700 }} className="text-2xl">{title}</h2>
+        <p className="text-sm mt-1" style={{ ...font, color: C.mute }}>{subtitle}</p>
+        <div className="grid grid-cols-3 gap-1.5 mt-4">
+          {steps.map((s, i) => (
+            <div key={s} className="h-1.5 rounded-full transition-colors" style={{ background: i <= steps.indexOf(step) ? C.ink : C.line }} />
+          ))}
+        </div>
+      </div>
+
+      <form onSubmit={submit} className="space-y-4" noValidate>
+        {step === "email" && (
+          <Field label="Email" icon={Mail}>
+            <input
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              type="email"
+              placeholder="ban@email.com"
+              autoComplete="email"
+              autoFocus
+              className={inputCls}
+              style={{ ...font, color: C.ink }}
+            />
+          </Field>
+        )}
+
+        {step === "code" && (
+          <div className="space-y-3">
+            <input
+              value={code}
+              onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              autoFocus
+              placeholder="••••••"
+              className="w-full text-center text-2xl tracking-[0.5em] font-semibold py-3 rounded-xl outline-none"
+              style={{ fontFamily: "'IBM Plex Mono', monospace", background: C.card, border: `1px solid ${C.line}`, color: C.ink }}
+            />
+            <div className="flex items-center justify-between text-xs" style={{ ...font, color: C.mute }}>
+              <span>Mã có hiệu lực 10 phút</span>
+              <button
+                type="button"
+                onClick={sendCode}
+                disabled={resendIn > 0 || loading}
+                className="font-semibold hover:opacity-70 disabled:opacity-50"
+                style={{ color: resendIn > 0 ? C.mute : C.ink }}
+              >
+                {resendIn > 0 ? `Gửi lại mã sau ${resendIn}s` : "Gửi lại mã"}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {step === "password" && (
+          <>
+            <PasswordField label="Mật khẩu mới" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Ít nhất 6 ký tự" autoComplete="new-password" showStrength />
+            <PasswordField
+              label="Nhập lại mật khẩu mới"
+              value={confirm}
+              onChange={(e) => setConfirm(e.target.value)}
+              placeholder="Nhập lại để chắc chắn"
+              autoComplete="new-password"
+              error={confirm && confirm !== password ? "Mật khẩu nhập lại không khớp" : ""}
+            />
+          </>
+        )}
+
+        {error && (
+          <div className="text-xs px-3 py-2 rounded-lg" style={{ ...font, background: `${alpha(C.coral, "1a")}`, color: C.coral }}>
+            {error}
+          </div>
+        )}
+
+        <button
+          type="submit"
+          disabled={loading}
+          className="w-full flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-semibold disabled:opacity-50"
+          style={{ ...font, background: C.ink, color: C.paper }}
+        >
+          {loading ? <Loader2 size={16} className="animate-spin" /> : null} {action}
+        </button>
+      </form>
+    </>
+  );
+}
+
+const STEP_LABEL = { account: "Tài khoản", code: "Xác nhận email", info: "Thông tin cá nhân" };
+
+// Đăng ký: (1) tài khoản, (2) nhập mã gửi về email — chỉ khi BE bật gửi mã, (3) thông tin cá nhân + vai trò
 export default function LoginPage({ onAuthed }) {
   const [mode, setMode] = useState("login");
-  const [step, setStep] = useState(1);
+  const [forgot, setForgot] = useState(false);
+  const [step, setStep] = useState("account");
+  const [needCode, setNeedCode] = useState(false);
+  const [code, setCode] = useState("");
+  const [resendIn, setResendIn] = useState(0);
+  const [verified, setVerified] = useState(null); // { email, token } sau khi nhập đúng mã
   const [form, setForm] = useState({ name: "", handle: "", email: "", password: "", confirm: "" });
   const [info, setInfo] = useState({ birthDate: "", gender: "", school: "", role: "", teachingSubjects: [] });
   const [error, setError] = useState("");
@@ -149,11 +380,50 @@ export default function LoginPage({ onAuthed }) {
   const update = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
   const mismatch = form.confirm && form.confirm !== form.password;
   const isRegister = mode === "register";
+  const emailState = useAvailability("email", form.email, isRegister && step === "account");
+  const handleState = useAvailability("handle", form.handle, isRegister && step === "account");
 
   const switchMode = (m) => {
     setMode(m);
-    setStep(1);
+    setStep("account");
     setError("");
+  };
+
+  const steps = needCode ? ["account", "code", "info"] : ["account", "info"];
+  const stepIndex = steps.indexOf(step);
+  const cleanEmail = form.email.trim().toLowerCase();
+
+  // Đếm ngược nút "Gửi lại mã"
+  useEffect(() => {
+    if (resendIn <= 0) return;
+    const t = setTimeout(() => setResendIn((n) => n - 1), 1000);
+    return () => clearTimeout(t);
+  }, [resendIn]);
+
+  // Gửi mã về email. BE chưa cấu hình gửi mail thì trả về required: false → sang thẳng bước thông tin
+  const sendCode = async () => {
+    try {
+      const r = await api.sendEmailCode(cleanEmail);
+      setNeedCode(r.required);
+      if (!r.required) return setStep("info");
+      setCode("");
+      setResendIn(r.resendAfter || 60);
+      setStep("code");
+    } catch (err) {
+      if (err.status === 429 && err.data?.retryAfter) {
+        // Vừa gửi mã cách đây chưa lâu → dùng mã đó
+        setNeedCode(true);
+        setResendIn(err.data.retryAfter);
+        setStep("code");
+      } else setError(err.message);
+    }
+  };
+
+  const resend = async () => {
+    setError("");
+    setLoading(true);
+    await sendCode();
+    setLoading(false);
   };
 
   const submit = async (e) => {
@@ -161,12 +431,42 @@ export default function LoginPage({ onAuthed }) {
     setError("");
 
     if (!isRegister && (!form.email.trim() || !form.password)) return setError("Vui lòng nhập email và mật khẩu");
-    if (isRegister && step === 1) {
+    if (isRegister && step === "account") {
       if (!form.name.trim()) return setError("Vui lòng nhập họ tên");
       if (form.handle.length < 3) return setError("Username cần ít nhất 3 ký tự");
       if (form.password.length < 6) return setError("Mật khẩu cần ít nhất 6 ký tự");
       if (mismatch) return setError("Mật khẩu nhập lại không khớp");
-      return setStep(2);
+      // Kiểm tra lại lần cuối (người dùng có thể bấm trước khi kết quả kiểm tra lúc gõ kịp về)
+      setLoading(true);
+      try {
+        const r = await api.checkAccount({ email: form.email.trim(), handle: form.handle });
+        if (!r.email?.valid) return setError("Email không hợp lệ");
+        if (r.email.taken) return setError(r.email.google ? "Email này đã đăng ký bằng Google. Hãy bấm \"Tiếp tục với Google\" để đăng nhập." : "Email này đã được đăng ký. Hãy đăng nhập hoặc dùng email khác.");
+        if (r.email.domainOk === false) return setError(r.email.reason);
+        if (r.handle?.taken) return setError(`@${form.handle} đã có người dùng, hãy chọn username khác`);
+        if (verified?.email === cleanEmail) return setStep("info");
+        await sendCode();
+      } catch {
+        // không kiểm tra được thì cứ cho qua, BE vẫn chặn trùng lúc tạo tài khoản
+        setStep("info");
+      } finally {
+        setLoading(false);
+      }
+      return;
+    }
+    if (isRegister && step === "code") {
+      if (code.length !== 6) return setError("Mã xác nhận gồm 6 chữ số");
+      setLoading(true);
+      try {
+        const { token } = await api.verifyEmailCode(cleanEmail, code);
+        setVerified({ email: cleanEmail, token });
+        setStep("info");
+      } catch (err) {
+        setError(err.message);
+      } finally {
+        setLoading(false);
+      }
+      return;
     }
     if (isRegister) {
       const err = roleFieldsError(info);
@@ -176,14 +476,17 @@ export default function LoginPage({ onAuthed }) {
     setLoading(true);
     try {
       const { confirm, ...account } = form;
-      const body = isRegister ? { ...account, ...info } : { email: form.email, password: form.password };
+      const body = isRegister ? { ...account, ...info, emailToken: verified?.token } : { email: form.email, password: form.password };
       const data = await api[mode](body);
       saveToken(data.token);
       onAuthed(data.user);
     } catch (err) {
       setError(err.message);
       // Lỗi thuộc bước 1 (trùng email/username) → quay lại bước 1 để sửa
-      if (isRegister && /username|email|@/i.test(err.message)) setStep(1);
+      if (isRegister && err.data?.code === "EMAIL_NOT_VERIFIED") {
+        setVerified(null);
+        setStep("account");
+      } else if (isRegister && /username|email|@/i.test(err.message)) setStep("account");
     } finally {
       setLoading(false);
     }
@@ -201,11 +504,13 @@ export default function LoginPage({ onAuthed }) {
     }
   };
 
-  const title = !isRegister ? "Chào mừng trở lại 👋" : step === 1 ? "Tạo tài khoản" : "Giới thiệu về bạn";
+  const title = !isRegister ? "Chào mừng trở lại 👋" : { account: "Tạo tài khoản", code: "Xác nhận email", info: "Giới thiệu về bạn" }[step];
   const subtitle = !isRegister
     ? "Đăng nhập để tiếp tục học cùng cộng đồng."
-    : step === 1
+    : step === "account"
     ? "Chỉ mất một phút, miễn phí."
+    : step === "code"
+    ? `Nhập mã 6 số vừa gửi tới ${cleanEmail}. Không thấy thì xem thêm mục Spam / Quảng cáo.`
     : "Giúp Góc Học gợi ý đúng môn học cho bạn.";
 
   return (
@@ -227,6 +532,10 @@ export default function LoginPage({ onAuthed }) {
             className="w-full max-w-md rounded-3xl p-6 sm:p-8"
             style={{ background: C.card, border: `1px solid ${C.line}`, boxShadow: "0 12px 40px rgba(28,37,65,0.08)" }}
           >
+            {forgot ? (
+              <ForgotPassword initialEmail={form.email} onBack={() => setForgot(false)} onAuthed={onAuthed} />
+            ) : (
+            <>
             {/* Chuyển Đăng nhập / Đăng ký */}
             <div className="grid grid-cols-2 p-1 rounded-full mb-6" style={{ background: C.paper }}>
               {["login", "register"].map((m) => (
@@ -256,17 +565,17 @@ export default function LoginPage({ onAuthed }) {
               <div className="mb-5">
                 <div className="flex items-center justify-between text-xs mb-2" style={{ ...font, color: C.mute }}>
                   <span>
-                    Bước <b style={{ color: C.ink }}>{step}</b>/2 · {step === 1 ? "Tài khoản" : "Thông tin cá nhân"}
+                    Bước <b style={{ color: C.ink }}>{stepIndex + 1}</b>/{steps.length} · {STEP_LABEL[step]}
                   </span>
-                  {step === 2 && (
-                    <button type="button" onClick={() => { setStep(1); setError(""); }} className="flex items-center gap-1 font-medium hover:opacity-70" style={{ color: C.ink2 }}>
+                  {step !== "account" && (
+                    <button type="button" onClick={() => { setStep("account"); setError(""); }} className="flex items-center gap-1 font-medium hover:opacity-70" style={{ color: C.ink2 }}>
                       <ArrowLeft size={12} /> Quay lại
                     </button>
                   )}
                 </div>
-                <div className="grid grid-cols-2 gap-1.5">
-                  {[1, 2].map((s) => (
-                    <div key={s} className="h-1.5 rounded-full transition-colors" style={{ background: s <= step ? C.ink : C.line }} />
+                <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${steps.length}, 1fr)` }}>
+                  {steps.map((s, i) => (
+                    <div key={s} className="h-1.5 rounded-full transition-colors" style={{ background: i <= stepIndex ? C.ink : C.line }} />
                   ))}
                 </div>
               </div>
@@ -278,16 +587,37 @@ export default function LoginPage({ onAuthed }) {
                   <Field label="Email" icon={Mail}>
                     <input value={form.email} onChange={update("email")} type="email" placeholder="ban@email.com" autoComplete="email" required className={inputCls} style={{ ...font, color: C.ink }} />
                   </Field>
-                  <PasswordField label="Mật khẩu" value={form.password} onChange={update("password")} placeholder="Nhập mật khẩu" autoComplete="current-password" />
+                  <div>
+                    <PasswordField label="Mật khẩu" value={form.password} onChange={update("password")} placeholder="Nhập mật khẩu" autoComplete="current-password" />
+                    <div className="flex justify-end mt-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setError("");
+                          setForgot(true);
+                        }}
+                        className="text-xs font-semibold hover:underline"
+                        style={{ ...font, color: C.ink2 }}
+                      >
+                        Quên mật khẩu?
+                      </button>
+                    </div>
+                  </div>
                 </>
               )}
 
-              {isRegister && step === 1 && (
+              {isRegister && step === "account" && (
                 <>
                   <Field label="Họ và tên" icon={User}>
                     <input value={form.name} onChange={update("name")} placeholder="Nguyễn Văn A" maxLength={50} autoComplete="name" className={inputCls} style={{ ...font, color: C.ink }} />
                   </Field>
-                  <Field label="Username" icon={AtSign} hint="Bạn bè tìm bạn bằng @username này. Chữ không dấu, số, dấu chấm, gạch dưới.">
+                  <Field
+                    label="Username"
+                    icon={AtSign}
+                    hint="Bạn bè tìm bạn bằng @username này. Chữ không dấu, số, dấu chấm, gạch dưới."
+                    error={handleState?.taken ? `@${form.handle} đã có người dùng, hãy chọn username khác` : ""}
+                    right={<AvailabilityIcon state={handleState} />}
+                  >
                     <input
                       value={form.handle}
                       onChange={(e) => setForm((f) => ({ ...f, handle: e.target.value.replace(/^@/, "").toLowerCase().replace(/[^a-z0-9._]/g, "") }))}
@@ -298,7 +628,48 @@ export default function LoginPage({ onAuthed }) {
                       style={{ fontFamily: "'IBM Plex Mono', monospace", color: C.ink }}
                     />
                   </Field>
-                  <Field label="Email" icon={Mail}>
+                  <Field
+                    label="Email"
+                    icon={Mail}
+                    right={<AvailabilityIcon state={emailState} />}
+                    error={
+                      emailState?.valid === false ? (
+                        "Email không hợp lệ"
+                      ) : emailState?.taken ? (
+                        emailState.google ? (
+                          <>Email này đã đăng ký bằng Google. Bấm <b>"Tiếp tục với Google"</b> ở dưới để đăng nhập.</>
+                        ) : (
+                          <>
+                            Email này đã được đăng ký.{" "}
+                            <button type="button" onClick={() => switchMode("login")} className="font-semibold underline hover:opacity-70">
+                              Đăng nhập ngay
+                            </button>
+                          </>
+                        )
+                      ) : emailState?.domainOk === false ? (
+                        <>
+                          {emailState.reason}
+                          {emailState.suggestion && (
+                            <>
+                              {" "}
+                              <SuggestEmail email={emailState.suggestion} onPick={(email) => setForm((f) => ({ ...f, email }))} />
+                            </>
+                          )}
+                        </>
+                      ) : (
+                        ""
+                      )
+                    }
+                    hint={
+                      emailState?.suggestion && emailState.domainOk ? (
+                        <SuggestEmail email={emailState.suggestion} onPick={(email) => setForm((f) => ({ ...f, email }))} />
+                      ) : emailState?.domainOk && !emailState.taken && emailState.mailbox === "exists" ? (
+                        <span style={{ color: C.green }}>Hộp thư có thật — máy chủ email đã xác nhận địa chỉ này</span>
+                      ) : (
+                        ""
+                      )
+                    }
+                  >
                     <input value={form.email} onChange={update("email")} type="email" placeholder="ban@email.com" autoComplete="email" className={inputCls} style={{ ...font, color: C.ink }} />
                   </Field>
                   <PasswordField label="Mật khẩu" value={form.password} onChange={update("password")} placeholder="Ít nhất 6 ký tự" autoComplete="new-password" showStrength />
@@ -313,10 +684,31 @@ export default function LoginPage({ onAuthed }) {
                 </>
               )}
 
-              {isRegister && step === 2 && <RoleFields value={info} onChange={setInfo} />}
+              {isRegister && step === "code" && (
+                <div className="space-y-3">
+                  <input
+                    value={code}
+                    onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    autoFocus
+                    placeholder="••••••"
+                    className="w-full text-center text-2xl tracking-[0.5em] font-semibold py-3 rounded-xl outline-none"
+                    style={{ fontFamily: "'IBM Plex Mono', monospace", background: C.card, border: `1px solid ${C.line}`, color: C.ink }}
+                  />
+                  <div className="flex items-center justify-between text-xs" style={{ ...font, color: C.mute }}>
+                    <span>Mã có hiệu lực 10 phút</span>
+                    <button type="button" onClick={resend} disabled={resendIn > 0 || loading} className="font-semibold hover:opacity-70 disabled:opacity-50" style={{ color: resendIn > 0 ? C.mute : C.ink }}>
+                      {resendIn > 0 ? `Gửi lại mã sau ${resendIn}s` : "Gửi lại mã"}
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {isRegister && step === "info" && <RoleFields value={info} onChange={setInfo} />}
 
               {error && (
-                <div className="text-xs px-3 py-2.5 rounded-xl" style={{ background: `${C.coral}14`, border: `1px solid ${C.coral}40`, color: C.coral, ...font }}>
+                <div className="text-xs px-3 py-2.5 rounded-xl" style={{ background: `${alpha(C.coral, "14")}`, border: `1px solid ${alpha(C.coral, "40")}`, color: C.coral, ...font }}>
                   {error}
                 </div>
               )}
@@ -328,13 +720,13 @@ export default function LoginPage({ onAuthed }) {
                 style={{ background: C.ink, color: C.paper, boxShadow: "0 6px 16px rgba(28,37,65,0.2)", ...font }}
               >
                 {loading && <Loader2 size={15} className="animate-spin" />}
-                {!isRegister ? "Đăng nhập" : step === 1 ? "Tiếp tục" : "Tạo tài khoản"}
-                {isRegister && step === 1 && !loading && <ArrowRight size={15} />}
+                {!isRegister ? "Đăng nhập" : { account: "Tiếp tục", code: "Xác nhận", info: "Tạo tài khoản" }[step]}
+                {isRegister && step === "account" && !loading && <ArrowRight size={15} />}
               </button>
             </form>
 
-            {/* Bước 2 của đăng ký là thông tin cá nhân, không hiện Google nữa */}
-            {!(isRegister && step === 2) && (
+            {/* Chỉ hiện Google ở đăng nhập và bước đầu của đăng ký */}
+            {(!isRegister || step === "account") && (
               <>
                 <div className="flex items-center gap-3 my-5 text-xs" style={{ ...font, color: C.mute }}>
                   <div className="flex-1 h-px" style={{ background: C.line }} />
@@ -351,6 +743,8 @@ export default function LoginPage({ onAuthed }) {
                 {isRegister ? "Đăng nhập" : "Đăng ký ngay"}
               </button>
             </p>
+            </>
+            )}
           </div>
         </div>
       </div>

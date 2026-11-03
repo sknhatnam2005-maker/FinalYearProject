@@ -1,14 +1,20 @@
 import React, { useState } from "react";
-import { Heart, MessageSquare, Share2, MoreHorizontal, Pencil, Trash2, Check, X, Link2, Send, HelpCircle, CheckCircle2 } from "lucide-react";
-import { C } from "../constants";
+import { Heart, MessageSquare, Share2, MoreHorizontal, Pencil, Trash2, Check, X, Link2, Send, HelpCircle, CheckCircle2, Flag, Layers } from "lucide-react";
+import { C, alpha } from "../constants";
 import { subjectColor } from "../data";
 import { api, timeAgo } from "../api";
 import Avatar from "./Avatar";
 import SubjectTag from "./SubjectTag";
+import { SaveButton, MyNote } from "./Saved";
+import { RichText } from "./Markup";
+import { PollView } from "./Poll";
 import CommentSection from "./CommentSection";
 import Attachments from "./Attachments";
 import { VisibilityIcon, VisibilityOptions } from "./VisibilityPicker";
 import RoleBadge from "./RoleBadge";
+import { ReportDialog, ModerationNotice } from "./ReportDialog";
+import MakeCardDialog from "./MakeCardDialog";
+import { PostQuizzes } from "./QuizPage";
 
 export function postLink(postId) {
   return `${window.location.origin}${window.location.pathname}?post=${postId}`;
@@ -28,7 +34,7 @@ async function copyText(text) {
   }
 }
 
-export default function PostCard({ post, currentUser, onToggleLike, onOpenTopic, onUpdatePost, onDeletePost, onOpenAuthor, onAcceptedChange, defaultShowComments = false }) {
+export default function PostCard({ post, currentUser, onToggleLike, onOpenTopic, onUpdatePost, onDeletePost, onOpenAuthor, onAcceptedChange, defaultShowComments = false, highlightCommentId = null, hideNote = false }) {
   const s = { color: subjectColor(post.subject) };
   const author = post.authorId || {};
   const isOwner = currentUser && (author._id === currentUser.id || author.id === currentUser.id);
@@ -44,6 +50,8 @@ export default function PostCard({ post, currentUser, onToggleLike, onOpenTopic,
   const openAuthor = () => canOpenAuthor && onOpenAuthor(author);
 
   const [menuOpen, setMenuOpen] = useState(false);
+  const [reporting, setReporting] = useState(false);
+  const [makingCard, setMakingCard] = useState(false);
   const [visibility, setVisibility] = useState(post.visibility || "public");
 
   const changeVisibility = async (next) => {
@@ -163,7 +171,7 @@ export default function PostCard({ post, currentUser, onToggleLike, onOpenTopic,
                 <span
                   className="text-[11px] font-medium px-2 py-0.5 rounded-full"
                   title="Hệ thống thấy nội dung có vẻ không khớp môn này, người đăng vẫn chọn giữ nguyên"
-                  style={{ background: `${C.mustard}24`, color: "#B97A1C", fontFamily: "'Inter', sans-serif" }}
+                  style={{ background: `${alpha(C.mustard, "24")}`, color: C.mustardDeep, fontFamily: "'Inter', sans-serif" }}
                 >
                   ⚠ Có thể sai môn
                 </span>
@@ -173,8 +181,8 @@ export default function PostCard({ post, currentUser, onToggleLike, onOpenTopic,
                   className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full"
                   style={
                     acceptedId
-                      ? { background: `${C.green}1f`, color: C.green, fontFamily: "'Inter', sans-serif" }
-                      : { background: `${C.mustard}24`, color: "#B97A1C", fontFamily: "'Inter', sans-serif" }
+                      ? { background: `${alpha(C.green, "1f")}`, color: C.green, fontFamily: "'Inter', sans-serif" }
+                      : { background: `${alpha(C.mustard, "24")}`, color: C.mustardDeep, fontFamily: "'Inter', sans-serif" }
                   }
                 >
                   {acceptedId ? <><CheckCircle2 size={12} /> Đã giải quyết</> : <><HelpCircle size={12} /> Câu hỏi · chưa giải quyết</>}
@@ -183,7 +191,7 @@ export default function PostCard({ post, currentUser, onToggleLike, onOpenTopic,
             </div>
           </div>
 
-          {isOwner && (
+          {currentUser && (
             <div className="relative">
               <button onClick={() => setMenuOpen((v) => !v)} style={{ color: C.mute }} className="p-1 hover:opacity-70">
                 <MoreHorizontal size={18} />
@@ -195,6 +203,30 @@ export default function PostCard({ post, currentUser, onToggleLike, onOpenTopic,
                     className="absolute right-0 top-8 w-60 rounded-xl overflow-hidden z-20 py-1"
                     style={{ background: C.card, border: `1px solid ${C.line}`, boxShadow: "0 8px 24px rgba(28,37,65,0.12)" }}
                   >
+                    <button
+                      onClick={() => {
+                        setMenuOpen(false);
+                        setMakingCard(true);
+                      }}
+                      className="w-full flex items-center gap-2 px-3 py-2 text-left text-sm hover:opacity-70"
+                      style={{ color: C.ink2, fontFamily: "'Inter', sans-serif" }}
+                    >
+                      <Layers size={14} /> Tạo thẻ ôn tập
+                    </button>
+                    {!isOwner && (
+                      <button
+                        onClick={() => {
+                          setMenuOpen(false);
+                          setReporting(true);
+                        }}
+                        className="w-full flex items-center gap-2 px-3 py-2 text-left text-sm hover:opacity-70"
+                        style={{ color: C.coral, fontFamily: "'Inter', sans-serif" }}
+                      >
+                        <Flag size={14} /> Báo cáo {isQuestion ? "câu hỏi" : "bài viết"}
+                      </button>
+                    )}
+                    {isOwner && (
+                    <>
                     <div className="px-3 pt-1.5 pb-0.5 text-[10.5px] font-semibold uppercase tracking-wide" style={{ color: C.mute, fontFamily: "'IBM Plex Mono', monospace" }}>
                       Ai có thể xem
                     </div>
@@ -214,12 +246,23 @@ export default function PostCard({ post, currentUser, onToggleLike, onOpenTopic,
                     >
                       <Trash2 size={14} /> Xóa
                     </button>
+                    </>
+                    )}
                   </div>
                 </>
               )}
             </div>
           )}
         </div>
+
+        {reporting && <ReportDialog targetType="post" targetId={post._id} onClose={() => setReporting(false)} />}
+        {makingCard && <MakeCardDialog post={post} onClose={() => setMakingCard(false)} />}
+
+        {isOwner && post.moderation && (
+          <div className="mt-3">
+            <ModerationNotice moderation={post.moderation} kind={isQuestion ? "câu hỏi" : "bài viết"} />
+          </div>
+        )}
 
         {editing ? (
           <div className="mt-3">
@@ -250,20 +293,18 @@ export default function PostCard({ post, currentUser, onToggleLike, onOpenTopic,
             </div>
           </div>
         ) : (
-          <p className="mt-3 text-[15px] leading-relaxed" style={{ fontFamily: "'Inter', sans-serif", color: C.ink2 }}>
-            {post.content}
-          </p>
+          <div className="mt-3 text-[15px] leading-relaxed whitespace-pre-line break-words" style={{ fontFamily: "'Inter', sans-serif", color: C.ink2 }}>
+            <RichText text={post.content} />
+          </div>
         )}
 
-        <Attachments items={post.attachments} semester={post.semester} lecturer={post.lecturer} />
+        {post.poll && <PollView key={post._id} postId={post._id} poll={post.poll} currentUser={currentUser} isOwner={isOwner} />}
 
-        <div className="mt-3 flex flex-wrap gap-2">
-          {(post.tags || []).map((t) => (
-            <span key={t} className="text-xs" style={{ fontFamily: "'IBM Plex Mono', monospace", color: C.green }}>
-              {t}
-            </span>
-          ))}
-        </div>
+        <Attachments items={post.attachments} lecturer={post.lecturer} />
+        {/* Bài tài liệu (file không phải ảnh thường): quiz cộng đồng soạn cho tài liệu này */}
+        {(post.attachments || []).some((a) => a.kind !== "photo") && <PostQuizzes post={post} />}
+        {/* Ghi chú trong sổ tay của chính mình (trang Sổ tay đã hiện ghi chú riêng nên ẩn) */}
+        {!hideNote && <MyNote postId={post._id} subject={post.subject} />}
 
         <div className="mt-4 pt-3 flex items-center gap-5" style={{ borderTop: `1px dashed ${C.line}` }}>
           <button
@@ -279,7 +320,7 @@ export default function PostCard({ post, currentUser, onToggleLike, onOpenTopic,
             className="flex items-center gap-1.5 text-sm hover:opacity-70"
             style={{ color: showComments ? C.green : C.mute, fontFamily: "'Inter', sans-serif" }}
           >
-            <MessageSquare size={17} fill={showComments ? `${C.green}33` : "none"} />
+            <MessageSquare size={17} fill={showComments ? `${alpha(C.green, "33")}` : "none"} />
             {isQuestion ? `${commentCount} câu trả lời` : commentCount}
           </button>
           <div className="relative">
@@ -318,16 +359,20 @@ export default function PostCard({ post, currentUser, onToggleLike, onOpenTopic,
               </>
             )}
           </div>
+          <SaveButton postId={post._id} subject={post.subject} className="ml-auto" />
         </div>
 
         {showComments && (
           <CommentSection
             postId={post._id}
+            post={post}
             postOwnerId={author._id || author.id}
             currentUser={currentUser}
             onCountChange={(delta) => setCommentCount((n) => n + delta)}
             isQuestion={isQuestion}
+            subject={post.subject}
             acceptedId={acceptedId}
+            highlightId={highlightCommentId}
             onAccept={isQuestion && isOwner ? acceptAnswer : null}
             onAcceptedRemoved={() => {
               setAcceptedId(null);

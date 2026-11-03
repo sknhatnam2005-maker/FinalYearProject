@@ -1,34 +1,106 @@
 import React, { useState, useEffect, useRef } from "react";
-import { Send, Loader2, Trash2, Pencil, CheckCircle2 } from "lucide-react";
-import { C } from "../constants";
+import { Send, Loader2, Trash2, Pencil, CheckCircle2, Flag, ChevronUp, ChevronDown, Layers } from "lucide-react";
+import { C, alpha } from "../constants";
 import { api, timeAgo } from "../api";
 import Avatar from "./Avatar";
 import RoleBadge from "./RoleBadge";
 import { MediaTools, MediaPreview, MediaView, useMediaAttachment, mediaPayload, insertAtCursor } from "./MediaPicker";
+import { ReactionButton, ReactionSummary, myReaction, toggleReactionLocal } from "./Reactions";
+import { ReportDialog, ModerationNotice } from "./ReportDialog";
+import { RepChip } from "./Reputation";
+import MakeCardDialog from "./MakeCardDialog";
+import { RichText, MarkupTools, MarkupPreview } from "./Markup";
+
+// Cách sắp xếp câu trả lời (chỉ bài câu hỏi). Bình luận thường luôn theo thời gian
+const SORTS = [
+  { key: "top", label: "Bình chọn cao", compare: (a, b) => (b.score || 0) - (a.score || 0) || new Date(a.createdAt) - new Date(b.createdAt) },
+  { key: "new", label: "Mới nhất", compare: (a, b) => new Date(b.createdAt) - new Date(a.createdAt) },
+  { key: "old", label: "Cũ nhất", compare: (a, b) => new Date(a.createdAt) - new Date(b.createdAt) },
+];
+
+// ▲ điểm ▼ kiểu StackOverflow. disabled = câu trả lời của chính mình
+function VoteControl({ score = 0, myVote = 0, disabled, onVote }) {
+  const arrow = (value, Icon, title) => {
+    const active = myVote === value;
+    const color = active ? (value > 0 ? C.green : C.coral) : C.mute;
+    return (
+      <button
+        onClick={() => onVote(active ? 0 : value)}
+        disabled={disabled}
+        title={disabled ? "Không thể bình chọn câu trả lời của chính mình" : active ? "Bỏ bình chọn" : title}
+        className="w-7 h-6 flex items-center justify-center rounded-md hover:opacity-70 disabled:opacity-30 disabled:cursor-not-allowed"
+        style={{ color, background: active ? alpha(color, "1a") : "transparent" }}
+      >
+        <Icon size={20} strokeWidth={active ? 3 : 2.2} />
+      </button>
+    );
+  };
+  return (
+    <div className="flex flex-col items-center">
+      {arrow(1, ChevronUp, "Câu trả lời hữu ích")}
+      <span
+        className="text-sm font-semibold tabular-nums leading-5"
+        style={{ fontFamily: "'IBM Plex Mono', monospace", color: myVote > 0 ? C.green : myVote < 0 ? C.coral : score < 0 ? C.mute : C.ink }}
+      >
+        {score}
+      </span>
+      {arrow(-1, ChevronDown, "Câu trả lời chưa đúng / không hữu ích")}
+    </div>
+  );
+}
 
 export default function CommentSection({
   postId,
+  post = null, // để tạo thẻ ôn tập từ câu trả lời (mặt trước = câu hỏi)
   postOwnerId,
   currentUser,
   onCountChange,
   isQuestion = false,
+  subject = "",
   acceptedId = null,
+  highlightId = null, // mở từ thông báo: cuộn tới và nháy sáng bình luận này
   onAccept = null, // chỉ truyền khi người xem là người hỏi
   onAcceptedRemoved,
 }) {
   const [comments, setComments] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [reportingId, setReportingId] = useState(null);
+  const [cardFrom, setCardFrom] = useState(null); // bình luận đang được tạo thẻ
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
 
+  // Thứ tự hiển thị (danh sách id) chỉ tính lại khi tải hoặc đổi cách sắp xếp —
+  // bình chọn đổi điểm ngay nhưng không làm câu trả lời nhảy chỗ dưới con trỏ (giống StackOverflow)
+  const [sortKey, setSortKey] = useState("top");
+  const [order, setOrder] = useState([]);
+  const changeSort = (key) => {
+    setSortKey(key);
+    setOrder([...comments].sort(SORTS.find((s) => s.key === key).compare).map((c) => c._id));
+  };
+
   useEffect(() => {
     api
       .getComments(postId)
-      .then(setComments)
+      .then((list) => {
+        setComments(list);
+        setOrder(list.map((c) => c._id)); // BE đã sắp: câu hỏi theo điểm, bài thường theo thời gian
+      })
       .catch((err) => setError(err.message))
       .finally(() => setLoading(false));
   }, [postId]);
+
+  // Cuộn tới bình luận được nhắc trong thông báo, nháy sáng vài giây cho dễ thấy
+  const [flashId, setFlashId] = useState(null);
+  useEffect(() => {
+    if (!highlightId || loading) return;
+    const el = document.getElementById(`comment-${highlightId}`);
+    if (!el) return;
+    el.scrollIntoView({ behavior: "smooth", block: "center" });
+    setFlashId(highlightId);
+    const t = setTimeout(() => setFlashId(null), 3500);
+    return () => clearTimeout(t);
+  }, [highlightId, loading]);
 
   const inputRef = useRef(null);
   const attachment = useMediaAttachment(setError);
@@ -43,7 +115,9 @@ export default function CommentSection({
     try {
       const comment = await api.addComment(postId, content, mediaPayload(attachment.media));
       setComments((cs) => [...cs, comment]);
+      setOrder((o) => (isQuestion && sortKey === "new" ? [comment._id, ...o] : [...o, comment._id]));
       setDraft("");
+      if (inputRef.current) inputRef.current.style.height = "auto";
       attachment.clear();
       onCountChange(1);
     } catch (err) {
@@ -79,6 +153,34 @@ export default function CommentSection({
     }
   };
 
+  // Tên những người đã bình luận, để tooltip cảm xúc hiện được ai đã thả
+  const names = Object.fromEntries(comments.map((c) => [String(c.authorId?._id), c.authorId?.name]));
+
+  const react = async (c, emoji) => {
+    const before = c.reactions || [];
+    const setReactions = (reactions) => setComments((cs) => cs.map((x) => (x._id === c._id ? { ...x, reactions } : x)));
+    setReactions(toggleReactionLocal(before, currentUser.id, emoji));
+    try {
+      const { reactions } = await api.reactComment(c._id, emoji);
+      setReactions(reactions);
+    } catch (err) {
+      setReactions(before);
+      setError(err.message);
+    }
+  };
+
+  const vote = async (c, value) => {
+    const before = { score: c.score || 0, myVote: c.myVote || 0 };
+    const patch = (changes) => setComments((cs) => cs.map((x) => (x._id === c._id ? { ...x, ...changes } : x)));
+    patch({ score: before.score + value - before.myVote, myVote: value });
+    try {
+      patch(await api.voteComment(c._id, value));
+    } catch (err) {
+      patch(before);
+      setError(err.message);
+    }
+  };
+
   const remove = async (id) => {
     if (!confirm(isQuestion ? "Xóa câu trả lời này?" : "Xóa bình luận này?")) return;
     try {
@@ -105,16 +207,33 @@ export default function CommentSection({
     }
   };
 
-  // Câu trả lời hay nhất luôn được ghim lên đầu, phần còn lại giữ thứ tự thời gian
+  // Câu trả lời hay nhất luôn được ghim lên đầu, phần còn lại theo thứ tự đã chốt (order)
+  const byId = new Map(comments.map((c) => [c._id, c]));
+  const ordered = [...order.map((id) => byId.get(id)).filter(Boolean), ...comments.filter((c) => !order.includes(c._id))];
   const sorted = isQuestion && acceptedId
-    ? [...comments.filter((c) => c._id === acceptedId), ...comments.filter((c) => c._id !== acceptedId)]
-    : comments;
+    ? [...ordered.filter((c) => c._id === acceptedId), ...ordered.filter((c) => c._id !== acceptedId)]
+    : ordered;
 
   return (
     <div className="mt-3 pt-3 space-y-3" style={{ borderTop: `1px dashed ${C.line}` }}>
       {onAccept && !acceptedId && comments.length > 0 && (
-        <div className="text-xs px-3 py-2 rounded-lg flex items-center gap-1.5" style={{ background: `${C.green}14`, color: C.greenDeep, fontFamily: "'Inter', sans-serif" }}>
+        <div className="text-xs px-3 py-2 rounded-lg flex items-center gap-1.5" style={{ background: `${alpha(C.green, "14")}`, color: C.greenDeep, fontFamily: "'Inter', sans-serif" }}>
           <CheckCircle2 size={14} /> Câu trả lời nào giúp được bạn? Bấm dấu ✓ bên cạnh để chọn câu trả lời hay nhất.
+        </div>
+      )}
+      {isQuestion && !loading && comments.length > 1 && (
+        <div className="flex items-center gap-1 text-[11px]" style={{ fontFamily: "'Inter', sans-serif" }}>
+          <span style={{ color: C.mute }} className="mr-1">Sắp xếp:</span>
+          {SORTS.map((s) => (
+            <button
+              key={s.key}
+              onClick={() => changeSort(s.key)}
+              className="px-2 py-0.5 rounded-full font-semibold"
+              style={{ background: sortKey === s.key ? C.ink : "transparent", color: sortKey === s.key ? C.paper : C.ink2 }}
+            >
+              {s.label}
+            </button>
+          ))}
         </div>
       )}
       {loading ? (
@@ -129,9 +248,15 @@ export default function CommentSection({
           const isEditing = editingId === c._id;
           const isAccepted = isQuestion && c._id === acceptedId;
           return (
-            <div key={c._id} className="flex items-start gap-2 group">
+            <div
+              key={c._id}
+              id={`comment-${c._id}`}
+              className="flex items-start gap-2 group rounded-xl transition-shadow duration-700"
+              style={flashId === c._id ? { boxShadow: `0 0 0 3px ${alpha(C.mustard, "80")}`, background: alpha(C.mustard, "14") } : undefined}
+            >
               {isQuestion && (
-                <div className="w-6 shrink-0 flex justify-center pt-1">
+                <div className="w-8 shrink-0 flex flex-col items-center gap-1">
+                  <VoteControl score={c.score} myVote={c.myVote} disabled={isAuthor} onVote={(v) => vote(c, v)} />
                   {onAccept ? (
                     <button
                       onClick={() => accept(c._id)}
@@ -179,7 +304,7 @@ export default function CommentSection({
                 ) : (
                   <div
                     className="inline-block max-w-full rounded-2xl px-3 py-2"
-                    style={isAccepted ? { background: `${C.green}14`, border: `1.5px solid ${C.green}` } : { background: C.paper }}
+                    style={isAccepted ? { background: `${alpha(C.green, "14")}`, border: `1.5px solid ${C.green}` } : { background: C.paper }}
                   >
                     {isAccepted && (
                       <div className="text-[11px] font-semibold mb-0.5" style={{ color: C.green, fontFamily: "'Inter', sans-serif" }}>
@@ -188,10 +313,11 @@ export default function CommentSection({
                     )}
                     <div className="text-[13px] font-semibold flex items-center gap-1.5" style={{ color: C.ink, fontFamily: "'Inter', sans-serif" }}>
                       {author.name || "Người dùng"} <RoleBadge role={author.role} />
+                      {isQuestion && <RepChip points={c.authorRep} subject={subject} />}
                     </div>
                     {c.content && (
                       <div className="text-sm whitespace-pre-line break-words" style={{ color: C.ink2, fontFamily: "'Inter', sans-serif" }}>
-                        {c.content}
+                        <RichText text={c.content} hashtags={false} />
                       </div>
                     )}
                     {c.media && (
@@ -201,13 +327,40 @@ export default function CommentSection({
                     )}
                   </div>
                 )}
+                {isAuthor && c.moderation && (
+                  <div className="mt-1">
+                    <ModerationNotice moderation={c.moderation} kind={isQuestion ? "câu trả lời" : "bình luận"} compact />
+                  </div>
+                )}
                 {!isEditing && (
-                <div className="flex items-center gap-3 mt-0.5 ml-3 text-[11px]" style={{ color: C.mute, fontFamily: "'IBM Plex Mono', monospace" }}>
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-0.5 ml-3 text-[11px]" style={{ color: C.mute, fontFamily: "'IBM Plex Mono', monospace" }}>
                   {timeAgo(c.createdAt)}
                   {c.edited && <span>· đã chỉnh sửa</span>}
+                  {/* Câu trả lời dùng bình chọn ▲▼ ở cột trái thay cho "Thích" */}
+                  {!isQuestion && (
+                    <>
+                      <ReactionButton current={myReaction(c.reactions, currentUser.id)} onPick={(e) => react(c, e)} size={13} label="Thích" className="font-semibold" />
+                      <ReactionSummary reactions={c.reactions} userId={currentUser.id} names={names} onPick={(e) => react(c, e)} />
+                    </>
+                  )}
                   {isAuthor && (
                     <button onClick={() => startEdit(c)} className="flex items-center gap-1 hover:opacity-70 sm:opacity-0 sm:group-hover:opacity-100" style={{ color: C.ink2 }}>
                       <Pencil size={11} /> Sửa
+                    </button>
+                  )}
+                  {post && c.content && (
+                    <button
+                      onClick={() => setCardFrom(c)}
+                      title="Tạo thẻ ôn tập: mặt trước là câu hỏi, mặt sau là câu trả lời này"
+                      className="flex items-center gap-1 hover:opacity-70 sm:opacity-0 sm:group-hover:opacity-100"
+                      style={{ color: C.green }}
+                    >
+                      <Layers size={11} /> Tạo thẻ
+                    </button>
+                  )}
+                  {!isAuthor && (
+                    <button onClick={() => setReportingId(c._id)} className="flex items-center gap-1 hover:opacity-70 sm:opacity-0 sm:group-hover:opacity-100" style={{ color: C.mute }}>
+                      <Flag size={11} /> Báo cáo
                     </button>
                   )}
                   {canDelete && (
@@ -224,6 +377,8 @@ export default function CommentSection({
       )}
 
       {error && <div className="text-xs" style={{ color: C.coral, fontFamily: "'Inter', sans-serif" }}>{error}</div>}
+      {cardFrom && <MakeCardDialog post={post} comment={cardFrom} onClose={() => setCardFrom(null)} />}
+      {reportingId && <ReportDialog targetType="comment" targetId={reportingId} onClose={() => setReportingId(null)} />}
 
       <form onSubmit={submit} className="flex items-start gap-2">
         <Avatar label={currentUser.name} size={30} color={C.ink} src={currentUser.avatarUrl} />
@@ -233,18 +388,33 @@ export default function CommentSection({
             <MediaPreview media={attachment.media} onRemove={attachment.clear} />
           </div>
         )}
-        <div className="flex items-center rounded-full pl-4 pr-1 py-1" style={{ background: C.paper, border: `1px solid ${C.line}` }}>
-          <input
+        <MarkupPreview text={draft} className="mb-1.5" />
+        <div className="flex items-end rounded-[20px] pl-4 pr-1 py-1" style={{ background: C.paper, border: `1px solid ${C.line}` }}>
+          {/* Enter gửi, Shift+Enter xuống dòng; đang gõ dở khối ``` thì Enter cũng xuống dòng */}
+          <textarea
             ref={inputRef}
+            rows={1}
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
+            onInput={(e) => {
+              e.target.style.height = "auto";
+              e.target.style.height = `${Math.min(e.target.scrollHeight, 240)}px`;
+            }}
+            onKeyDown={(e) => {
+              const insideFence = (draft.match(/```/g) || []).length % 2 === 1;
+              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && !insideFence) {
+                e.preventDefault();
+                e.currentTarget.form?.requestSubmit();
+              }
+            }}
             onPaste={attachment.onPaste}
             maxLength={1000}
             autoFocus
             placeholder={isQuestion ? "Viết câu trả lời của bạn..." : "Viết bình luận..."}
-            className="flex-1 min-w-0 bg-transparent outline-none text-sm"
-            style={{ color: C.ink, fontFamily: "'Inter', sans-serif" }}
+            className="flex-1 min-w-0 bg-transparent outline-none text-sm resize-none py-1.5 self-center"
+            style={{ color: C.ink, fontFamily: "'Inter', sans-serif", maxHeight: 240 }}
           />
+          <MarkupTools inputRef={inputRef} value={draft} setValue={setDraft} size={30} />
           <MediaTools
             attachment={attachment}
             align="right"

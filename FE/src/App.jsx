@@ -2,7 +2,6 @@ import React, { useState, useEffect } from "react";
 import {
   Home,
   Compass,
-  Users,
   MessageCircle,
   Bell,
   Search,
@@ -10,14 +9,22 @@ import {
   Loader2,
   Library as LibraryIcon,
   Radio,
+  Timer,
+  ListChecks,
+  NotebookPen,
+  Layers,
+  ShieldAlert,
+  Sun,
+  Moon,
 } from "lucide-react";
 import LibraryPage from "./components/LibraryPage";
 import LivePage from "./components/LivePage";
 
-import { C, FONTS } from "./constants";
+import { C, FONTS, alpha } from "./constants";
 import { subjectColor, notifications as fallbackNotifications } from "./data";
 import { loadRecentSubjects } from "./components/SubjectPicker";
 import { api, clearToken, timeAgo } from "./api";
+import { loadTheme, applyTheme, isDarkNow } from "./theme";
 
 import Avatar from "./components/Avatar";
 import NavItem from "./components/NavItem";
@@ -30,11 +37,24 @@ import TopicPage from "./components/TopicPage";
 import NotificationPanel from "./components/NotificationPanel";
 import ProfileMenu from "./components/ProfileMenu";
 import LoginPage from "./components/LoginPage";
+import { CallProvider } from "./components/CallManager";
+import { SavedProvider } from "./components/Saved";
+import NotebookPage from "./components/NotebookPage";
+import SearchPage from "./components/SearchPage";
+import FocusPage from "./components/FocusPage";
+import DecksPage from "./components/DecksPage";
+import ModerationPage from "./components/ModerationPage";
+import { TopExpertLine } from "./components/Reputation";
+import { FocusProvider, FocusMini } from "./components/Focus";
+import { HashtagProvider } from "./components/Hashtag";
+import QuizPage, { QuizLinkProvider } from "./components/QuizPage";
 import PersonProfile from "./components/PersonProfile";
 import MyProfile from "./components/MyProfile";
 import MessagesPage from "./components/MessagesPage";
 import UserSearch from "./components/UserSearch";
 import CompleteProfileModal from "./components/CompleteProfileModal";
+
+const MODERATION_NOTIFS = ["content_removed", "content_restored", "report_resolved"];
 
 export default function GocHoc() {
   const [currentUser, setCurrentUser] = useState(null);
@@ -46,6 +66,7 @@ export default function GocHoc() {
 
   const [view, setView] = useState("feed");
   const [query, setQuery] = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
   const [feedFilter, setFeedFilter] = useState("all");
   const [activeTopic, setActiveTopic] = useState(null);
   const [activePerson, setActivePerson] = useState(null);
@@ -53,10 +74,29 @@ export default function GocHoc() {
   const [notifOpen, setNotifOpen] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const [notifs, setNotifs] = useState(fallbackNotifications);
+
+  // Chế độ sáng/tối: "light" | "dark" | "system". Theo hệ thống thì nghe thêm lúc hệ điều hành đổi để cập nhật biểu tượng
+  const [theme, setTheme] = useState(loadTheme);
+  const [, setSystemTick] = useState(0);
+  const changeTheme = (next) => {
+    applyTheme(next);
+    setTheme(next);
+  };
+  useEffect(() => {
+    if (theme !== "system" || !window.matchMedia) return;
+    const mq = window.matchMedia("(prefers-color-scheme: dark)");
+    const onChange = () => setSystemTick((n) => n + 1);
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, [theme]);
+  const dark = isDarkNow(theme);
   // Bài viết mở từ link chia sẻ (?post=<id>)
   const [sharedPostId, setSharedPostId] = useState(() => new URLSearchParams(window.location.search).get("post"));
   const [sharedPost, setSharedPost] = useState(null);
   const [sharedPostError, setSharedPostError] = useState("");
+  // Mở từ thông báo: cuộn tới bình luận liên quan + đổi tiêu đề khung
+  const [sharedCommentId, setSharedCommentId] = useState(null);
+  const [sharedFrom, setSharedFrom] = useState("share");
 
   useEffect(() => {
     if (!currentUser || !sharedPostId) return;
@@ -70,6 +110,8 @@ export default function GocHoc() {
 
   const closeSharedPost = () => {
     setSharedPostId(null);
+    setSharedCommentId(null);
+    setSharedFrom("share");
     window.history.replaceState(null, "", window.location.pathname);
   };
 
@@ -90,9 +132,22 @@ export default function GocHoc() {
   };
 
   // Mở một bài viết ở đầu trang (dùng lại khung "bài viết được chia sẻ"), vd. từ Thư viện
-  const openPost = (postId) => {
+  const openPost = (postId, { commentId = null, from = "share" } = {}) => {
     setSharedPostId(postId);
+    setSharedCommentId(commentId);
+    setSharedFrom(from);
     window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  // Bấm một thông báo → mở đúng thứ nó nói tới
+  const openNotification = (n) => {
+    setNotifOpen(false);
+    if (n.postId && n.type !== "live") return openPost(n.postId, { commentId: n.commentId, from: "notification" });
+    if (sharedPostId) closeSharedPost();
+    if (n.type === "srs_due") return openReview();
+    if (n.type === "live" && n.liveId) openLive(n.liveId);
+    else if (n.actorUser) openPerson(n.actorUser);
+    window.scrollTo({ top: 0 });
   };
 
   useEffect(() => {
@@ -116,11 +171,16 @@ export default function GocHoc() {
         data.map((n) => ({
           id: n._id,
           type: n.type,
-          actor: n.actorId?.name || "Ai đó",
+          // Thông báo kiểm duyệt do hệ thống gửi, không có người gửi
+          // srs_due: nhắc ôn tập của hệ thống, câu đã đủ nghĩa nên không có tên người gửi
+          actor: n.actorId?.name || (MODERATION_NOTIFS.includes(n.type) ? "Ban kiểm duyệt" : n.type === "srs_due" ? "" : "Ai đó"),
           text: n.text,
           time: timeAgo(n.createdAt),
           read: n.isRead,
           liveId: n.liveId,
+          postId: n.postId,
+          commentId: n.commentId,
+          actorUser: n.actorId || null,
         }))
       );
     } catch {
@@ -146,6 +206,17 @@ export default function GocHoc() {
     setView("topic");
   };
 
+  // Trang kết quả tìm kiếm; "#abc" → trang hashtag
+  const openSearch = (q) => {
+    setSearchQuery(q.trim());
+    setView("search");
+    window.scrollTo({ top: 0 });
+  };
+  const openTag = (tag) => {
+    setQuery(`#${tag}`);
+    openSearch(`#${tag}`);
+  };
+
   const openPerson = (person) => {
     setActivePerson(person);
     setView("person");
@@ -157,6 +228,64 @@ export default function GocHoc() {
   };
 
   const [unreadMessages, setUnreadMessages] = useState(0);
+
+  // Thẻ ôn tập đến hạn (lặp lại ngắt quãng): badge menu + banner bảng tin, cập nhật mỗi 5 phút và khi quay lại tab
+  const [srs, setSrs] = useState(null);
+  const [decksIntent, setDecksIntent] = useState(null);
+  const refreshSrs = () => api.srsSummary().then(setSrs).catch(() => {});
+  useEffect(() => {
+    if (!currentUser) return;
+    refreshSrs();
+    const id = setInterval(() => document.visibilityState === "visible" && refreshSrs(), 5 * 60_000);
+    const onVisible = () => document.visibilityState === "visible" && refreshSrs();
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [currentUser]);
+  const srsDue = srs?.due || 0;
+
+  // Quiz nhanh: mở một quiz / soạn quiz cho tài liệu từ bất kỳ bài viết nào
+  const [quizIntent, setQuizIntent] = useState(null);
+  // Bấm mục menu: Quiz nhanh luôn quay về danh sách (kể cả khi đang ở giữa một quiz)
+  const openNav = (key) => {
+    if (key === "quiz") setQuizIntent({ kind: "list", nonce: Date.now() });
+    setView(key);
+  };
+
+  // Đang mở bài viết ở đầu trang (link chia sẻ / thông báo) thì đóng lại để quiz hiện ngay trên cùng
+  const openQuiz = (quizId) => {
+    if (sharedPostId) closeSharedPost();
+    setQuizIntent({ kind: "open", quizId, nonce: Date.now() });
+    setView("quiz");
+    window.scrollTo({ top: 0 });
+  };
+  const createQuizFor = (doc) => {
+    if (sharedPostId) closeSharedPost();
+    setQuizIntent({ kind: "create", doc, nonce: Date.now() });
+    setView("quiz");
+    window.scrollTo({ top: 0 });
+  };
+  const openReview = () => {
+    setDecksIntent({ kind: "review", nonce: Date.now() });
+    setView("decks");
+    window.scrollTo({ top: 0 });
+  };
+
+  // Số nội dung bị báo cáo đang chờ xử lý (chỉ kiểm duyệt viên), cập nhật mỗi phút
+  const [pendingReports, setPendingReports] = useState(0);
+  const refreshPendingReports = () =>
+    api
+      .getModerationCount()
+      .then(({ count }) => setPendingReports(count))
+      .catch(() => {});
+  useEffect(() => {
+    if (!currentUser?.isModerator) return;
+    refreshPendingReports();
+    const id = setInterval(() => document.visibilityState === "visible" && refreshPendingReports(), 60_000);
+    return () => clearInterval(id);
+  }, [currentUser?.isModerator]);
 
   const refreshUnreadMessages = () =>
     api
@@ -231,6 +360,14 @@ export default function GocHoc() {
   }, [currentUser?.role, currentUser?.teachingSubjects?.join("|"), posts.length]);
   const popularSubjects = allowedSubjects.slice(0, 12);
 
+  // Người giỏi nhất từng môn cho trang Khám phá (theo điểm uy tín)
+  const [topExperts, setTopExperts] = useState({});
+  const popularKey = popularSubjects.map((s) => s.label).join("|");
+  useEffect(() => {
+    if (view !== "explore" || !popularKey) return;
+    api.getTopBySubject(popularKey.split("|")).then(setTopExperts).catch(() => {});
+  }, [view, popularKey]);
+
   // "Môn học của bạn": giảng viên = môn mình dạy; học sinh/sinh viên = môn chọn gần đây + môn đã đăng,
   // thiếu thì bù bằng môn phổ biến. Chỉ giữ môn hợp vai trò hiện tại.
   const allowedLabels = new Set(allowedSubjects.map((s) => s.label));
@@ -271,27 +408,22 @@ export default function GocHoc() {
     { key: "explore", label: "Khám phá", icon: Compass },
     { key: "live", label: "Trực tiếp", icon: Radio, badge: liveStreams.length || 0 },
     { key: "library", label: "Thư viện", icon: LibraryIcon },
-    { key: "groups", label: "Nhóm học", icon: Users },
     { key: "messages", label: "Tin nhắn", icon: MessageCircle, badge: unreadMessages > 9 ? "9+" : unreadMessages },
+    { key: "saved", label: "Sổ tay", icon: NotebookPen },
+    { key: "decks", label: "Thẻ ôn tập", icon: Layers, badge: srsDue > 99 ? "99+" : srsDue },
+    { key: "quiz", label: "Quiz nhanh", icon: ListChecks },
+    { key: "focus", label: "Tập trung", icon: Timer },
+    ...(currentUser?.isModerator
+      ? [{ key: "moderation", label: "Kiểm duyệt", icon: ShieldAlert, badge: pendingReports > 9 ? "9+" : pendingReports }]
+      : []),
   ];
-
-  const searchedPosts = query && !query.trim().startsWith("@")
-    ? posts.filter(
-        (p) =>
-          p.content.toLowerCase().includes(query.toLowerCase()) ||
-          p.subject.toLowerCase().includes(query.toLowerCase())
-      )
-    : posts;
 
   const FEED_FILTERS = [
     { key: "all", label: "Tất cả", match: () => true },
     { key: "questions", label: "Câu hỏi", match: (p) => p.type === "question" },
-    { key: "unsolved", label: "Chưa giải quyết", match: (p) => p.type === "question" && !p.acceptedCommentId },
-    { key: "solved", label: "Đã giải quyết ✓", match: (p) => p.type === "question" && !!p.acceptedCommentId },
   ];
   const activeFilter = FEED_FILTERS.find((f) => f.key === feedFilter);
-  const filteredPosts = searchedPosts.filter(activeFilter.match);
-  const unsolvedCount = searchedPosts.filter(FEED_FILTERS[2].match).length;
+  const filteredPosts = posts.filter(activeFilter.match);
 
   const setAccepted = (postId, acceptedCommentId) =>
     setPosts((ps) => ps.map((p) => (p._id === postId ? { ...p, acceptedCommentId } : p)));
@@ -309,6 +441,11 @@ export default function GocHoc() {
   }
 
   return (
+    <CallProvider currentUserId={currentUser.id}>
+    <SavedProvider currentUserId={currentUser.id}>
+    <HashtagProvider openTag={openTag}>
+    <QuizLinkProvider openQuiz={openQuiz} createQuizFor={createQuizFor}>
+    <FocusProvider currentUserId={currentUser.id}>
     <div style={{ background: C.paper, minHeight: "100vh" }}>
       <style>{FONTS}</style>
       {(!currentUser.role || !currentUser.birthDate || !currentUser.gender) && (
@@ -333,15 +470,20 @@ export default function GocHoc() {
 
         <UserSearch
           query={query}
-          onQueryChange={(value) => {
-            setQuery(value);
-            // Gõ "@username" chỉ để tìm người, không chuyển sang lọc bảng tin
-            if (value && !value.trim().startsWith("@")) setView("feed");
-          }}
+          onQueryChange={setQuery}
           onOpenPerson={openPerson}
+          onSubmit={openSearch}
         />
 
         <div className="flex items-center gap-1 ml-auto">
+          <button
+            onClick={() => changeTheme(dark ? "light" : "dark")}
+            className="p-2 rounded-full hover:opacity-70"
+            style={{ color: C.ink }}
+            title={dark ? "Chuyển sang giao diện sáng" : "Chuyển sang giao diện tối"}
+          >
+            {dark ? <Sun size={19} /> : <Moon size={19} />}
+          </button>
           <div className="relative">
             <button
               onClick={openNotifications}
@@ -364,10 +506,7 @@ export default function GocHoc() {
                 onClose={() => setNotifOpen(false)}
                 onMarkRead={markNotificationRead}
                 onMarkAllRead={markAllNotificationsRead}
-                onOpenLive={(id) => {
-                  setNotifOpen(false);
-                  openLive(id);
-                }}
+                onOpen={openNotification}
               />
             )}
           </div>
@@ -384,14 +523,16 @@ export default function GocHoc() {
                   setProfileMenuOpen(false);
                 }}
                 onLogout={handleLogout}
+                theme={theme}
+                onThemeChange={changeTheme}
               />
             )}
           </div>
         </div>
       </div>
 
-      {/* Trang tin nhắn bỏ cột gợi ý kết bạn để khung chat rộng hơn */}
-      <div className={`max-w-6xl mx-auto grid grid-cols-1 md:grid-cols-[220px_1fr] ${view === "messages" ? "" : "lg:grid-cols-[220px_1fr_280px]"} gap-6 px-5 py-6`}>
+      {/* Cột gợi ý kết bạn chỉ hiện ở Bảng tin; trang live rộng hơn để màn hình phát to */}
+      <div className={`${view === "live" ? "max-w-7xl" : "max-w-6xl"} mx-auto grid grid-cols-1 md:grid-cols-[220px_1fr] ${view === "feed" ? "lg:grid-cols-[220px_1fr_280px]" : ""} gap-6 px-5 py-6`}>
         <aside className="hidden md:block">
           <nav className="space-y-1 sticky top-20">
             {nav.map((n) => (
@@ -401,7 +542,7 @@ export default function GocHoc() {
                 label={n.label}
                 badge={n.badge}
                 active={view === n.key}
-                onClick={() => setView(n.key)}
+                onClick={() => openNav(n.key)}
               />
             ))}
 
@@ -430,7 +571,7 @@ export default function GocHoc() {
           {sharedPostId && (
             <div className="mb-6">
               <div className="flex items-center justify-between mb-2">
-                <SectionLabel>Bài viết được chia sẻ</SectionLabel>
+                <SectionLabel>{sharedFrom === "notification" ? "Từ thông báo" : "Bài viết được chia sẻ"}</SectionLabel>
                 <button
                   onClick={closeSharedPost}
                   className="text-xs font-medium hover:opacity-70"
@@ -452,7 +593,9 @@ export default function GocHoc() {
                     await deletePost(id);
                     closeSharedPost();
                   }}
+                  onOpenAuthor={openPerson}
                   defaultShowComments
+                  highlightCommentId={sharedCommentId}
                 />
               ) : (
                 <div className="flex justify-center py-6">
@@ -464,11 +607,25 @@ export default function GocHoc() {
 
           {view === "feed" && (
             <>
+              {srsDue > 0 && (
+                <button
+                  onClick={openReview}
+                  className="w-full mb-4 flex items-center gap-3 px-4 py-3 rounded-2xl text-left hover:opacity-90"
+                  style={{ background: alpha(C.green, "12"), border: `1px solid ${alpha(C.green, "55")}` }}
+                >
+                  <Layers size={18} color={C.green} className="shrink-0" />
+                  <span className="flex-1 min-w-0 text-sm" style={{ color: C.ink, fontFamily: "'Inter', sans-serif" }}>
+                    <b>{srsDue} thẻ</b> sắp quên cần ôn hôm nay
+                    {srs.newToday > 0 && <span style={{ color: C.mute }}> · {srs.newToday} thẻ mới</span>}
+                  </span>
+                  <span className="text-xs font-semibold shrink-0" style={{ color: C.green, fontFamily: "'Inter', sans-serif" }}>Ôn ngay →</span>
+                </button>
+              )}
               {liveStreams.length > 0 && (
                 <button
                   onClick={() => openLive(liveStreams[0]._id)}
                   className="w-full mb-4 flex items-center gap-3 px-4 py-3 rounded-2xl text-left hover:opacity-90"
-                  style={{ background: `${C.coral}12`, border: `1px solid ${C.coral}55` }}
+                  style={{ background: `${alpha(C.coral, "12")}`, border: `1px solid ${alpha(C.coral, "55")}` }}
                 >
                   <span className="flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded shrink-0" style={{ background: C.coral, color: "#fff", fontFamily: "'Inter', sans-serif" }}>
                     <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" /> LIVE
@@ -480,7 +637,7 @@ export default function GocHoc() {
                   <span className="text-xs font-semibold shrink-0" style={{ color: C.coral, fontFamily: "'Inter', sans-serif" }}>Xem →</span>
                 </button>
               )}
-              <Composer onPost={addPost} user={currentUser} />
+              <Composer onPost={addPost} user={currentUser} onOpenPost={openPost} />
               <div className="flex gap-1.5 mb-4 overflow-x-auto">
                 {FEED_FILTERS.map((f) => (
                   <button
@@ -495,11 +652,6 @@ export default function GocHoc() {
                     }}
                   >
                     {f.label}
-                    {f.key === "unsolved" && unsolvedCount > 0 && (
-                      <span className="min-w-[18px] h-[18px] px-1 rounded-full text-[10px] flex items-center justify-center" style={{ background: C.mustard, color: "#fff" }}>
-                        {unsolvedCount}
-                      </span>
-                    )}
                   </button>
                 ))}
               </div>
@@ -528,8 +680,8 @@ export default function GocHoc() {
               ) : (
                 <EmptyState
                   icon={Search}
-                  title={feedFilter === "unsolved" ? "Không còn câu hỏi nào bị bỏ ngỏ 🎉" : "Chưa có câu hỏi nào"}
-                  body={feedFilter === "unsolved" ? "Mọi câu hỏi đều đã có câu trả lời hay nhất." : "Bấm \"Đặt câu hỏi\" ở ô phía trên để hỏi cộng đồng."}
+                  title="Chưa có câu hỏi nào"
+                  body={"Bấm \"Đặt câu hỏi\" ở ô phía trên để hỏi cộng đồng."}
                 />
               )}
             </>
@@ -545,6 +697,7 @@ export default function GocHoc() {
               onOpenTopic={openTopic}
               onUpdatePost={updatePost}
               onDeletePost={deletePost}
+              onOpenPerson={openPerson}
             />
           )}
 
@@ -565,7 +718,7 @@ export default function GocHoc() {
                   Khám phá cộng đồng học tập
                 </div>
                 <p className="text-sm" style={{ color: C.mute, fontFamily: "'Inter', sans-serif" }}>
-                  Duyệt bài viết theo môn học đang được quan tâm nhiều nhất tuần này.
+                  Duyệt bài viết theo môn học đang được quan tâm nhiều nhất tuần này. Mỗi môn hiện người có điểm uy tín cao nhất để bạn biết nên hỏi ai.
                 </p>
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
@@ -578,8 +731,11 @@ export default function GocHoc() {
                   >
                     <span className="w-3 h-3 rounded-full" style={{ background: subjectColor(s.label) }} />
                     <span className="leading-snug" style={{ fontFamily: "'Fraunces', serif", color: C.ink, fontWeight: 600 }}>{s.name}</span>
-                    <span className="text-xs mt-auto" style={{ color: C.mute, fontFamily: "'IBM Plex Mono', monospace" }}>
-                      {s.postCount} bài viết
+                    <span className="mt-auto flex flex-col gap-1.5">
+                      <span className="text-xs" style={{ color: C.mute, fontFamily: "'IBM Plex Mono', monospace" }}>
+                        {s.postCount} bài viết
+                      </span>
+                      <TopExpertLine top={topExperts[s.label]} />
                     </span>
                   </button>
                 ))}
@@ -589,13 +745,14 @@ export default function GocHoc() {
 
           {view === "library" && <LibraryPage onOpenPost={openPost} />}
 
-          {view === "live" && (
-            <LivePage currentUser={currentUser} openStreamId={openLiveId} onOpened={() => setOpenLiveId(null)} />
-          )}
-
-          {view === "groups" && (
-            <EmptyState icon={Users} title="Bạn chưa tham gia nhóm nào" body="Tham gia nhóm học theo môn để nhận tài liệu và trao đổi cùng bạn bè." />
-          )}
+          {/* Luôn giữ trang live: sang mục khác thì buổi live vẫn chạy, thu nhỏ thành cửa sổ nổi ở góc */}
+          <LivePage
+            currentUser={currentUser}
+            openStreamId={openLiveId}
+            onOpened={() => setOpenLiveId(null)}
+            minimized={view !== "live"}
+            onExpand={() => setView("live")}
+          />
 
           {view === "messages" && (
             <MessagesPage
@@ -605,8 +762,45 @@ export default function GocHoc() {
             />
           )}
 
+          {view === "search" && searchQuery && (
+            <SearchPage
+              query={searchQuery}
+              currentUser={currentUser}
+              onSearch={(q) => {
+                setQuery(q);
+                openSearch(q);
+              }}
+              onOpenTopic={openTopic}
+              onOpenAuthor={openPerson}
+              onDeletePost={deletePost}
+              onPostUpdated={(postId, changes) => setPosts((ps) => ps.map((p) => (p._id === postId ? { ...p, ...changes } : p)))}
+            />
+          )}
+
+          {view === "saved" && (
+            <NotebookPage
+              currentUser={currentUser}
+              onOpenTopic={openTopic}
+              onOpenAuthor={openPerson}
+              onDeletePost={deletePost}
+              onPostUpdated={(postId, changes) => setPosts((ps) => ps.map((p) => (p._id === postId ? { ...p, ...changes } : p)))}
+            />
+          )}
+
+          {view === "quiz" && <QuizPage currentUser={currentUser} intent={quizIntent} onOpenPost={openPost} onOpenPerson={openPerson} />}
+          {view === "decks" && <DecksPage onOpenPerson={openPerson} onOpenPost={openPost} intent={decksIntent} onSrsChanged={setSrs} />}
+
+          {view === "moderation" && currentUser.isModerator && (
+            <ModerationPage onOpenPerson={openPerson} onCountChange={refreshPendingReports} />
+          )}
+
+          {view === "focus" && (
+            <FocusPage currentUser={currentUser} subjects={mySubjects} onOpenPerson={openPerson} />
+          )}
+          {view !== "focus" && <FocusMini onOpen={() => setView("focus")} />}
+
           {view === "profile" && (
-            <MyProfile user={currentUser} postCount={myPosts.length} onUpdated={handleProfileUpdated} onOpenPerson={openPerson}>
+            <MyProfile user={currentUser} postCount={myPosts.length} onUpdated={handleProfileUpdated} onOpenPerson={openPerson} onOpenTopic={openTopic}>
               <SectionLabel>Bài viết của bạn</SectionLabel>
               {myPosts.length ? (
                 myPosts.map((p) => (
@@ -627,13 +821,16 @@ export default function GocHoc() {
           )}
         </main>
 
-        <aside className={view === "messages" ? "hidden" : "hidden lg:block"}>
+        {view === "feed" && (
+        <aside className="hidden lg:block">
           <RightSidebar
             key={currentUser.id}
             currentUserId={currentUser.id}
             onViewPerson={openPerson}
+            onOpenTag={openTag}
           />
         </aside>
+        )}
       </div>
 
       <div
@@ -641,12 +838,17 @@ export default function GocHoc() {
         style={{ background: C.card, borderTop: `1px solid ${C.line}` }}
       >
         {nav.map((n) => (
-          <button key={n.key} onClick={() => setView(n.key)} className="p-2 relative">
+          <button key={n.key} onClick={() => openNav(n.key)} className="p-2 relative">
             <n.icon size={21} color={view === n.key ? C.ink : C.mute} />
             {n.badge ? <span className="absolute top-0 right-0 w-2 h-2 rounded-full" style={{ background: C.coral }} /> : null}
           </button>
         ))}
       </div>
     </div>
+    </FocusProvider>
+    </QuizLinkProvider>
+    </HashtagProvider>
+    </SavedProvider>
+    </CallProvider>
   );
 }

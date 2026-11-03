@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
-import { X } from "lucide-react";
-import { C } from "../constants";
+import { X, Hash } from "lucide-react";
+import { C, DEFAULT_AVATAR_COLOR } from "../constants";
 import { api } from "../api";
 import Avatar from "./Avatar";
 import SectionLabel from "./SectionLabel";
@@ -29,7 +29,7 @@ function saveDismissed(userId, ids) {
 }
 
 function avatarColorOf(user) {
-  return user.avatarColor && user.avatarColor !== C.ink ? user.avatarColor : C.mustard;
+  return user.avatarColor && user.avatarColor !== DEFAULT_AVATAR_COLOR ? user.avatarColor : C.mustard;
 }
 
 function PersonRow({ user, onViewPerson, onStatusChange, onDismiss }) {
@@ -66,7 +66,31 @@ function PersonRow({ user, onViewPerson, onStatusChange, onDismiss }) {
   );
 }
 
-export default function RightSidebar({ currentUserId, onViewPerson }) {
+// Hashtag được dùng nhiều trong 30 ngày gần đây
+function TrendingTags({ onOpenTag }) {
+  const [tags, setTags] = useState(null);
+  useEffect(() => {
+    api.getTrendingHashtags().then(setTags).catch(() => setTags([]));
+  }, []);
+  if (!tags?.length) return null;
+  return (
+    <div className="rounded-2xl p-4" style={{ background: C.card, border: `1px solid ${C.line}` }}>
+      <SectionLabel>Hashtag nổi bật</SectionLabel>
+      <div className="space-y-1">
+        {tags.map((t, i) => (
+          <button key={t.key} onClick={() => onOpenTag(t.tag)} className="w-full flex items-center gap-2 py-1 text-left hover:opacity-70">
+            <span className="w-5 text-xs text-right shrink-0" style={{ ...mono, color: C.mute }}>{i + 1}</span>
+            <Hash size={13} color={C.green} className="shrink-0" />
+            <span className="flex-1 min-w-0 text-sm font-semibold truncate" style={{ ...font, color: C.ink }}>{t.tag}</span>
+            <span className="text-[11px] shrink-0" style={{ ...mono, color: C.mute }}>{t.count}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export default function RightSidebar({ currentUserId, onViewPerson, onOpenTag }) {
   const [requests, setRequests] = useState([]);
   const [suggestions, setSuggestions] = useState([]);
   const [loaded, setLoaded] = useState(false);
@@ -98,6 +122,8 @@ export default function RightSidebar({ currentUserId, onViewPerson }) {
 
   return (
     <div className="space-y-5">
+      <TrendingTags onOpenTag={onOpenTag} />
+
       {requests.length > 0 && (
         <div className="rounded-2xl p-4" style={{ background: C.card, border: `1px solid ${C.line}` }}>
           <SectionLabel>Lời mời kết bạn{pendingCount ? ` (${pendingCount})` : ""}</SectionLabel>

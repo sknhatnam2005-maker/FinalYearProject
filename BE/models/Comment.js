@@ -1,5 +1,7 @@
 import mongoose from "mongoose";
 import { mediaSchema } from "./Media.js";
+import { reactionSchema } from "./Reaction.js";
+import { moderationSchema } from "./Moderation.js";
 
 const commentSchema = new mongoose.Schema(
   {
@@ -8,6 +10,9 @@ const commentSchema = new mongoose.Schema(
     content: { type: String, default: "" }, // có thể trống nếu bình luận chỉ có ảnh/GIF
     media: { type: mediaSchema, default: null },
     edited: { type: Boolean, default: false },
+    reactions: { type: [reactionSchema], default: [] },
+    moderation: { type: moderationSchema, default: null },
+    score: { type: Number, default: 0 }, // tổng phiếu bình chọn (chỉ câu trả lời trong bài câu hỏi), xem votes.js
   },
   { timestamps: true }
 );

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import { Radio, Camera, MonitorUp, Loader2, Eye, Video } from "lucide-react";
-import { C } from "../constants";
+import { C, alpha, DEFAULT_AVATAR_COLOR } from "../constants";
 import { api, timeAgo } from "../api";
 import Avatar from "./Avatar";
 import RoleBadge from "./RoleBadge";
@@ -79,7 +79,7 @@ function StartForm({ user, onStarted }) {
       className="flex-1 flex items-center justify-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-lg"
       style={{
         ...font,
-        background: source === key ? `${C.coral}14` : C.card,
+        background: source === key ? `${alpha(C.coral, "14")}` : C.card,
         color: source === key ? C.coral : C.ink2,
         border: `1.5px solid ${source === key ? C.coral : C.line}`,
       }}
@@ -91,7 +91,7 @@ function StartForm({ user, onStarted }) {
   return (
     <form onSubmit={start} className="rounded-2xl p-4 space-y-3" style={{ background: C.card, border: `1px solid ${C.line}` }}>
       <div className="flex items-center gap-2">
-        <span className="w-8 h-8 rounded-full flex items-center justify-center" style={{ background: `${C.coral}1a` }}>
+        <span className="w-8 h-8 rounded-full flex items-center justify-center" style={{ background: `${alpha(C.coral, "1a")}` }}>
           <Radio size={16} color={C.coral} />
         </span>
         <div>
@@ -129,7 +129,7 @@ function StartForm({ user, onStarted }) {
         </button>
       </div>
 
-      {error && <div className="text-xs px-3 py-2 rounded-lg" style={{ ...font, background: `${C.coral}1a`, color: C.coral }}>{error}</div>}
+      {error && <div className="text-xs px-3 py-2 rounded-lg" style={{ ...font, background: `${alpha(C.coral, "1a")}`, color: C.coral }}>{error}</div>}
     </form>
   );
 }
@@ -143,7 +143,7 @@ function StreamCard({ stream, onOpen }) {
       style={{ background: C.card, border: `1px solid ${C.line}` }}
     >
       <div className="relative aspect-video flex items-center justify-center" style={{ background: `linear-gradient(135deg, ${C.ink}, #2E3A63)` }}>
-        <Avatar label={host.name || "?"} size={56} color={host.avatarColor && host.avatarColor !== C.ink ? host.avatarColor : C.mustard} src={host.avatarUrl} />
+        <Avatar label={host.name || "?"} size={56} color={host.avatarColor && host.avatarColor !== DEFAULT_AVATAR_COLOR ? host.avatarColor : C.mustard} src={host.avatarUrl} />
         <span className="absolute top-2 left-2 flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded" style={{ ...font, background: C.coral, color: "#fff" }}>
           <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" /> LIVE
         </span>
@@ -163,13 +163,16 @@ function StreamCard({ stream, onOpen }) {
 }
 
 // openStreamId: mở thẳng một buổi live (vd. bấm "Xem" từ banner bảng tin)
-export default function LivePage({ currentUser, openStreamId, onOpened }) {
+// minimized: người dùng đang ở mục khác → chỉ hiện phòng đang mở dưới dạng cửa sổ nhỏ
+export default function LivePage({ currentUser, openStreamId, onOpened, minimized = false, onExpand }) {
   const [streams, setStreams] = useState([]);
   const [loading, setLoading] = useState(true);
   const [room, setRoom] = useState(null); // { stream, isHost, media }
   const [error, setError] = useState("");
   const roomRef = useRef(null);
   roomRef.current = room;
+  const minimizedRef = useRef(minimized);
+  minimizedRef.current = minimized;
 
   const load = () =>
     api
@@ -179,8 +182,7 @@ export default function LivePage({ currentUser, openStreamId, onOpened }) {
       .finally(() => setLoading(false));
 
   useEffect(() => {
-    load();
-    const t = setInterval(() => !roomRef.current && document.visibilityState === "visible" && load(), 10_000);
+    const t = setInterval(() => !roomRef.current && !minimizedRef.current && document.visibilityState === "visible" && load(), 10_000);
     return () => clearInterval(t);
   }, []);
 
@@ -192,7 +194,12 @@ export default function LivePage({ currentUser, openStreamId, onOpened }) {
   };
 
   useEffect(() => {
+    if (!minimized && !room) load();
+  }, [minimized]);
+
+  useEffect(() => {
     if (!openStreamId) return;
+    if (roomRef.current?.stream._id === openStreamId) return onOpened?.(); // đang ở đúng phòng này rồi
     api
       .getLiveStream(openStreamId)
       .then((s) => (s.status === "live" ? openStream(s) : setError("Buổi phát trực tiếp đã kết thúc.")))
@@ -209,6 +216,8 @@ export default function LivePage({ currentUser, openStreamId, onOpened }) {
         mediaStream={room.media}
         noMic={room.noMic}
         currentUser={currentUser}
+        minimized={minimized}
+        onExpand={onExpand}
         onExit={() => {
           setRoom(null);
           load();
@@ -217,11 +226,13 @@ export default function LivePage({ currentUser, openStreamId, onOpened }) {
     );
   }
 
+  if (minimized) return null;
+
   return (
     <div className="space-y-4">
       <StartForm user={currentUser} onStarted={(stream, media, noMic) => setRoom({ stream, isHost: true, media, noMic })} />
 
-      {error && <div className="text-xs px-3 py-2 rounded-lg" style={{ ...font, background: `${C.coral}1a`, color: C.coral }}>{error}</div>}
+      {error && <div className="text-xs px-3 py-2 rounded-lg" style={{ ...font, background: `${alpha(C.coral, "1a")}`, color: C.coral }}>{error}</div>}
 
       <div className="text-xs font-semibold uppercase tracking-wide px-1" style={{ fontFamily: "'IBM Plex Mono', monospace", color: C.mute }}>
         Đang phát trực tiếp

@@ -1,6 +1,6 @@
 import React, { useState } from "react";
-import { Heart, MessageSquare, UserPlus, UserCheck, Bell, CheckCheck, CheckCircle2, Radio } from "lucide-react";
-import { C } from "../constants";
+import { Heart, MessageSquare, UserPlus, UserCheck, Bell, CheckCheck, CheckCircle2, Radio, ShieldAlert, ShieldCheck, Layers, ListChecks } from "lucide-react";
+import { C, alpha } from "../constants";
 
 const TYPE_STYLE = {
   like: { icon: Heart, color: C.coral },
@@ -10,9 +10,17 @@ const TYPE_STYLE = {
   friend_accept: { icon: UserCheck, color: C.green },
   answer_accepted: { icon: CheckCircle2, color: C.green },
   live: { icon: Radio, color: C.coral },
+  content_removed: { icon: ShieldAlert, color: C.coral },
+  content_restored: { icon: ShieldCheck, color: C.green },
+  report_resolved: { icon: ShieldCheck, color: C.ink2 },
+  srs_due: { icon: Layers, color: C.green },
+  quiz_attached: { icon: ListChecks, color: C.mustard },
 };
 
-export default function NotificationPanel({ notifications, onClose, onMarkRead, onMarkAllRead, onOpenLive }) {
+// Thông báo nào cũng mở được một thứ: bài viết (cuộn tới bình luận), phòng live, hoặc trang của người gửi
+const canOpen = (n) => n.type === "srs_due" || (n.type === "live" ? !!n.liveId : !!(n.postId || n.actorUser));
+
+export default function NotificationPanel({ notifications, onClose, onMarkRead, onMarkAllRead, onOpen }) {
   const [tab, setTab] = useState("all");
   const unreadCount = notifications.filter((n) => !n.read).length;
   const shown = tab === "unread" ? notifications.filter((n) => !n.read) : notifications;
@@ -66,12 +74,12 @@ export default function NotificationPanel({ notifications, onClose, onMarkRead, 
                   key={n.id}
                   onClick={() => {
                     if (!n.read) onMarkRead(n.id);
-                    if (n.type === "live" && n.liveId) onOpenLive?.(n.liveId);
+                    if (canOpen(n)) onOpen?.(n);
                   }}
-                  className="w-full text-left px-4 py-3 flex items-start gap-3 hover:brightness-95"
-                  style={{ borderBottom: `1px solid ${C.line}`, background: n.read ? C.card : "#FBF3E2" }}
+                  className={`w-full text-left px-4 py-3 flex items-start gap-3 hover:brightness-95 ${canOpen(n) ? "" : "cursor-default"}`}
+                  style={{ borderBottom: `1px solid ${C.line}`, background: n.read ? C.card : C.highlight }}
                 >
-                  <span className="w-9 h-9 rounded-full flex items-center justify-center shrink-0" style={{ background: `${color}1f` }}>
+                  <span className="w-9 h-9 rounded-full flex items-center justify-center shrink-0" style={{ background: `${alpha(color, "1f")}` }}>
                     <Icon size={16} color={color} fill={n.type === "like" ? color : "none"} />
                   </span>
                   <div className="flex-1 min-w-0">

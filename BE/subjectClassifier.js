@@ -185,7 +185,7 @@ const SUBJECT_LABELS = Object.fromEntries(
 
 const MIN_SIGNAL = 3; // điểm tối thiểu của nhóm thắng mới đủ chắc để cảnh báo
 
-function prepare(text) {
+export function prepare(text) {
   // Giữ + và # cho "c++", "c#"; còn lại thành khoảng trắng. Thêm khoảng trắng 2 đầu để khớp nguyên từ.
   return ` ${normalizeText(text).replace(/[^a-z0-9+#]+/g, " ").trim()} `;
 }
@@ -246,4 +246,12 @@ export function checkSubject(content, subjectLabel) {
     groupName: GROUPS[bestKey].name,
     hits: best.hits.slice(0, 4),
   };
+}
+
+// Các cụm từ chuyên môn (của mọi nhóm môn) có trong văn bản — dùng làm tín hiệu mạnh khi so câu hỏi trùng
+export function domainPhrases(text) {
+  const t = typeof text === "string" && text.startsWith(" ") ? text : prepare(text);
+  const out = new Set();
+  for (const g of Object.values(GROUPS)) for (const kw of g.keywords) if (t.includes(` ${kw} `)) out.add(kw);
+  return [...out];
 }

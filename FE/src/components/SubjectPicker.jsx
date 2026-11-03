@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import { ChevronDown, Search, Plus, Loader2, Check, Hash } from "lucide-react";
-import { C } from "../constants";
+import { C, alpha } from "../constants";
 import { subjectColor } from "../data";
 import { api } from "../api";
 
@@ -151,7 +151,7 @@ export default function SubjectPicker({ value, onChange, placeholder = "Chọn m
         onClick={() => setOpen((o) => !o)}
         title={value || placeholder}
         className="flex items-center gap-1 text-xs px-2.5 py-1 rounded-full max-w-full"
-        style={{ ...mono, background: value ? `${color}1f` : C.paper, color, border: value ? "none" : `1px dashed ${C.line}` }}
+        style={{ ...mono, background: value ? `${alpha(color, "1f")}` : C.paper, color, border: value ? "none" : `1px dashed ${C.line}` }}
       >
         <Hash size={11} className="shrink-0" />
         <span className="truncate">{value || placeholder}</span>

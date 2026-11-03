@@ -2,6 +2,73 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Bảng màu: sáng mặc định; data-theme="dark" trên <html> hoặc hệ điều hành đang tối (khi chọn "Theo hệ thống") */
+:root {
+  --c-ink: #1C2541;
+  --c-ink2: #3A4468;
+  --c-paper: #EFEAD8;
+  --c-card: #FFFDF7;
+  --c-green: #3A7D63;
+  --c-green-deep: #2A5C48;
+  --c-mustard: #E8A33D;
+  --c-mustard-deep: #B97A1C;
+  --c-coral: #E4572E;
+  --c-line: #D8D0BC;
+  --c-mute: #8B8571;
+  --c-highlight: #FBF3E2;
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --c-ink: #ECE6D6;
+  --c-ink2: #C3BDAD;
+  --c-paper: #14161C;
+  --c-card: #1C1F27;
+  --c-green: #5DB08A;
+  --c-green-deep: #86CDA9;
+  --c-mustard: #EBAA48;
+  --c-mustard-deep: #E9B865;
+  --c-coral: #F06C45;
+  --c-line: #30343F;
+  --c-mute: #8E897B;
+  --c-highlight: #2A2619;
+  color-scheme: dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    --c-ink: #ECE6D6;
+    --c-ink2: #C3BDAD;
+    --c-paper: #14161C;
+    --c-card: #1C1F27;
+    --c-green: #5DB08A;
+    --c-green-deep: #86CDA9;
+    --c-mustard: #EBAA48;
+    --c-mustard-deep: #E9B865;
+    --c-coral: #F06C45;
+    --c-line: #30343F;
+    --c-mute: #8E897B;
+    --c-highlight: #2A2619;
+    color-scheme: dark;
+  }
+}
+
+/* Khối code / công thức (Markup.jsx) — dựng từ màu theme nên tự đổi theo sáng / tối */
+:root {
+  --code-bg: color-mix(in srgb, var(--c-ink) 5%, var(--c-card));
+  --code-head: color-mix(in srgb, var(--c-ink) 9%, var(--c-card));
+}
+.code-block .hljs-keyword, .code-block .hljs-built_in, .code-block .hljs-selector-tag, .code-block .hljs-meta .hljs-keyword { color: var(--c-coral); }
+.code-block .hljs-string, .code-block .hljs-regexp, .code-block .hljs-attr, .code-block .hljs-symbol { color: var(--c-green); }
+.code-block .hljs-number, .code-block .hljs-literal, .code-block .hljs-type, .code-block .hljs-variable.language_ { color: var(--c-mustard-deep); }
+.code-block .hljs-title, .code-block .hljs-title.function_, .code-block .hljs-title.class_, .code-block .hljs-section, .code-block .hljs-name { color: var(--c-green-deep); font-weight: 600; }
+.code-block .hljs-comment, .code-block .hljs-quote { color: var(--c-mute); font-style: italic; }
+.code-block .hljs-meta, .code-block .hljs-tag, .code-block .hljs-params, .code-block .hljs-operator, .code-block .hljs-punctuation { color: var(--c-ink2); }
+.katex { font-size: 1.08em; }
+.katex-display { margin: 0.25em 0; }
+
 body {
   margin: 0;
+  background: var(--c-paper);
+  color: var(--c-ink);
 }

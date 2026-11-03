@@ -1,7 +1,7 @@
-import React, { useState, useEffect } from "react";
-import { Search, Loader2, AtSign } from "lucide-react";
-import { C } from "../constants";
-import { api } from "../api";
+import React, { useState, useEffect, useRef } from "react";
+import { Search, Loader2, AtSign, Hash, FileText, ArrowRight } from "lucide-react";
+import { C, alpha } from "../constants";
+import { api, timeAgo } from "../api";
 import Avatar from "./Avatar";
 import RoleBadge from "./RoleBadge";
 import FriendButton from "./FriendButton";
@@ -9,56 +9,100 @@ import FriendButton from "./FriendButton";
 const font = { fontFamily: "'Inter', sans-serif" };
 const mono = { fontFamily: "'IBM Plex Mono', monospace" };
 
-// Ô tìm kiếm trên thanh header: gợi ý người dùng thật trong DB, đồng thời vẫn lọc bài viết như cũ
-export default function UserSearch({ query, onQueryChange, onOpenPerson }) {
+function SectionTitle({ children }) {
+  return (
+    <div className="px-4 pt-3 pb-1 text-[11px] font-semibold uppercase tracking-wide" style={{ ...mono, color: C.mute }}>
+      {children}
+    </div>
+  );
+}
+
+// Ô tìm kiếm trên thanh header, gợi ý ngay khi gõ:
+// - "@abc": chỉ tìm người theo username
+// - "#abc": hashtag + bài viết có hashtag đó
+// - còn lại: hashtag, bài viết và người dùng. Enter → trang kết quả đầy đủ.
+export default function UserSearch({ query, onQueryChange, onOpenPerson, onSubmit }) {
   const [focused, setFocused] = useState(false);
-  const [results, setResults] = useState([]);
+  const [people, setPeople] = useState([]);
+  const [posts, setPosts] = useState([]);
+  const [tags, setTags] = useState([]);
   const [loading, setLoading] = useState(false);
+  const inputRef = useRef(null);
 
   const q = query.trim();
   const byHandle = q.startsWith("@");
+  const byTag = q.startsWith("#");
+  const empty = !q || q === "@" || q === "#";
 
   useEffect(() => {
-    if (!q || q === "@") {
-      setResults([]);
+    if (empty) {
+      setPeople([]);
+      setPosts([]);
+      setTags([]);
       return;
     }
+    let active = true;
     setLoading(true);
     const t = setTimeout(() => {
-      api
-        .searchUsers(q)
-        .then(setResults)
-        .catch(() => setResults([]))
-        .finally(() => setLoading(false));
+      Promise.all([
+        byTag ? [] : api.searchUsers(q).catch(() => []),
+        byHandle ? { posts: [], tags: [] } : api.search(q, { preview: 1 }).catch(() => ({ posts: [], tags: [] })),
+      ])
+        .then(([users, r]) => {
+          if (!active) return;
+          setPeople(users.slice(0, byHandle ? 10 : 4));
+          setPosts(r.posts);
+          setTags(r.tags);
+        })
+        .finally(() => active && setLoading(false));
     }, 250);
-    return () => clearTimeout(t);
+    return () => {
+      active = false;
+      clearTimeout(t);
+    };
   }, [q]);
 
-  const open = (user) => {
+  const close = () => {
     setFocused(false);
+    inputRef.current?.blur();
+  };
+
+  const openPerson = (user) => {
+    close();
     onQueryChange("");
     onOpenPerson(user);
   };
 
-  const setStatus = (id, friendStatus) =>
-    setResults((rs) => rs.map((u) => (u._id === id ? { ...u, friendStatus } : u)));
+  const submit = (value = q) => {
+    if (!value || value === "@" || value === "#") return;
+    close();
+    if (value !== q) onQueryChange(value);
+    onSubmit(value);
+  };
 
+  const setStatus = (id, friendStatus) => setPeople((rs) => rs.map((u) => (u._id === id ? { ...u, friendStatus } : u)));
+
+  const nothing = !people.length && !posts.length && !tags.length;
   const showDropdown = focused && q;
 
   return (
     <div className="relative flex-1 max-w-md">
       <div className="flex items-center gap-2 px-3 py-2 rounded-full" style={{ background: C.card, border: `1px solid ${C.line}` }}>
-        {byHandle ? <AtSign size={16} style={{ color: C.green }} /> : <Search size={16} style={{ color: C.mute }} />}
+        {byHandle ? <AtSign size={16} style={{ color: C.green }} /> : byTag ? <Hash size={16} style={{ color: C.green }} /> : <Search size={16} style={{ color: C.mute }} />}
         <input
+          ref={inputRef}
           value={query}
           onChange={(e) => onQueryChange(e.target.value)}
           onFocus={() => setFocused(true)}
           onKeyDown={(e) => {
-            if (e.key === "Escape") setFocused(false);
-            if (e.key === "Enter" && results[0]) open(results[0]);
+            if (e.key === "Escape") close();
+            if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+              if (byHandle) people[0] && openPerson(people[0]);
+              else submit();
+            }
           }}
-          placeholder="Tìm bạn bè (@username), bài viết..."
-          className="bg-transparent outline-none text-sm flex-1 placeholder:opacity-60"
+          placeholder="Tìm bài viết, #hashtag, @bạn bè..."
+          className="bg-transparent outline-none text-sm flex-1 min-w-0 placeholder:opacity-60"
           style={{ ...font, color: C.ink }}
         />
         {loading && <Loader2 size={14} className="animate-spin" color={C.mute} />}
@@ -68,42 +112,86 @@ export default function UserSearch({ query, onQueryChange, onOpenPerson }) {
         <>
           <div className="fixed inset-0 z-30" onClick={() => setFocused(false)} />
           <div
-            className="absolute left-0 right-0 top-12 rounded-2xl overflow-hidden z-40"
+            className="absolute left-0 right-0 top-12 rounded-2xl overflow-hidden z-40 max-h-[70vh] overflow-y-auto"
             style={{ background: C.card, border: `1px solid ${C.line}`, boxShadow: "0 8px 24px rgba(28,37,65,0.12)" }}
           >
-            <div className="px-4 pt-3 pb-1 text-[11px] font-semibold uppercase tracking-wide" style={{ ...mono, color: C.mute }}>
-              {byHandle ? "Tìm theo username" : "Mọi người"}
-            </div>
-
-            {q === "@" ? (
-              <div className="px-4 pb-3 pt-1 text-sm" style={{ ...font, color: C.mute }}>
-                Gõ username sau dấu @, ví dụ <span style={{ ...mono, color: C.ink2 }}>@nhatnam</span>
+            {empty ? (
+              <div className="px-4 py-3 text-sm" style={{ ...font, color: C.mute }}>
+                {q === "@" ? (
+                  <>Gõ username sau dấu @, ví dụ <span style={{ ...mono, color: C.ink2 }}>@nhatnam</span></>
+                ) : (
+                  <>Gõ tên hashtag sau dấu #, ví dụ <span style={{ ...mono, color: C.ink2 }}>#daoham</span></>
+                )}
               </div>
-            ) : results.length ? (
-              <div className="max-h-80 overflow-y-auto pb-1">
-                {results.map((u) => (
-                  <div key={u._id} className="flex items-center gap-3 px-4 py-2 hover:brightness-95" style={{ background: C.card }}>
-                    <button onClick={() => open(u)} className="flex items-center gap-3 flex-1 min-w-0 text-left">
-                      <Avatar label={u.name} size={36} color={u.avatarColor || C.mustard} src={u.avatarUrl} />
-                      <div className="min-w-0">
-                        <div className="text-sm font-semibold truncate" style={{ ...font, color: C.ink }}>{u.name} <RoleBadge role={u.role} /></div>
-                        <div className="text-xs truncate" style={{ ...mono, color: C.mute }}>@{u.handle}</div>
-                      </div>
-                    </button>
-                    <FriendButton small userId={u._id} name={u.name} status={u.friendStatus} onChange={(s) => setStatus(u._id, s)} />
-                  </div>
-                ))}
+            ) : nothing ? (
+              <div className="px-4 py-3 text-sm" style={{ ...font, color: C.mute }}>
+                {loading ? "Đang tìm..." : `Không tìm thấy kết quả cho "${q}".`}
               </div>
             ) : (
-              <div className="px-4 pb-3 pt-1 text-sm" style={{ ...font, color: C.mute }}>
-                {loading ? "Đang tìm..." : `Không tìm thấy người dùng "${q}".`}
+              <div className="pb-1">
+                {tags.length > 0 && (
+                  <>
+                    <SectionTitle>Hashtag</SectionTitle>
+                    {tags.map((t) => (
+                      <button key={t.key} onClick={() => submit(`#${t.tag}`)} className="w-full flex items-center gap-3 px-4 py-2 text-left hover:brightness-95" style={{ background: C.card }}>
+                        <span className="w-9 h-9 rounded-full flex items-center justify-center shrink-0" style={{ background: `${alpha(C.green, "1a")}` }}>
+                          <Hash size={16} color={C.green} />
+                        </span>
+                        <span className="flex-1 min-w-0 text-sm font-semibold truncate" style={{ ...font, color: C.ink }}>#{t.tag}</span>
+                        <span className="text-[11px] shrink-0" style={{ ...mono, color: C.mute }}>{t.count} bài</span>
+                      </button>
+                    ))}
+                  </>
+                )}
+
+                {posts.length > 0 && (
+                  <>
+                    <SectionTitle>Bài viết</SectionTitle>
+                    {posts.map((p) => (
+                      <button key={p._id} onClick={() => submit()} className="w-full flex items-start gap-3 px-4 py-2 text-left hover:brightness-95" style={{ background: C.card }}>
+                        <span className="w-9 h-9 rounded-full flex items-center justify-center shrink-0" style={{ background: C.paper }}>
+                          <FileText size={16} color={C.ink2} />
+                        </span>
+                        <span className="flex-1 min-w-0">
+                          <span className="block text-sm line-clamp-2" style={{ ...font, color: C.ink }}>{p.content}</span>
+                          <span className="block text-[11px] truncate" style={{ ...font, color: C.mute }}>
+                            {p.authorId?.name} · {p.subject} · {timeAgo(p.createdAt)}
+                          </span>
+                        </span>
+                      </button>
+                    ))}
+                  </>
+                )}
+
+                {people.length > 0 && (
+                  <>
+                    <SectionTitle>{byHandle ? "Tìm theo username" : "Mọi người"}</SectionTitle>
+                    {people.map((u) => (
+                      <div key={u._id} className="flex items-center gap-3 px-4 py-2 hover:brightness-95" style={{ background: C.card }}>
+                        <button onClick={() => openPerson(u)} className="flex items-center gap-3 flex-1 min-w-0 text-left">
+                          <Avatar label={u.name} size={36} color={u.avatarColor || C.mustard} src={u.avatarUrl} />
+                          <div className="min-w-0">
+                            <div className="text-sm font-semibold truncate" style={{ ...font, color: C.ink }}>{u.name} <RoleBadge role={u.role} /></div>
+                            <div className="text-xs truncate" style={{ ...mono, color: C.mute }}>@{u.handle}</div>
+                          </div>
+                        </button>
+                        <FriendButton small userId={u._id} name={u.name} status={u.friendStatus} onChange={(s) => setStatus(u._id, s)} />
+                      </div>
+                    ))}
+                  </>
+                )}
               </div>
             )}
 
-            {!byHandle && (
-              <div className="px-4 py-2 text-[11px]" style={{ ...font, color: C.mute, borderTop: `1px solid ${C.line}` }}>
-                Bài viết khớp với "{q}" đang được lọc ở bảng tin. Mẹo: gõ <b>@</b> trước để chỉ tìm username.
-              </div>
+            {!byHandle && !empty && (
+              <button
+                onClick={() => submit()}
+                className="w-full flex items-center gap-2 px-4 py-2.5 text-sm font-semibold hover:brightness-95"
+                style={{ ...font, background: C.paper, color: C.ink, borderTop: `1px solid ${C.line}` }}
+              >
+                <Search size={14} /> {byTag ? `Xem tất cả bài viết có ${q}` : `Xem tất cả kết quả cho "${q}"`}
+                <ArrowRight size={14} className="ml-auto" />
+              </button>
             )}
           </div>
         </>

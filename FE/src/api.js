@@ -28,6 +28,13 @@ async function request(path, options = {}) {
 export const api = {
   register: (body) => request("/auth/register", { method: "POST", body: JSON.stringify(body) }),
   login: (body) => request("/auth/login", { method: "POST", body: JSON.stringify(body) }),
+  // { email } và/hoặc { handle } → { email: { valid, taken, google }, handle: { valid, taken } }
+  checkAccount: (params) => request(`/auth/check?${new URLSearchParams(params)}`),
+  sendEmailCode: (email) => request("/auth/email-code", { method: "POST", body: JSON.stringify({ email }) }),
+  sendResetCode: (email) => request("/auth/password-reset/code", { method: "POST", body: JSON.stringify({ email }) }),
+  verifyResetCode: (email, code) => request("/auth/password-reset/verify", { method: "POST", body: JSON.stringify({ email, code }) }),
+  resetPassword: (token, password) => request("/auth/password-reset", { method: "POST", body: JSON.stringify({ token, password }) }),
+  verifyEmailCode: (email, code) => request("/auth/email-code/verify", { method: "POST", body: JSON.stringify({ email, code }) }),
   googleConfig: () => request("/auth/google/config"),
   googleLogin: (credential) => request("/auth/google", { method: "POST", body: JSON.stringify({ credential }) }),
   me: () => request("/auth/me"),
@@ -41,6 +48,27 @@ export const api = {
   updatePost: (postId, body) => request(`/posts/${postId}`, { method: "PUT", body: JSON.stringify(body) }),
   deletePost: (postId) => request(`/posts/${postId}`, { method: "DELETE" }),
   toggleLike: (postId) => request(`/posts/${postId}/like`, { method: "POST" }),
+  search: (q, params = {}) => {
+    const qs = new URLSearchParams(Object.entries({ q, ...params }).filter(([, v]) => v)).toString();
+    return request(`/search?${qs}`);
+  },
+  getHashtag: (tag, before) => request(`/hashtags/${encodeURIComponent(tag)}${before ? `?before=${encodeURIComponent(before)}` : ""}`),
+  getTrendingHashtags: () => request("/hashtags"),
+  votePoll: (postId, optionIds) => request(`/posts/${postId}/poll/vote`, { method: "POST", body: JSON.stringify({ optionIds }) }),
+  getBookmarkIds: () => request("/bookmarks/ids"),
+  getBookmarks: (params = {}) => {
+    const qs = new URLSearchParams(Object.entries(params).filter(([, v]) => v)).toString();
+    return request(`/bookmarks${qs ? `?${qs}` : ""}`);
+  },
+  // Sổ tay: lưu bài (body tuỳ chọn { note, subject, chapterId }), sửa ghi chú / chuyển chương, bỏ lưu
+  savePost: (postId, body = {}) => request(`/bookmarks/${postId}`, { method: "PUT", body: JSON.stringify(body) }),
+  updateBookmark: (postId, body) => request(`/bookmarks/${postId}`, { method: "PATCH", body: JSON.stringify(body) }),
+  unsavePost: (postId) => request(`/bookmarks/${postId}`, { method: "DELETE" }),
+  getNotebookToc: () => request("/notebook/toc"),
+  createChapter: (subject, name) => request("/notebook/chapters", { method: "POST", body: JSON.stringify({ subject, name }) }),
+  // body: { name } đổi tên | { move: "up" | "down" }
+  updateChapter: (id, body) => request(`/notebook/chapters/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
+  deleteChapter: (id) => request(`/notebook/chapters/${id}`, { method: "DELETE" }),
 
   getPost: (postId) => request(`/posts/${postId}`),
   getLibrary: (filters = {}) => {
@@ -54,12 +82,18 @@ export const api = {
     return request(`/subjects${qs ? `?${qs}` : ""}`);
   },
   createSubject: (body) => request("/subjects", { method: "POST", body: JSON.stringify(body) }),
-  checkSubject: (content, subject) =>
-    request("/subjects/check", { method: "POST", body: JSON.stringify({ content, subject }) }),
+  // Kiểm tra lệch môn; type "question" → kèm similar (câu hỏi gần giống đã có lời giải)
+  checkSubject: (content, subject, type = "post") =>
+    request("/subjects/check", { method: "POST", body: JSON.stringify({ content, subject, type }) }),
   acceptAnswer: (postId, commentId) => request(`/posts/${postId}/accept/${commentId}`, { method: "POST" }),
   getComments: (postId) => request(`/posts/${postId}/comments`),
   updateComment: (commentId, content) =>
     request(`/comments/${commentId}`, { method: "PUT", body: JSON.stringify({ content }) }),
+  // Chọn lại đúng cảm xúc đang có thì gỡ
+  // value: 1 (▲) | -1 (▼) | 0 (bỏ phiếu); chỉ câu trả lời trong bài câu hỏi
+  voteComment: (commentId, value) => request(`/comments/${commentId}/vote`, { method: "POST", body: JSON.stringify({ value }) }),
+  reactComment: (commentId, emoji) => request(`/comments/${commentId}/react`, { method: "POST", body: JSON.stringify({ emoji }) }),
+  reactMessage: (messageId, emoji) => request(`/messages/${messageId}/react`, { method: "POST", body: JSON.stringify({ emoji }) }),
   deleteComment: (commentId) => request(`/comments/${commentId}`, { method: "DELETE" }),
   addComment: (postId, content, media) =>
     request(`/posts/${postId}/comments`, { method: "POST", body: JSON.stringify({ content, media }) }),
@@ -68,19 +102,27 @@ export const api = {
 
   toggleFollow: (userId) => request(`/users/${userId}/follow`, { method: "POST" }),
 
-  getGroups: (subject) =>
-    request(`/groups${subject ? `?subject=${encodeURIComponent(subject)}` : ""}`),
-  createGroup: (body) => request("/groups", { method: "POST", body: JSON.stringify(body) }),
-  joinGroup: (groupId) => request(`/groups/${groupId}/join`, { method: "POST" }),
-
   getConversations: () => request("/conversations"),
   getUnreadMessageCount: () => request("/conversations/unread-count"),
-  getMessages: (otherUserId, { before, after } = {}) => {
-    const qs = new URLSearchParams({ ...(before && { before }), ...(after && { after }) }).toString();
+  getMessages: (otherUserId, { before, after, reactedAfter } = {}) => {
+    const qs = new URLSearchParams({ ...(before && { before }), ...(after && { after }), ...(reactedAfter && { reactedAfter }) }).toString();
     return request(`/messages/${otherUserId}${qs ? `?${qs}` : ""}`);
   },
   sendMessage: (receiverId, content, media) =>
     request("/messages", { method: "POST", body: JSON.stringify({ receiverId, content, media }) }),
+  createChatGroup: (body) => request("/chat-groups", { method: "POST", body: JSON.stringify(body) }),
+  getChatGroup: (id) => request(`/chat-groups/${id}`),
+  // body: { name } và/hoặc { avatarUrl } (data URL, "" để xoá ảnh)
+  updateChatGroup: (id, body) => request(`/chat-groups/${id}`, { method: "PUT", body: JSON.stringify(body) }),
+  addChatGroupMembers: (id, userIds) =>
+    request(`/chat-groups/${id}/members`, { method: "POST", body: JSON.stringify({ userIds }) }),
+  removeChatGroupMember: (id, userId) => request(`/chat-groups/${id}/members/${userId}`, { method: "DELETE" }),
+  getGroupMessages: (id, { before, after, reactedAfter } = {}) => {
+    const qs = new URLSearchParams({ ...(before && { before }), ...(after && { after }), ...(reactedAfter && { reactedAfter }) }).toString();
+    return request(`/chat-groups/${id}/messages${qs ? `?${qs}` : ""}`);
+  },
+  sendGroupMessage: (id, content, media) =>
+    request(`/chat-groups/${id}/messages`, { method: "POST", body: JSON.stringify({ content, media }) }),
   searchUsers: (q) => request(`/users/search?q=${encodeURIComponent(q)}`),
   getProfile: (userId) => request(`/users/${userId}/profile`),
   getPostsByAuthor: (authorId) => request(`/posts?authorId=${authorId}`),
@@ -104,6 +146,74 @@ export const api = {
   pollLive: (id, body) => request(`/live/${id}/poll`, { method: "POST", body: JSON.stringify(body) }),
   sendLiveSignal: (id, body) => request(`/live/${id}/signal`, { method: "POST", body: JSON.stringify(body) }),
   sendLiveChat: (id, text) => request(`/live/${id}/chat`, { method: "POST", body: JSON.stringify({ text }) }),
+
+  // targetType: "post" | "comment"; reason: xem REPORT_REASONS trong ReportDialog
+  report: (targetType, targetId, reason, note) =>
+    request("/reports", { method: "POST", body: JSON.stringify({ targetType, targetId, reason, note }) }),
+  getModerationCount: () => request("/moderation/count"),
+  getModerationQueue: (status = "pending") => request(`/moderation/queue?status=${status}`),
+  // action: "remove" | "keep"
+  moderate: (targetType, targetId, body) => request(`/moderation/${targetType}/${targetId}`, { method: "POST", body: JSON.stringify(body) }),
+
+  // params: { scope: all|mine|studied, subject, q, before }
+  getDecks: (params = {}) => {
+    const qs = new URLSearchParams(Object.entries(params).filter(([, v]) => v)).toString();
+    return request(`/decks${qs ? `?${qs}` : ""}`);
+  },
+  getDeck: (id) => request(`/decks/${id}`),
+  createDeck: (body) => request("/decks", { method: "POST", body: JSON.stringify(body) }),
+  updateDeck: (id, body) => request(`/decks/${id}`, { method: "PUT", body: JSON.stringify(body) }),
+  deleteDeck: (id) => request(`/decks/${id}`, { method: "DELETE" }),
+  copyDeck: (id) => request(`/decks/${id}/copy`, { method: "POST" }),
+  // Quiz nhanh do cộng đồng soạn (BE/quizzes.js). params: { scope, subject, q, postId, before }
+  getQuizzes: (params = {}) => {
+    const qs = new URLSearchParams(Object.entries(params).filter(([, v]) => v)).toString();
+    return request(`/quizzes${qs ? `?${qs}` : ""}`);
+  },
+  getQuiz: (id, edit = false) => request(`/quizzes/${id}${edit ? "?edit=1" : ""}`),
+  createQuiz: (body) => request("/quizzes", { method: "POST", body: JSON.stringify(body) }),
+  updateQuiz: (id, body) => request(`/quizzes/${id}`, { method: "PUT", body: JSON.stringify(body) }),
+  deleteQuiz: (id) => request(`/quizzes/${id}`, { method: "DELETE" }),
+  checkQuiz: (id, index, choice) => request(`/quizzes/${id}/check`, { method: "POST", body: JSON.stringify({ index, choice }) }),
+  submitQuiz: (id, answers, durationMs) => request(`/quizzes/${id}/submit`, { method: "POST", body: JSON.stringify({ answers, durationMs }) }),
+
+  // Lặp lại ngắt quãng kiểu Anki (BE/srs.js). rating: 1 Lại, 2 Khó, 3 Tốt, 4 Dễ
+  srsSummary: () => request("/srs/summary"),
+  srsQueue: (deckId) => request(`/srs/queue${deckId ? `?deckId=${deckId}` : ""}`),
+  srsReview: (deckId, cardId, rating) => request("/srs/review", { method: "POST", body: JSON.stringify({ deckId, cardId, rating }) }),
+  // body: { front, back, postId, commentId?, deckId? | subject? }
+  createCardFromPost: (body) => request("/srs/cards", { method: "POST", body: JSON.stringify(body) }),
+  saveQuizResult: (id, correct, total) => request(`/decks/${id}/quiz`, { method: "POST", body: JSON.stringify({ correct, total }) }),
+
+  // Điểm uy tín theo môn
+  getUserReputation: (userId) => request(`/reputation/users/${userId}`),
+  getExperts: (subject, limit = 5) => request(`/reputation/experts?${new URLSearchParams({ subject, limit })}`),
+  getTopBySubject: (subjects) => request(`/reputation/top-by-subject?${new URLSearchParams({ subjects: subjects.join(",") })}`),
+
+  getFocusStats: () => request("/focus/me"),
+  startFocus: (minutes, subject) => request("/focus/start", { method: "POST", body: JSON.stringify({ minutes, subject }) }),
+  finishFocus: (sessionId, focusedSeconds) =>
+    request(`/focus/${sessionId}/finish`, { method: "POST", body: JSON.stringify({ focusedSeconds }) }),
+  // params: { period: week|month|all, scope: all|friends, by: minutes|streak }
+  getFocusLeaderboard: (params = {}) => request(`/focus/leaderboard?${new URLSearchParams(params)}`),
+
+  startCall: (calleeId, type) => request("/calls", { method: "POST", body: JSON.stringify({ calleeId, type }) }),
+  getIncomingCall: () => request("/calls/incoming"),
+  acceptCall: (id) => request(`/calls/${id}/accept`, { method: "POST" }),
+  declineCall: (id) => request(`/calls/${id}/decline`, { method: "POST" }),
+  endCall: (id) => request(`/calls/${id}/end`, { method: "POST" }),
+  pollCall: (id, body) => request(`/calls/${id}/poll`, { method: "POST", body: JSON.stringify(body) }),
+  sendCallSignal: (id, body) => request(`/calls/${id}/signal`, { method: "POST", body: JSON.stringify(body) }),
+
+  // Gọi nhóm: session đổi mỗi lần vào để các máy khác bỏ kết nối cũ
+  getGroupCall: (groupId) => request(`/chat-groups/${groupId}/call`),
+  startGroupCall: (groupId, type, session) =>
+    request(`/chat-groups/${groupId}/call`, { method: "POST", body: JSON.stringify({ type, session }) }),
+  joinGroupCall: (id, session) => request(`/group-calls/${id}/join`, { method: "POST", body: JSON.stringify({ session }) }),
+  declineGroupCall: (id) => request(`/group-calls/${id}/decline`, { method: "POST" }),
+  leaveGroupCall: (id) => request(`/group-calls/${id}/leave`, { method: "POST" }),
+  pollGroupCall: (id, body) => request(`/group-calls/${id}/poll`, { method: "POST", body: JSON.stringify(body) }),
+  sendGroupCallSignal: (id, body) => request(`/group-calls/${id}/signal`, { method: "POST", body: JSON.stringify(body) }),
 
   getNotifications: () => request("/notifications"),
   markAllNotificationsRead: () => request("/notifications/read-all", { method: "POST" }),
