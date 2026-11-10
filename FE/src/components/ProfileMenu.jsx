@@ -1,6 +1,7 @@
 import React from "react";
 import { User, Settings, LogOut, Sun, Moon, Monitor } from "lucide-react";
 import { C } from "../constants";
+import { useT, LanguageToggle } from "../i18n";
 
 const THEMES = [
   { key: "light", label: "Sáng", icon: Sun },
@@ -8,10 +9,11 @@ const THEMES = [
   { key: "system", label: "Hệ thống", icon: Monitor },
 ];
 
-export default function ProfileMenu({ onClose, onViewProfile, onLogout, theme, onThemeChange }) {
+export default function ProfileMenu({ onClose, onViewProfile, onOpenSettings, onLogout, theme, onThemeChange }) {
+  const tr = useT();
   const items = [
     { icon: User, label: "Trang cá nhân", onClick: onViewProfile },
-    { icon: Settings, label: "Cài đặt", onClick: onClose },
+    { icon: Settings, label: "Cài đặt", onClick: onOpenSettings },
     { icon: LogOut, label: "Đăng xuất", onClick: onLogout },
   ];
   return (
@@ -21,12 +23,12 @@ export default function ProfileMenu({ onClose, onViewProfile, onLogout, theme, o
         {items.map((item) => (
           <button key={item.label} onClick={item.onClick} className="w-full flex items-center gap-3 px-4 py-2.5 text-left hover:opacity-70" style={{ color: C.ink2, fontFamily: "'Inter', sans-serif" }}>
             <item.icon size={16} />
-            <span className="text-sm">{item.label}</span>
+            <span className="text-sm">{tr(item.label)}</span>
           </button>
         ))}
         <div className="px-4 pt-2 pb-2.5 mt-1" style={{ borderTop: `1px solid ${C.line}` }}>
           <div className="text-[10.5px] font-semibold uppercase tracking-wide mb-1.5" style={{ color: C.mute, fontFamily: "'IBM Plex Mono', monospace" }}>
-            Giao diện
+            {tr("Giao diện")}
           </div>
           <div className="grid grid-cols-3 gap-1 p-0.5 rounded-xl" style={{ background: C.paper }}>
             {THEMES.map((t) => (
@@ -41,9 +43,15 @@ export default function ProfileMenu({ onClose, onViewProfile, onLogout, theme, o
                   boxShadow: theme === t.key ? "0 1px 3px rgba(0,0,0,0.15)" : "none",
                 }}
               >
-                <t.icon size={15} /> {t.label}
+                <t.icon size={15} /> {tr(t.label)}
               </button>
             ))}
+          </div>
+          <div className="flex items-center justify-between mt-2.5">
+            <span className="text-[10.5px] font-semibold uppercase tracking-wide" style={{ color: C.mute, fontFamily: "'IBM Plex Mono', monospace" }}>
+              {tr("Ngôn ngữ")}
+            </span>
+            <LanguageToggle style={{ background: C.paper, color: C.ink2 }} activeStyle={{ background: C.card, color: C.ink, boxShadow: "0 1px 3px rgba(0,0,0,0.15)" }} />
           </div>
         </div>
       </div>

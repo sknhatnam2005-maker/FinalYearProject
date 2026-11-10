@@ -5,6 +5,7 @@ import { api } from "../api";
 import Avatar from "./Avatar";
 import SectionLabel from "./SectionLabel";
 import FriendButton from "./FriendButton";
+import { useT } from "../i18n";
 
 const mono = { fontFamily: "'IBM Plex Mono', monospace" };
 const font = { fontFamily: "'Inter', sans-serif" };
@@ -33,6 +34,7 @@ function avatarColorOf(user) {
 }
 
 function PersonRow({ user, onViewPerson, onStatusChange, onDismiss }) {
+  const t = useT();
   return (
     <div className="group flex items-center gap-3">
       <button onClick={() => onViewPerson(user)} className="shrink-0">
@@ -47,7 +49,7 @@ function PersonRow({ user, onViewPerson, onStatusChange, onDismiss }) {
         </div>
         {user.reason && (
           <div className="text-[11px] truncate" style={{ ...font, color: C.green }}>
-            {user.reason}
+            {user.reasonKey ? t(user.reasonKey, user.reasonVars) : user.reason}
           </div>
         )}
       </button>
@@ -55,7 +57,7 @@ function PersonRow({ user, onViewPerson, onStatusChange, onDismiss }) {
       {onDismiss && user.friendStatus === "none" && (
         <button
           onClick={() => onDismiss(user._id)}
-          title="Ẩn gợi ý này"
+          title={t("Ẩn gợi ý này")}
           className="shrink-0 -ml-1 p-1 rounded-full hover:opacity-70 sm:opacity-0 sm:group-hover:opacity-100"
           style={{ color: C.mute }}
         >
@@ -68,6 +70,7 @@ function PersonRow({ user, onViewPerson, onStatusChange, onDismiss }) {
 
 // Hashtag được dùng nhiều trong 30 ngày gần đây
 function TrendingTags({ onOpenTag }) {
+  const t = useT();
   const [tags, setTags] = useState(null);
   useEffect(() => {
     api.getTrendingHashtags().then(setTags).catch(() => setTags([]));
@@ -75,7 +78,7 @@ function TrendingTags({ onOpenTag }) {
   if (!tags?.length) return null;
   return (
     <div className="rounded-2xl p-4" style={{ background: C.card, border: `1px solid ${C.line}` }}>
-      <SectionLabel>Hashtag nổi bật</SectionLabel>
+      <SectionLabel>{t("Hashtag nổi bật")}</SectionLabel>
       <div className="space-y-1">
         {tags.map((t, i) => (
           <button key={t.key} onClick={() => onOpenTag(t.tag)} className="w-full flex items-center gap-2 py-1 text-left hover:opacity-70">
@@ -91,6 +94,7 @@ function TrendingTags({ onOpenTag }) {
 }
 
 export default function RightSidebar({ currentUserId, onViewPerson, onOpenTag }) {
+  const t = useT();
   const [requests, setRequests] = useState([]);
   const [suggestions, setSuggestions] = useState([]);
   const [loaded, setLoaded] = useState(false);
@@ -126,7 +130,7 @@ export default function RightSidebar({ currentUserId, onViewPerson, onOpenTag })
 
       {requests.length > 0 && (
         <div className="rounded-2xl p-4" style={{ background: C.card, border: `1px solid ${C.line}` }}>
-          <SectionLabel>Lời mời kết bạn{pendingCount ? ` (${pendingCount})` : ""}</SectionLabel>
+          <SectionLabel>{t("Lời mời kết bạn")}{pendingCount ? ` (${pendingCount})` : ""}</SectionLabel>
           <div className="space-y-3">
             {requests.map((u) => (
               <PersonRow key={u._id} user={u} onViewPerson={onViewPerson} onStatusChange={updateIn(setRequests)} />
@@ -137,7 +141,7 @@ export default function RightSidebar({ currentUserId, onViewPerson, onOpenTag })
 
       {loaded && (
         <div className="rounded-2xl p-4" style={{ background: C.card, border: `1px solid ${C.line}` }}>
-          <SectionLabel>Gợi ý kết bạn</SectionLabel>
+          <SectionLabel>{t("Gợi ý kết bạn")}</SectionLabel>
           {suggestions.length ? (
             <div className="space-y-3.5">
               {suggestions.map((u) => (
@@ -152,7 +156,7 @@ export default function RightSidebar({ currentUserId, onViewPerson, onOpenTag })
             </div>
           ) : (
             <div className="text-xs leading-relaxed" style={{ ...font, color: C.mute }}>
-              Chưa có gợi ý mới. Tìm bạn bè bằng ô tìm kiếm phía trên, gõ <span style={{ ...mono, color: C.ink2 }}>@username</span>.
+              {t("Chưa có gợi ý mới. Tìm bạn bè bằng ô tìm kiếm phía trên, gõ")} <span style={{ ...mono, color: C.ink2 }}>@username</span>.
             </div>
           )}
         </div>

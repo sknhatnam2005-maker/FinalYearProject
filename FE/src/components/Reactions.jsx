@@ -1,4 +1,5 @@
 import React, { useState, useRef, useLayoutEffect } from "react";
+import { translate as tt } from "../i18n";
 import { createPortal } from "react-dom";
 import { SmilePlus, Plus, Pencil, ArrowLeft } from "lucide-react";
 import { C } from "../constants";
@@ -146,12 +147,12 @@ export function ReactionButton({ current, onPick, align = "left", size = 15, cla
           if (custom) setQuick(loadQuick()); // có thể vừa sửa hàng nhanh ở tin khác
           setOpen(true);
         }}
-        title="Bày tỏ cảm xúc"
+        title={tt("Bày tỏ cảm xúc")}
         className={`flex items-center gap-1 hover:opacity-70 ${className}`}
         style={{ color: current ? C.ink : C.mute }}
       >
         {current ? <span style={{ fontSize: size }}>{current}</span> : <SmilePlus size={size} />}
-        {label && <span>{current ? NAMES[current] || "Đã thả" : label}</span>}
+        {label && <span>{tt(current ? NAMES[current] || "Đã thả" : label)}</span>}
       </button>
       {open && (
         <Floating
@@ -188,18 +189,18 @@ export function ReactionButton({ current, onPick, align = "left", size = 15, cla
                       {current}
                     </button>
                   )}
-                  {iconBtn(Plus, "Chọn emoji khác", () => setMode("more"))}
+                  {iconBtn(Plus, tt("Chọn emoji khác"), () => setMode("more"))}
                 </>
               )}
             </>
           ) : (
             <>
               <div className="flex items-center gap-1.5 px-2 py-1.5" style={{ borderBottom: `1px solid ${C.line}` }}>
-                <button type="button" onClick={() => setMode("quick")} title="Quay lại" className="p-1 rounded hover:opacity-70" style={{ color: C.ink2 }}>
+                <button type="button" onClick={() => setMode("quick")} title={tt("Quay lại")} className="p-1 rounded hover:opacity-70" style={{ color: C.ink2 }}>
                   <ArrowLeft size={15} />
                 </button>
                 <span className="flex-1 text-xs font-semibold" style={{ ...font, color: C.ink }}>
-                  {mode === "more" ? "Chọn cảm xúc" : "Tuỳ chỉnh hàng cảm xúc nhanh"}
+                  {mode === "more" ? tt("Chọn cảm xúc") : tt("Tuỳ chỉnh hàng cảm xúc nhanh")}
                 </span>
                 {mode === "more" ? (
                   <button
@@ -211,11 +212,11 @@ export function ReactionButton({ current, onPick, align = "left", size = 15, cla
                     className="flex items-center gap-1 text-[11px] font-semibold px-2 py-1 rounded-full hover:opacity-70"
                     style={{ ...font, background: C.paper, color: C.ink2 }}
                   >
-                    <Pencil size={11} /> Tuỳ chỉnh
+                    <Pencil size={11} /> {tt("Tuỳ chỉnh")}
                   </button>
                 ) : (
                   <button type="button" onClick={resetQuick} className="text-[11px] font-semibold px-2 py-1 rounded-full hover:opacity-70" style={{ ...font, color: C.mute }}>
-                    Mặc định
+                    {tt("Mặc định")}
                   </button>
                 )}
               </div>
@@ -235,7 +236,7 @@ export function ReactionButton({ current, onPick, align = "left", size = 15, cla
                     ))}
                   </div>
                   <div className="text-[11px] mt-1.5" style={{ ...font, color: C.mute }}>
-                    Chọn một ô ở trên rồi bấm emoji bên dưới để thay.
+                    {tt("Chọn một ô ở trên rồi bấm emoji bên dưới để thay.")}
                   </div>
                 </div>
               )}
@@ -260,7 +261,7 @@ export function ReactionSummary({ reactions = [], userId, onPick, names = {}, cl
     <span className={`inline-flex flex-wrap items-center gap-1 ${className}`}>
       {counts.map(([e, list]) => {
         // Tooltip: tên người đã thả (nếu biết), không thì chỉ số lượng
-        const who = list.map((r) => (String(r.userId) === String(userId) ? "Bạn" : names[String(r.userId)])).filter(Boolean);
+        const who = list.map((r) => (String(r.userId) === String(userId) ? tt("Bạn") : names[String(r.userId)])).filter(Boolean);
         return (
           <button
             key={e}

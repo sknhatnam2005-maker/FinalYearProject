@@ -21,6 +21,12 @@ const userSchema = new mongoose.Schema(
     coverUrl: { type: String, default: "" },
     // Kiểm duyệt viên: xử lý báo cáo vi phạm. Cấp qua biến môi trường MODERATOR_EMAILS (xem reports.js)
     isModerator: { type: Boolean, default: false },
+    // Loại thông báo người dùng đã tắt trong Cài đặt (vẫn lưu, chỉ không hiện ra)
+    mutedNotifications: { type: [String], default: [] },
+    // Trạng thái trực tuyến (xem presence.js): lựa chọn của người dùng + nhịp gần nhất từ trình duyệt
+    presence: { type: String, enum: ["active", "idle", "busy", "inactive"], default: "active" },
+    lastActiveAt: { type: Date, default: null },
+    clientIdle: { type: Boolean, default: false },
   },
   { timestamps: true }
 );

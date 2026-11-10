@@ -1,3 +1,4 @@
+import { translate } from "./i18n";
 const API_URL = "http://localhost:5000/api";
 
 function getToken() {
@@ -39,6 +40,14 @@ export const api = {
   googleLogin: (credential) => request("/auth/google", { method: "POST", body: JSON.stringify({ credential }) }),
   me: () => request("/auth/me"),
   updateMe: (body) => request("/auth/me", { method: "PUT", body: JSON.stringify(body) }),
+  // Cài đặt: { mutedNotifications: [loại thông báo đã tắt] }
+  // Trạng thái trực tuyến: nhịp mỗi phút, tự chọn trạng thái, xem trạng thái nhiều người
+  presenceHeartbeat: (idle) => request("/presence/heartbeat", { method: "POST", body: JSON.stringify({ idle }) }),
+  setPresence: (status) => request("/presence", { method: "PUT", body: JSON.stringify({ status }) }),
+  getPresence: (ids) => request(`/presence?ids=${ids.join(",")}`),
+  updateSettings: (body) => request("/auth/settings", { method: "PUT", body: JSON.stringify(body) }),
+  // Tài khoản Google chưa có mật khẩu thì bỏ trống currentPassword (tạo mật khẩu mới)
+  changePassword: (currentPassword, newPassword) => request("/auth/password", { method: "PUT", body: JSON.stringify({ currentPassword, newPassword }) }),
   getFollowers: (userId) => request(`/users/${userId}/followers`),
   getFollowing: (userId) => request(`/users/${userId}/following`),
 
@@ -312,10 +321,10 @@ export function resizeImage(file, width, height) {
 export function timeAgo(dateStr) {
   const diffMs = Date.now() - new Date(dateStr).getTime();
   const mins = Math.floor(diffMs / 60000);
-  if (mins < 1) return "vừa xong";
-  if (mins < 60) return `${mins} phút trước`;
+  if (mins < 1) return translate("vừa xong");
+  if (mins < 60) return translate("{n} phút trước", { n: mins });
   const hours = Math.floor(mins / 60);
-  if (hours < 24) return `${hours} giờ trước`;
+  if (hours < 24) return translate("{n} giờ trước", { n: hours });
   const days = Math.floor(hours / 24);
-  return `${days} ngày trước`;
+  return translate("{n} ngày trước", { n: days });
 }

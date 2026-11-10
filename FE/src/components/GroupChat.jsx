@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { X, Search, Loader2, Check, Users, Pencil, UserPlus, LogOut, Crown, Camera, Trash2 } from "lucide-react";
 import { C, alpha, BRAND } from "../constants";
 import { api, resizeImage } from "../api";
+import { useT } from "../i18n";
 import Avatar from "./Avatar";
 
 // Nhóm chat trong trang Tin nhắn: ảnh nhóm, chọn thành viên, tạo nhóm, thông tin nhóm.
@@ -61,29 +62,24 @@ function Modal({ title, onClose, children, footer }) {
   );
 }
 
-// Chọn nhiều người: chưa gõ gì thì hiện bạn bè, gõ thì tìm toàn bộ người dùng
+// Bỏ dấu + chữ thường để gõ "minh khoa" vẫn ra "Minh Khoa"
+const fold = (s) => (s || "").normalize("NFD").replace(/\p{Diacritic}/gu, "").replace(/đ/gi, "d").toLowerCase();
+
+// Chọn nhiều người trong danh sách bạn bè (BE chỉ cho thêm bạn bè vào nhóm); gõ để lọc
 function MemberPicker({ selected, onChange, excludeIds = [] }) {
+  const t = useT();
   const [query, setQuery] = useState("");
   const [friends, setFriends] = useState([]);
-  const [results, setResults] = useState([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     api.getFriends().then(setFriends).catch(() => {}).finally(() => setLoading(false));
   }, []);
 
-  useEffect(() => {
-    const q = query.trim();
-    if (!q) return setResults([]);
-    setLoading(true);
-    const t = setTimeout(() => {
-      api.searchUsers(q).then(setResults).catch(() => setResults([])).finally(() => setLoading(false));
-    }, 300);
-    return () => clearTimeout(t);
-  }, [query]);
-
   const exclude = new Set(excludeIds.map(String));
-  const list = (query.trim() ? results : friends).filter((u) => !exclude.has(String(u._id)));
+  const q = fold(query.trim().replace(/^@/, ""));
+  const available = friends.filter((u) => !exclude.has(String(u._id)));
+  const list = q ? available.filter((u) => fold(u.name).includes(q) || fold(u.handle).includes(q)) : available;
   const isPicked = (u) => selected.some((s) => s._id === u._id);
   const toggle = (u) => onChange(isPicked(u) ? selected.filter((s) => s._id !== u._id) : [...selected, u]);
 
@@ -108,14 +104,14 @@ function MemberPicker({ selected, onChange, excludeIds = [] }) {
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Tìm theo tên hoặc @username"
+            placeholder={t("Tìm trong bạn bè")}
             className="flex-1 bg-transparent outline-none text-sm"
             style={{ ...font, color: C.ink }}
           />
           {loading && <Loader2 size={14} className="animate-spin" color={C.mute} />}
         </div>
         <div className="text-[10.5px] font-semibold uppercase tracking-wide pt-1" style={{ ...mono, color: C.mute }}>
-          {query.trim() ? "Kết quả tìm kiếm" : "Bạn bè"}
+          {t("Bạn bè · chỉ thêm được người đã kết bạn")}
         </div>
       </div>
       <div className="py-1">
@@ -136,7 +132,11 @@ function MemberPicker({ selected, onChange, excludeIds = [] }) {
         })}
         {!loading && !list.length && (
           <div className="px-4 py-6 text-center text-xs" style={{ ...font, color: C.mute }}>
-            {query.trim() ? "Không tìm thấy người dùng nào." : "Bạn chưa có bạn bè nào. Gõ tên hoặc @username để tìm người."}
+            {q
+              ? t("Không có bạn bè nào khớp. Muốn thêm người khác thì kết bạn với họ trước.")
+              : friends.length
+              ? t("Tất cả bạn bè của bạn đã ở trong nhóm.")
+              : t("Bạn chưa có bạn bè nào. Kết bạn trước rồi mới thêm vào nhóm được.")}
           </div>
         )}
       </div>
@@ -147,6 +147,7 @@ function MemberPicker({ selected, onChange, excludeIds = [] }) {
 const primaryBtn = "w-full flex items-center justify-center gap-2 text-sm font-semibold py-2.5 rounded-xl disabled:opacity-40";
 
 export function CreateGroupModal({ onClose, onCreated }) {
+  const t = useT();
   const [name, setName] = useState("");
   const [members, setMembers] = useState([]);
   const [saving, setSaving] = useState(false);
@@ -166,14 +167,14 @@ export function CreateGroupModal({ onClose, onCreated }) {
 
   return (
     <Modal
-      title="Tạo nhóm chat"
+      title={t("Tạo nhóm chat")}
       onClose={onClose}
       footer={
         <>
           {error && <div className="text-xs mb-2" style={{ ...font, color: C.coral }}>{error}</div>}
           <button onClick={create} disabled={members.length < 2 || saving} className={primaryBtn} style={{ ...font, background: C.ink, color: C.paper }}>
             {saving && <Loader2 size={15} className="animate-spin" />}
-            {members.length < 2 ? `Chọn thêm ${2 - members.length} người nữa` : `Tạo nhóm (${members.length + 1} người)`}
+            {members.length < 2 ? t("Chọn thêm {n} người nữa", { n: 2 - members.length }) : t("Tạo nhóm ({n} người)", { n: members.length + 1 })}
           </button>
         </>
       }
@@ -184,7 +185,7 @@ export function CreateGroupModal({ onClose, onCreated }) {
           onChange={(e) => setName(e.target.value)}
           maxLength={60}
           autoFocus
-          placeholder="Tên nhóm (không bắt buộc), vd. Ôn thi Giải tích"
+          placeholder={t("Tên nhóm (không bắt buộc), vd. Ôn thi Giải tích")}
           className="w-full px-3 py-2.5 rounded-xl text-sm outline-none"
           style={{ ...font, background: C.card, border: `1px solid ${C.line}`, color: C.ink }}
         />
@@ -196,6 +197,7 @@ export function CreateGroupModal({ onClose, onCreated }) {
 
 // Đổi tên, xem / thêm / mời ra thành viên, rời nhóm
 export function GroupInfoModal({ groupId, currentUserId, onClose, onChanged, onLeft }) {
+  const t = useT();
   const [group, setGroup] = useState(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -251,18 +253,18 @@ export function GroupInfoModal({ groupId, currentUserId, onClose, onChanged, onL
     }
   };
 
-  const removePhoto = () => confirm("Xoá ảnh nhóm?") && run(() => api.updateChatGroup(groupId, { avatarUrl: "" }));
+  const removePhoto = () => confirm(t("Xoá ảnh nhóm?")) && run(() => api.updateChatGroup(groupId, { avatarUrl: "" }));
 
-  const kick = (u) => confirm(`Mời ${u.name} ra khỏi nhóm?`) && run(() => api.removeChatGroupMember(groupId, u._id));
+  const kick = (u) => confirm(t("Mời {name} ra khỏi nhóm?", { name: u.name })) && run(() => api.removeChatGroupMember(groupId, u._id));
 
   const leave = async () => {
-    if (!confirm("Rời khỏi nhóm này? Bạn sẽ không nhận được tin nhắn của nhóm nữa.")) return;
+    if (!confirm(t("Rời khỏi nhóm này? Bạn sẽ không nhận được tin nhắn của nhóm nữa."))) return;
     if (await run(() => api.removeChatGroupMember(groupId, currentUserId))) onLeft();
   };
 
   if (!group) {
     return (
-      <Modal title="Thông tin nhóm" onClose={onClose}>
+      <Modal title={t("Thông tin nhóm")} onClose={onClose}>
         <div className="py-10 flex justify-center text-sm" style={{ ...font, color: C.coral }}>
           {error || <Loader2 className="animate-spin" color={C.mute} size={20} />}
         </div>
@@ -275,14 +277,14 @@ export function GroupInfoModal({ groupId, currentUserId, onClose, onChanged, onL
   if (adding) {
     return (
       <Modal
-        title="Thêm thành viên"
+        title={t("Thêm thành viên")}
         onClose={() => setAdding(false)}
         footer={
           <>
             {error && <div className="text-xs mb-2" style={{ ...font, color: C.coral }}>{error}</div>}
             <button onClick={addMembers} disabled={!toAdd.length || busy} className={primaryBtn} style={{ ...font, background: C.ink, color: C.paper }}>
               {busy && <Loader2 size={15} className="animate-spin" />}
-              {toAdd.length ? `Thêm ${toAdd.length} người` : "Chọn người để thêm"}
+              {toAdd.length ? t("Thêm {n} người", { n: toAdd.length }) : t("Chọn người để thêm")}
             </button>
           </>
         }
@@ -293,10 +295,10 @@ export function GroupInfoModal({ groupId, currentUserId, onClose, onChanged, onL
   }
 
   return (
-    <Modal title="Thông tin nhóm" onClose={onClose}>
+    <Modal title={t("Thông tin nhóm")} onClose={onClose}>
       <div className="px-4 py-4 flex flex-col items-center gap-2" style={{ borderBottom: `1px solid ${C.line}` }}>
         <div className="relative">
-          <button onClick={() => photoInput.current?.click()} disabled={busy} className="block rounded-full relative group/photo" title="Đổi ảnh nhóm">
+          <button onClick={() => photoInput.current?.click()} disabled={busy} className="block rounded-full relative group/photo" title={t("Đổi ảnh nhóm")}>
             <GroupAvatar members={group.members} src={group.avatarUrl} size={72} />
             <span className="absolute inset-0 rounded-full flex items-center justify-center opacity-0 group-hover/photo:opacity-100 transition-opacity" style={{ background: "rgba(28,37,65,0.45)" }}>
               {busy ? <Loader2 size={20} className="animate-spin" color="#fff" /> : <Camera size={20} color="#fff" />}
@@ -309,7 +311,7 @@ export function GroupInfoModal({ groupId, currentUserId, onClose, onChanged, onL
         </div>
         {group.avatarUrl && (
           <button onClick={removePhoto} disabled={busy} className="flex items-center gap-1 text-[11px] hover:opacity-70" style={{ ...font, color: C.mute }}>
-            <Trash2 size={11} /> Xoá ảnh nhóm
+            <Trash2 size={11} /> {t("Xoá ảnh nhóm")}
           </button>
         )}
         {editingName ? (
@@ -327,7 +329,7 @@ export function GroupInfoModal({ groupId, currentUserId, onClose, onChanged, onL
               style={{ ...font, background: C.card, border: `1px solid ${C.line}`, color: C.ink }}
             />
             <button onClick={saveName} disabled={!name.trim() || busy} className="px-3 rounded-xl text-sm font-semibold disabled:opacity-40" style={{ ...font, background: C.ink, color: C.paper }}>
-              Lưu
+              {t("Lưu")}
             </button>
           </div>
         ) : (
@@ -338,12 +340,12 @@ export function GroupInfoModal({ groupId, currentUserId, onClose, onChanged, onL
             }}
             className="flex items-center gap-1.5 text-base font-semibold hover:opacity-70 text-center"
             style={{ ...serif, color: C.ink }}
-            title="Đổi tên nhóm"
+            title={t("Đổi tên nhóm")}
           >
             {group.name} <Pencil size={13} color={C.mute} />
           </button>
         )}
-        <div className="text-xs" style={{ ...font, color: C.mute }}>{group.members.length} thành viên</div>
+        <div className="text-xs" style={{ ...font, color: C.mute }}>{t("{n} thành viên", { n: group.members.length })}</div>
       </div>
 
       {error && <div className="px-4 pt-3 text-xs" style={{ ...font, color: C.coral }}>{error}</div>}
@@ -353,7 +355,7 @@ export function GroupInfoModal({ groupId, currentUserId, onClose, onChanged, onL
           <span className="w-9 h-9 rounded-full flex items-center justify-center" style={{ background: C.paper }}>
             <UserPlus size={16} color={C.ink} />
           </span>
-          <span className="text-sm font-semibold" style={{ ...font, color: C.ink }}>Thêm thành viên</span>
+          <span className="text-sm font-semibold" style={{ ...font, color: C.ink }}>{t("Thêm thành viên")}</span>
         </button>
         {group.members.map((u) => {
           const owner = String(u._id) === String(group.ownerId);
@@ -364,15 +366,15 @@ export function GroupInfoModal({ groupId, currentUserId, onClose, onChanged, onL
               <div className="flex-1 min-w-0">
                 <div className="text-sm font-semibold truncate flex items-center gap-1.5" style={{ ...font, color: C.ink }}>
                   {u.name}
-                  {me && <span className="text-xs font-normal" style={{ color: C.mute }}>(bạn)</span>}
+                  {me && <span className="text-xs font-normal" style={{ color: C.mute }}>({t("bạn")})</span>}
                 </div>
                 <div className="text-xs truncate flex items-center gap-1" style={{ ...mono, color: owner ? C.mustard : C.mute }}>
-                  {owner ? <><Crown size={11} /> Trưởng nhóm</> : `@${u.handle}`}
+                  {owner ? <><Crown size={11} /> {t("Trưởng nhóm")}</> : `@${u.handle}`}
                 </div>
               </div>
               {isOwner && !me && (
                 <button onClick={() => kick(u)} disabled={busy} className="text-xs px-2.5 py-1 rounded-full hover:opacity-70 sm:opacity-0 sm:group-hover:opacity-100" style={{ ...font, color: C.coral, border: `1px solid ${alpha(C.coral, "55")}` }}>
-                  Mời ra
+                  {t("Mời ra")}
                 </button>
               )}
             </div>
@@ -382,7 +384,7 @@ export function GroupInfoModal({ groupId, currentUserId, onClose, onChanged, onL
 
       <div className="px-4 py-3" style={{ borderTop: `1px solid ${C.line}` }}>
         <button onClick={leave} disabled={busy} className="w-full flex items-center justify-center gap-2 text-sm font-semibold py-2.5 rounded-xl hover:opacity-80" style={{ ...font, color: C.coral, background: `${alpha(C.coral, "12")}` }}>
-          <LogOut size={15} /> Rời nhóm
+          <LogOut size={15} /> {t("Rời nhóm")}
         </button>
       </div>
     </Modal>

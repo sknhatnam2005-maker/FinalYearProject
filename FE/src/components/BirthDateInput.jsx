@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { C } from "../constants";
+import { useT } from "../i18n";
 
 const font = { fontFamily: "'Inter', sans-serif" };
 
@@ -15,6 +16,7 @@ function parse(value) {
 
 // Chọn ngày sinh bằng 3 ô Ngày / Tháng / Năm. Chỉ báo ra "YYYY-MM-DD" khi đã chọn đủ cả 3, chưa đủ thì "".
 export default function BirthDateInput({ value, onChange, invalid = false }) {
+  const t = useT();
   const [parts, setParts] = useState(() => parse(value));
 
   // Đồng bộ khi giá trị bên ngoài đổi (vd. mở form sửa hồ sơ)
@@ -47,20 +49,20 @@ export default function BirthDateInput({ value, onChange, invalid = false }) {
 
   return (
     <div className="grid grid-cols-[1fr_1.3fr_1.2fr] gap-2">
-      <select value={parts.d} onChange={(e) => update({ d: +e.target.value || "" })} className={cls} style={style} aria-label="Ngày">
-        <option value="">Ngày</option>
+      <select value={parts.d} onChange={(e) => update({ d: +e.target.value || "" })} className={cls} style={style} aria-label={t("Ngày")}>
+        <option value="">{t("Ngày")}</option>
         {Array.from({ length: maxDay }, (_, i) => i + 1).map((d) => (
           <option key={d} value={d}>{d}</option>
         ))}
       </select>
-      <select value={parts.m} onChange={(e) => update({ m: +e.target.value || "" })} className={cls} style={style} aria-label="Tháng">
-        <option value="">Tháng</option>
+      <select value={parts.m} onChange={(e) => update({ m: +e.target.value || "" })} className={cls} style={style} aria-label={t("Tháng")}>
+        <option value="">{t("Tháng")}</option>
         {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
-          <option key={m} value={m}>Tháng {m}</option>
+          <option key={m} value={m}>{t("Tháng {m}", { m })}</option>
         ))}
       </select>
-      <select value={parts.y} onChange={(e) => update({ y: +e.target.value || "" })} className={cls} style={style} aria-label="Năm">
-        <option value="">Năm</option>
+      <select value={parts.y} onChange={(e) => update({ y: +e.target.value || "" })} className={cls} style={style} aria-label={t("Năm")}>
+        <option value="">{t("Năm")}</option>
         {years.map((y) => (
           <option key={y} value={y}>{y}</option>
         ))}

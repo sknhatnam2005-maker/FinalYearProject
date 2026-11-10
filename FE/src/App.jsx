@@ -42,10 +42,12 @@ import { SavedProvider } from "./components/Saved";
 import NotebookPage from "./components/NotebookPage";
 import SearchPage from "./components/SearchPage";
 import FocusPage from "./components/FocusPage";
+import SettingsPage from "./components/SettingsPage";
 import DecksPage from "./components/DecksPage";
 import ModerationPage from "./components/ModerationPage";
 import { TopExpertLine } from "./components/Reputation";
 import { FocusProvider, FocusMini } from "./components/Focus";
+import { PresenceProvider } from "./components/Presence";
 import { HashtagProvider } from "./components/Hashtag";
 import QuizPage, { QuizLinkProvider } from "./components/QuizPage";
 import PersonProfile from "./components/PersonProfile";
@@ -53,10 +55,12 @@ import MyProfile from "./components/MyProfile";
 import MessagesPage from "./components/MessagesPage";
 import UserSearch from "./components/UserSearch";
 import CompleteProfileModal from "./components/CompleteProfileModal";
+import { useT } from "./i18n";
 
 const MODERATION_NOTIFS = ["content_removed", "content_restored", "report_resolved"];
 
 export default function GocHoc() {
+  const t = useT();
   const [currentUser, setCurrentUser] = useState(null);
   const [authChecked, setAuthChecked] = useState(false);
 
@@ -173,7 +177,7 @@ export default function GocHoc() {
           type: n.type,
           // Thông báo kiểm duyệt do hệ thống gửi, không có người gửi
           // srs_due: nhắc ôn tập của hệ thống, câu đã đủ nghĩa nên không có tên người gửi
-          actor: n.actorId?.name || (MODERATION_NOTIFS.includes(n.type) ? "Ban kiểm duyệt" : n.type === "srs_due" ? "" : "Ai đó"),
+          actor: n.actorId?.name || (MODERATION_NOTIFS.includes(n.type) ? t("Ban kiểm duyệt") : n.type === "srs_due" ? "" : t("Ai đó")),
           text: n.text,
           time: timeAgo(n.createdAt),
           read: n.isRead,
@@ -412,7 +416,7 @@ export default function GocHoc() {
     { key: "saved", label: "Sổ tay", icon: NotebookPen },
     { key: "decks", label: "Thẻ ôn tập", icon: Layers, badge: srsDue > 99 ? "99+" : srsDue },
     { key: "quiz", label: "Quiz nhanh", icon: ListChecks },
-    { key: "focus", label: "Tập trung", icon: Timer },
+    { key: "focus", label: "Hẹn giờ", icon: Timer },
     ...(currentUser?.isModerator
       ? [{ key: "moderation", label: "Kiểm duyệt", icon: ShieldAlert, badge: pendingReports > 9 ? "9+" : pendingReports }]
       : []),
@@ -446,6 +450,7 @@ export default function GocHoc() {
     <HashtagProvider openTag={openTag}>
     <QuizLinkProvider openQuiz={openQuiz} createQuizFor={createQuizFor}>
     <FocusProvider currentUserId={currentUser.id}>
+    <PresenceProvider currentUserId={currentUser.id}>
     <div style={{ background: C.paper, minHeight: "100vh" }}>
       <style>{FONTS}</style>
       {(!currentUser.role || !currentUser.birthDate || !currentUser.gender) && (
@@ -480,7 +485,7 @@ export default function GocHoc() {
             onClick={() => changeTheme(dark ? "light" : "dark")}
             className="p-2 rounded-full hover:opacity-70"
             style={{ color: C.ink }}
-            title={dark ? "Chuyển sang giao diện sáng" : "Chuyển sang giao diện tối"}
+            title={dark ? t("Chuyển sang giao diện sáng") : t("Chuyển sang giao diện tối")}
           >
             {dark ? <Sun size={19} /> : <Moon size={19} />}
           </button>
@@ -522,6 +527,11 @@ export default function GocHoc() {
                   setView("profile");
                   setProfileMenuOpen(false);
                 }}
+                onOpenSettings={() => {
+                  setView("settings");
+                  setProfileMenuOpen(false);
+                  window.scrollTo({ top: 0 });
+                }}
                 onLogout={handleLogout}
                 theme={theme}
                 onThemeChange={changeTheme}
@@ -539,7 +549,7 @@ export default function GocHoc() {
               <NavItem
                 key={n.key}
                 icon={n.icon}
-                label={n.label}
+                label={t(n.label)}
                 badge={n.badge}
                 active={view === n.key}
                 onClick={() => openNav(n.key)}
@@ -547,7 +557,7 @@ export default function GocHoc() {
             ))}
 
             <div className="pt-4 mt-4" style={{ borderTop: `1px dashed ${C.line}` }}>
-              <SectionLabel>{currentUser.role === "giang_vien" ? "Môn bạn dạy" : "Môn học của bạn"}</SectionLabel>
+              <SectionLabel>{currentUser.role === "giang_vien" ? t("Môn bạn dạy") : t("Môn học của bạn")}</SectionLabel>
               <div className="flex flex-col gap-1.5">
                 {mySubjects.map((name) => (
                   <button
@@ -571,17 +581,17 @@ export default function GocHoc() {
           {sharedPostId && (
             <div className="mb-6">
               <div className="flex items-center justify-between mb-2">
-                <SectionLabel>{sharedFrom === "notification" ? "Từ thông báo" : "Bài viết được chia sẻ"}</SectionLabel>
+                <SectionLabel>{sharedFrom === "notification" ? t("Từ thông báo") : t("Bài viết được chia sẻ")}</SectionLabel>
                 <button
                   onClick={closeSharedPost}
                   className="text-xs font-medium hover:opacity-70"
                   style={{ color: C.mute, fontFamily: "'IBM Plex Mono', monospace" }}
                 >
-                  Đóng ✕
+                  {t("Đóng")} ✕
                 </button>
               </div>
               {sharedPostError ? (
-                <EmptyState icon={Search} title="Không mở được bài viết" body={sharedPostError} />
+                <EmptyState icon={Search} title={t("Không mở được bài viết")} body={sharedPostError} />
               ) : sharedPost ? (
                 <PostCard
                   post={sharedPost}
@@ -615,10 +625,10 @@ export default function GocHoc() {
                 >
                   <Layers size={18} color={C.green} className="shrink-0" />
                   <span className="flex-1 min-w-0 text-sm" style={{ color: C.ink, fontFamily: "'Inter', sans-serif" }}>
-                    <b>{srsDue} thẻ</b> sắp quên cần ôn hôm nay
-                    {srs.newToday > 0 && <span style={{ color: C.mute }}> · {srs.newToday} thẻ mới</span>}
+                    <b>{t("{n} thẻ", { n: srsDue })}</b> {t("sắp quên cần ôn hôm nay")}
+                    {srs.newToday > 0 && <span style={{ color: C.mute }}> · {t("{n} thẻ mới", { n: srs.newToday })}</span>}
                   </span>
-                  <span className="text-xs font-semibold shrink-0" style={{ color: C.green, fontFamily: "'Inter', sans-serif" }}>Ôn ngay →</span>
+                  <span className="text-xs font-semibold shrink-0" style={{ color: C.green, fontFamily: "'Inter', sans-serif" }}>{t("Ôn ngay")} →</span>
                 </button>
               )}
               {liveStreams.length > 0 && (
@@ -631,10 +641,10 @@ export default function GocHoc() {
                     <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" /> LIVE
                   </span>
                   <span className="flex-1 min-w-0 text-sm truncate" style={{ color: C.ink, fontFamily: "'Inter', sans-serif" }}>
-                    <b>{liveStreams[0].host?.name}</b> đang phát: {liveStreams[0].title}
-                    {liveStreams.length > 1 && <span style={{ color: C.mute }}> · và {liveStreams.length - 1} buổi khác</span>}
+                    <b>{liveStreams[0].host?.name}</b> {t("đang phát:")} {liveStreams[0].title}
+                    {liveStreams.length > 1 && <span style={{ color: C.mute }}> · {t("và {n} buổi khác", { n: liveStreams.length - 1 })}</span>}
                   </span>
-                  <span className="text-xs font-semibold shrink-0" style={{ color: C.coral, fontFamily: "'Inter', sans-serif" }}>Xem →</span>
+                  <span className="text-xs font-semibold shrink-0" style={{ color: C.coral, fontFamily: "'Inter', sans-serif" }}>{t("Xem")} →</span>
                 </button>
               )}
               <Composer onPost={addPost} user={currentUser} onOpenPost={openPost} />
@@ -651,7 +661,7 @@ export default function GocHoc() {
                       border: `1px solid ${feedFilter === f.key ? C.ink : C.line}`,
                     }}
                   >
-                    {f.label}
+                    {t(f.label)}
                   </button>
                 ))}
               </div>
@@ -660,7 +670,7 @@ export default function GocHoc() {
                   <Loader2 className="animate-spin" color={C.mute} size={22} />
                 </div>
               ) : postsError ? (
-                <EmptyState icon={Search} title="Không tải được bài viết" body={postsError} />
+                <EmptyState icon={Search} title={t("Không tải được bài viết")} body={postsError} />
               ) : filteredPosts.length ? (
                 filteredPosts.map((p) => (
                   <PostCard
@@ -676,12 +686,12 @@ export default function GocHoc() {
                   />
                 ))
               ) : feedFilter === "all" ? (
-                <EmptyState icon={Search} title="Chưa có bài viết nào" body="Hãy là người đầu tiên đăng bài trong cộng đồng." />
+                <EmptyState icon={Search} title={t("Chưa có bài viết nào")} body={t("Hãy là người đầu tiên đăng bài trong cộng đồng.")} />
               ) : (
                 <EmptyState
                   icon={Search}
-                  title="Chưa có câu hỏi nào"
-                  body={"Bấm \"Đặt câu hỏi\" ở ô phía trên để hỏi cộng đồng."}
+                  title={t("Chưa có câu hỏi nào")}
+                  body={t("Bấm \"Đặt câu hỏi\" ở ô phía trên để hỏi cộng đồng.")}
                 />
               )}
             </>
@@ -715,10 +725,10 @@ export default function GocHoc() {
             <div className="space-y-4">
               <div className="rounded-2xl p-5" style={{ background: C.card, border: `1px solid ${C.line}` }}>
                 <div style={{ fontFamily: "'Fraunces', serif", color: C.ink, fontWeight: 700 }} className="text-xl mb-1">
-                  Khám phá cộng đồng học tập
+                  {t("Khám phá cộng đồng học tập")}
                 </div>
                 <p className="text-sm" style={{ color: C.mute, fontFamily: "'Inter', sans-serif" }}>
-                  Duyệt bài viết theo môn học đang được quan tâm nhiều nhất tuần này. Mỗi môn hiện người có điểm uy tín cao nhất để bạn biết nên hỏi ai.
+                  {t("Duyệt bài viết theo môn học đang được quan tâm nhiều nhất tuần này. Mỗi môn hiện người có điểm uy tín cao nhất để bạn biết nên hỏi ai.")}
                 </p>
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
@@ -733,7 +743,7 @@ export default function GocHoc() {
                     <span className="leading-snug" style={{ fontFamily: "'Fraunces', serif", color: C.ink, fontWeight: 600 }}>{s.name}</span>
                     <span className="mt-auto flex flex-col gap-1.5">
                       <span className="text-xs" style={{ color: C.mute, fontFamily: "'IBM Plex Mono', monospace" }}>
-                        {s.postCount} bài viết
+                        {t("{n} bài viết", { n: s.postCount })}
                       </span>
                       <TopExpertLine top={topExperts[s.label]} />
                     </span>
@@ -799,9 +809,24 @@ export default function GocHoc() {
           )}
           {view !== "focus" && <FocusMini onOpen={() => setView("focus")} />}
 
+          {view === "settings" && (
+            <SettingsPage
+              user={currentUser}
+              theme={theme}
+              onThemeChange={changeTheme}
+              // Bật/tắt loại thông báo → tải lại chuông cho khớp
+              onUserUpdated={(u) => {
+                setCurrentUser((cur) => ({ ...cur, ...u }));
+                loadNotifications();
+              }}
+              onEditProfile={() => setView("profile")}
+              onLogout={handleLogout}
+            />
+          )}
+
           {view === "profile" && (
             <MyProfile user={currentUser} postCount={myPosts.length} onUpdated={handleProfileUpdated} onOpenPerson={openPerson} onOpenTopic={openTopic}>
-              <SectionLabel>Bài viết của bạn</SectionLabel>
+              <SectionLabel>{t("Bài viết của bạn")}</SectionLabel>
               {myPosts.length ? (
                 myPosts.map((p) => (
                   <PostCard
@@ -815,7 +840,7 @@ export default function GocHoc() {
                   />
                 ))
               ) : (
-                <EmptyState icon={BookOpen} title="Bạn chưa đăng bài nào" body="Chia sẻ điều bạn đang học ở Bảng tin nhé." />
+                <EmptyState icon={BookOpen} title={t("Bạn chưa đăng bài nào")} body={t("Chia sẻ điều bạn đang học ở Bảng tin nhé.")} />
               )}
             </MyProfile>
           )}
@@ -845,6 +870,7 @@ export default function GocHoc() {
         ))}
       </div>
     </div>
+    </PresenceProvider>
     </FocusProvider>
     </QuizLinkProvider>
     </HashtagProvider>

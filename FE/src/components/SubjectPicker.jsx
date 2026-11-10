@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
+import { translate as tt } from "../i18n";
 import { ChevronDown, Search, Plus, Loader2, Check, Hash } from "lucide-react";
 import { C, alpha } from "../constants";
 import { subjectColor } from "../data";
@@ -93,13 +94,13 @@ export default function SubjectPicker({ value, onChange, placeholder = "Chọn m
   const allowed = new Set(popular.map((s) => s.label));
   const recent = loadRecentSubjects().filter((l) => allowed.has(l));
   const items = q
-    ? results.map((s) => ({ label: s.label, sub: s.postCount ? `${s.postCount} bài` : "" }))
+    ? results.map((s) => ({ label: s.label, sub: s.postCount ? tt("{n} bài", { n: s.postCount }) : "" }))
     : [
         ...recent.map((label) => ({ label, group: "Gần đây" })),
         ...popular
           .filter((s) => !recent.includes(s.label))
           .slice(0, popularLabel === "Phổ biến" ? 8 : 10)
-          .map((s) => ({ label: s.label, sub: s.postCount ? `${s.postCount} bài` : "", group: popularLabel })),
+          .map((s) => ({ label: s.label, sub: s.postCount ? tt("{n} bài", { n: s.postCount }) : "", group: popularLabel })),
       ];
   const exact = results.some((s) => s.label.toLowerCase() === q.toLowerCase());
 
@@ -149,12 +150,12 @@ export default function SubjectPicker({ value, onChange, placeholder = "Chọn m
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
-        title={value || placeholder}
+        title={value || tt(placeholder)}
         className="flex items-center gap-1 text-xs px-2.5 py-1 rounded-full max-w-full"
         style={{ ...mono, background: value ? `${alpha(color, "1f")}` : C.paper, color, border: value ? "none" : `1px dashed ${C.line}` }}
       >
         <Hash size={11} className="shrink-0" />
-        <span className="truncate">{value || placeholder}</span>
+        <span className="truncate">{value || tt(placeholder)}</span>
         <ChevronDown size={13} className="shrink-0" />
       </button>
 
@@ -174,7 +175,7 @@ export default function SubjectPicker({ value, onChange, placeholder = "Chọn m
                       value={query}
                       onChange={(e) => setQuery(e.target.value)}
                       onKeyDown={onKeyDown}
-                      placeholder="Tìm môn học (vd. lap trinh, co so du lieu)"
+                      placeholder={tt("Tìm môn học (vd. lap trinh, co so du lieu)")}
                       className="flex-1 bg-transparent outline-none text-sm"
                       style={font}
                     />
@@ -187,7 +188,7 @@ export default function SubjectPicker({ value, onChange, placeholder = "Chọn m
                     <React.Fragment key={`${it.group}-${it.label}`}>
                       {!q && it.group && it.group !== items[i - 1]?.group && (
                         <div className="px-3 pt-2 pb-1 text-[10.5px] font-semibold uppercase tracking-wide" style={{ ...mono, color: C.mute }}>
-                          {it.group}
+                          {tt(it.group)}
                         </div>
                       )}
                       <Row
@@ -202,7 +203,7 @@ export default function SubjectPicker({ value, onChange, placeholder = "Chọn m
                   ))}
 
                   {q && !loading && !results.length && (
-                    <div className="px-3 py-2 text-xs" style={{ ...font, color: C.mute }}>Chưa có môn nào khớp "{q}".</div>
+                    <div className="px-3 py-2 text-xs" style={{ ...font, color: C.mute }}>{tt("Chưa có môn nào khớp \"{q}\".", { q })}</div>
                   )}
 
                   {q && !exact && (
@@ -214,7 +215,7 @@ export default function SubjectPicker({ value, onChange, placeholder = "Chọn m
                       className="w-full flex items-center gap-2 px-3 py-2 text-left text-sm font-medium disabled:opacity-50"
                       style={{ ...font, color: C.green, background: active === items.length ? C.paper : "transparent", borderTop: items.length ? `1px solid ${C.line}` : "none" }}
                     >
-                      {creating ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />} Thêm môn mới "{q}"
+                      {creating ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />} {tt("Thêm môn mới \"{q}\"", { q })}
                     </button>
                   )}
 

@@ -5,6 +5,7 @@ import { api, timeAgo } from "../api";
 import Avatar from "./Avatar";
 import RoleBadge from "./RoleBadge";
 import FriendButton from "./FriendButton";
+import { useT } from "../i18n";
 
 const font = { fontFamily: "'Inter', sans-serif" };
 const mono = { fontFamily: "'IBM Plex Mono', monospace" };
@@ -22,6 +23,7 @@ function SectionTitle({ children }) {
 // - "#abc": hashtag + bài viết có hashtag đó
 // - còn lại: hashtag, bài viết và người dùng. Enter → trang kết quả đầy đủ.
 export default function UserSearch({ query, onQueryChange, onOpenPerson, onSubmit }) {
+  const tr = useT();
   const [focused, setFocused] = useState(false);
   const [people, setPeople] = useState([]);
   const [posts, setPosts] = useState([]);
@@ -101,7 +103,7 @@ export default function UserSearch({ query, onQueryChange, onOpenPerson, onSubmi
               else submit();
             }
           }}
-          placeholder="Tìm bài viết, #hashtag, @bạn bè..."
+          placeholder={tr("Tìm bài viết, #hashtag, @bạn bè...")}
           className="bg-transparent outline-none text-sm flex-1 min-w-0 placeholder:opacity-60"
           style={{ ...font, color: C.ink }}
         />
@@ -118,14 +120,14 @@ export default function UserSearch({ query, onQueryChange, onOpenPerson, onSubmi
             {empty ? (
               <div className="px-4 py-3 text-sm" style={{ ...font, color: C.mute }}>
                 {q === "@" ? (
-                  <>Gõ username sau dấu @, ví dụ <span style={{ ...mono, color: C.ink2 }}>@nhatnam</span></>
+                  <>{tr("Gõ username sau dấu @, ví dụ")} <span style={{ ...mono, color: C.ink2 }}>@nhatnam</span></>
                 ) : (
-                  <>Gõ tên hashtag sau dấu #, ví dụ <span style={{ ...mono, color: C.ink2 }}>#daoham</span></>
+                  <>{tr("Gõ tên hashtag sau dấu #, ví dụ")} <span style={{ ...mono, color: C.ink2 }}>#daoham</span></>
                 )}
               </div>
             ) : nothing ? (
               <div className="px-4 py-3 text-sm" style={{ ...font, color: C.mute }}>
-                {loading ? "Đang tìm..." : `Không tìm thấy kết quả cho "${q}".`}
+                {loading ? tr("Đang tìm...") : tr("Không tìm thấy kết quả cho \"{q}\".", { q })}
               </div>
             ) : (
               <div className="pb-1">
@@ -138,7 +140,7 @@ export default function UserSearch({ query, onQueryChange, onOpenPerson, onSubmi
                           <Hash size={16} color={C.green} />
                         </span>
                         <span className="flex-1 min-w-0 text-sm font-semibold truncate" style={{ ...font, color: C.ink }}>#{t.tag}</span>
-                        <span className="text-[11px] shrink-0" style={{ ...mono, color: C.mute }}>{t.count} bài</span>
+                        <span className="text-[11px] shrink-0" style={{ ...mono, color: C.mute }}>{tr("{n} bài", { n: t.count })}</span>
                       </button>
                     ))}
                   </>
@@ -146,7 +148,7 @@ export default function UserSearch({ query, onQueryChange, onOpenPerson, onSubmi
 
                 {posts.length > 0 && (
                   <>
-                    <SectionTitle>Bài viết</SectionTitle>
+                    <SectionTitle>{tr("Bài viết")}</SectionTitle>
                     {posts.map((p) => (
                       <button key={p._id} onClick={() => submit()} className="w-full flex items-start gap-3 px-4 py-2 text-left hover:brightness-95" style={{ background: C.card }}>
                         <span className="w-9 h-9 rounded-full flex items-center justify-center shrink-0" style={{ background: C.paper }}>
@@ -165,7 +167,7 @@ export default function UserSearch({ query, onQueryChange, onOpenPerson, onSubmi
 
                 {people.length > 0 && (
                   <>
-                    <SectionTitle>{byHandle ? "Tìm theo username" : "Mọi người"}</SectionTitle>
+                    <SectionTitle>{byHandle ? tr("Tìm theo username") : tr("Mọi người")}</SectionTitle>
                     {people.map((u) => (
                       <div key={u._id} className="flex items-center gap-3 px-4 py-2 hover:brightness-95" style={{ background: C.card }}>
                         <button onClick={() => openPerson(u)} className="flex items-center gap-3 flex-1 min-w-0 text-left">
@@ -189,7 +191,7 @@ export default function UserSearch({ query, onQueryChange, onOpenPerson, onSubmi
                 className="w-full flex items-center gap-2 px-4 py-2.5 text-sm font-semibold hover:brightness-95"
                 style={{ ...font, background: C.paper, color: C.ink, borderTop: `1px solid ${C.line}` }}
               >
-                <Search size={14} /> {byTag ? `Xem tất cả bài viết có ${q}` : `Xem tất cả kết quả cho "${q}"`}
+                <Search size={14} /> {byTag ? tr("Xem tất cả bài viết có {q}", { q }) : tr("Xem tất cả kết quả cho \"{q}\"", { q })}
                 <ArrowRight size={14} className="ml-auto" />
               </button>
             )}

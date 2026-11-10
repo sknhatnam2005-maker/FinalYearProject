@@ -1,0 +1,80 @@
+import React, { createContext, useContext, useState, useCallback } from "react";
+import { EN } from "./i18n.en";
+
+// Đa ngôn ngữ (Tiếng Việt / English).
+// Câu gốc trong code vẫn là tiếng Việt: t("Bảng tin") → "Home" khi chọn English.
+// Câu chưa có bản dịch thì giữ nguyên tiếng Việt, nên dịch dần từng trang được.
+// Chèn giá trị: t("Còn {n} lần thử", { n: 3 }). Cùng câu cần dịch khác nhau thì thêm ngữ cảnh: t("Bài viết@@tab").
+
+const KEY = "gochoc_lang";
+export const LANGUAGES = {
+  vi: { label: "Tiếng Việt", short: "VI", flag: "🇻🇳" },
+  en: { label: "English", short: "EN", flag: "🇬🇧" },
+};
+
+export function loadLang() {
+  try {
+    const v = localStorage.getItem(KEY);
+    return LANGUAGES[v] ? v : "vi";
+  } catch {
+    return "vi";
+  }
+}
+
+function fill(text, vars) {
+  return vars ? text.replace(/\{(\w+)\}/g, (m, k) => (vars[k] !== undefined ? vars[k] : m)) : text;
+}
+
+// Ngôn ngữ đang dùng, để dịch được cả ngoài hook (hàm tiện ích, confirm, component nhỏ).
+// Đổi ngôn ngữ thì App vẽ lại cả cây nên các chỗ dùng translate() cũng cập nhật.
+let current = loadLang();
+// "câu@@ngữ cảnh": cùng câu tiếng Việt nhưng cần bản dịch khác (vd. "Bài viết@@tab" → "Post")
+export const translate = (text, vars, lang = current) => {
+  const shown = (lang === "en" && EN[text]) || text.split("@@")[0];
+  return fill(shown, vars);
+};
+
+const LangContext = createContext({ lang: "vi", setLang: () => {}, t: (s, v) => fill(s, v) });
+
+export function LanguageProvider({ children }) {
+  const [lang, setLangState] = useState(() => {
+    const l = loadLang();
+    document.documentElement.lang = l;
+    return l;
+  });
+  const setLang = (l) => {
+    current = l;
+    setLangState(l);
+    document.documentElement.lang = l;
+    try {
+      l === "vi" ? localStorage.removeItem(KEY) : localStorage.setItem(KEY, l);
+    } catch {
+      // không lưu được thì lần sau về tiếng Việt
+    }
+  };
+  const t = useCallback((text, vars) => translate(text, vars, lang), [lang]);
+  return <LangContext.Provider value={{ lang, setLang, t }}>{children}</LangContext.Provider>;
+}
+
+export const useLang = () => useContext(LangContext);
+export const useT = () => useContext(LangContext).t;
+
+// Nút chuyển nhanh VI / EN (trang đăng nhập, menu avatar)
+export function LanguageToggle({ className = "", style = {}, activeStyle = {} }) {
+  const { lang, setLang } = useLang();
+  return (
+    <div className={`inline-flex p-0.5 rounded-full text-[11px] font-semibold ${className}`} style={style} role="group" aria-label="Language">
+      {Object.entries(LANGUAGES).map(([key, l]) => (
+        <button
+          key={key}
+          onClick={() => setLang(key)}
+          className="px-2.5 py-1 rounded-full"
+          style={{ fontFamily: "'Inter', sans-serif", ...(lang === key ? activeStyle : { opacity: 0.65 }) }}
+          title={l.label}
+        >
+          {l.short}
+        </button>
+      ))}
+    </div>
+  );
+}

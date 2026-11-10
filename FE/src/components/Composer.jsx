@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from "react";
+import { useT } from "../i18n";
 import { Paperclip, Send, PenLine, HelpCircle, X, Loader2, FileText, AlertCircle, AlertTriangle, ImagePlus, BarChart3 } from "lucide-react";
 import { PollEditor, EMPTY_POLL, pollError, pollPayload } from "./Poll";
 import { C, alpha } from "../constants";
@@ -14,6 +15,7 @@ const IMAGE_TYPES = "image/jpeg,image/png,image/webp,image/gif";
 const font = { fontFamily: "'Inter', sans-serif" };
 
 export default function Composer({ onPost, user, onOpenPost }) {
+  const tr = useT();
   const [text, setText] = useState("");
   const [subject, setSubject] = useState(() => loadRecentSubjects()[0] || user?.teachingSubjects?.[0] || "");
 
@@ -67,9 +69,9 @@ export default function Composer({ onPost, user, onOpenPost }) {
   // kind: "photo" (ảnh thường) | "document" (vào Thư viện). PDF luôn là tài liệu.
   const addFiles = (list, kind) => {
     const accepted = [...list].filter((f) => ACCEPTED_FILES.split(",").includes(f.type));
-    setError(accepted.length < list.length ? "Chỉ hỗ trợ ảnh (JPG, PNG, WebP, GIF) và PDF." : "");
+    setError(accepted.length < list.length ? tr("Chỉ hỗ trợ ảnh (JPG, PNG, WebP, GIF) và PDF.") : "");
     const room = MAX_FILES - files.length;
-    if (accepted.length > room) setError(`Mỗi bài đăng tối đa ${MAX_FILES} file.`);
+    if (accepted.length > room) setError(tr("Mỗi bài đăng tối đa {n} file.", { n: MAX_FILES }));
 
     for (const original of accepted.slice(0, room)) {
       const key = `${original.name}-${original.size}-${Math.random()}`;
@@ -178,7 +180,7 @@ export default function Composer({ onPost, user, onOpenPost }) {
   const handlePost = async () => {
     if (!text.trim() || posting || uploading) return;
     if (!subject) {
-      setError("Chọn môn học cho bài đăng nhé.");
+      setError(tr("Chọn môn học cho bài đăng nhé."));
       return;
     }
     if (poll && pollError(poll)) {
@@ -212,9 +214,9 @@ export default function Composer({ onPost, user, onOpenPost }) {
 
   const statusLine = (f) => (
     <>
-      {f.status === "uploading" && <><Loader2 size={11} className="animate-spin" /> Đang tải lên...</>}
+      {f.status === "uploading" && <><Loader2 size={11} className="animate-spin" /> {tr("Đang tải lên...")}</>}
       {f.status === "done" && formatSize(f.size)}
-      {f.status === "error" && <><AlertCircle size={11} /> {f.error || "Lỗi"}</>}
+      {f.status === "error" && <><AlertCircle size={11} /> {tr(f.error || "Lỗi")}</>}
     </>
   );
 
@@ -223,11 +225,11 @@ export default function Composer({ onPost, user, onOpenPost }) {
     f.mimeType !== "application/pdf" && (
       <button
         onClick={() => toggleKind(f.key)}
-        title={f.kind === "photo" ? "Chuyển thành tài liệu (đưa vào Thư viện)" : "Chuyển thành ảnh thường"}
+        title={f.kind === "photo" ? tr("Chuyển thành tài liệu (đưa vào Thư viện)") : tr("Chuyển thành ảnh thường")}
         className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full hover:opacity-80"
         style={{ ...font, background: "rgba(28,37,65,0.7)", color: "#fff" }}
       >
-        {f.kind === "photo" ? "→ Tài liệu" : "→ Ảnh"}
+        {f.kind === "photo" ? `→ ${tr("Tài liệu")}` : `→ ${tr("Ảnh")}`}
       </button>
     );
 
@@ -244,13 +246,13 @@ export default function Composer({ onPost, user, onOpenPost }) {
     >
       {dragging && (
         <div className="absolute inset-0 z-10 rounded-2xl flex items-center justify-center pointer-events-none" style={{ background: `${alpha(C.green, "14")}` }}>
-          <span className="text-sm font-semibold" style={{ ...font, color: C.green }}>Thả ảnh hoặc PDF vào đây</span>
+          <span className="text-sm font-semibold" style={{ ...font, color: C.green }}>{tr("Thả ảnh hoặc PDF vào đây")}</span>
         </div>
       )}
 
       <div className="flex gap-1 mb-3">
         {[
-          { key: "post", label: "Bài viết", icon: PenLine },
+          { key: "post", label: "Bài viết@@tab", icon: PenLine },
           { key: "question", label: "Đặt câu hỏi", icon: HelpCircle },
         ].map((t) => (
           <button
@@ -263,12 +265,12 @@ export default function Composer({ onPost, user, onOpenPost }) {
               color: type === t.key ? "#fff" : C.mute,
             }}
           >
-            <t.icon size={13} /> {t.label}
+            <t.icon size={13} /> {tr(t.label)}
           </button>
         ))}
       </div>
       <div className="flex gap-3">
-        <Avatar label={user?.name || "Bạn"} color={C.ink} src={user?.avatarUrl} />
+        <Avatar label={user?.name || tr("Bạn")} color={C.ink} src={user?.avatarUrl} />
         <div className="flex-1 min-w-0">
           <textarea
             ref={textRef}
@@ -276,11 +278,13 @@ export default function Composer({ onPost, user, onOpenPost }) {
             onChange={(e) => setText(e.target.value)}
             onPaste={onPaste}
             placeholder={
-              isQuestion
-                ? "Bạn đang bí ở đâu? Mô tả rõ câu hỏi, bạn đã thử những gì... (dán ảnh chụp màn hình bằng Ctrl+V)"
-                : hasDocs
-                ? "Mô tả tài liệu: slide chương mấy, đề thi năm nào, ghi chú gì..."
-                : "Bạn đang học gì hôm nay? Chia sẻ với cộng đồng nhé... (thêm #hashtag để mọi người dễ tìm)"
+              tr(
+                isQuestion
+                  ? "Bạn đang bí ở đâu? Mô tả rõ câu hỏi, bạn đã thử những gì... (dán ảnh chụp màn hình bằng Ctrl+V)"
+                  : hasDocs
+                  ? "Mô tả tài liệu: slide chương mấy, đề thi năm nào, ghi chú gì..."
+                  : "Bạn đang học gì hôm nay? Chia sẻ với cộng đồng nhé... (thêm #hashtag để mọi người dễ tìm)"
+              )
             }
             rows={2}
             className="w-full resize-none outline-none text-[15px] bg-transparent placeholder:opacity-60"
@@ -364,7 +368,7 @@ export default function Composer({ onPost, user, onOpenPost }) {
                     value={lecturer}
                     onChange={(e) => setLecturer(e.target.value)}
                     maxLength={60}
-                    placeholder="Giảng viên (vd. Nguyễn Văn A)"
+                    placeholder={tr("Giảng viên (vd. Nguyễn Văn A)")}
                     className="w-full px-3 py-1.5 rounded-lg text-xs outline-none"
                     style={inputStyle}
                   />
@@ -374,7 +378,7 @@ export default function Composer({ onPost, user, onOpenPost }) {
                 </div>
               </div>
               <div className="text-[11px]" style={{ ...font, color: C.mute }}>
-                Tài liệu sẽ được lưu vào <b>Thư viện</b>, mọi người tìm được theo môn và giảng viên.
+                {tr("Tài liệu sẽ được lưu vào Thư viện, mọi người tìm được theo môn và giảng viên.")}
               </div>
             </div>
           )}
@@ -395,12 +399,12 @@ export default function Composer({ onPost, user, onOpenPost }) {
               <div className="flex items-start gap-2">
                 <AlertTriangle size={16} color={C.mustardDeep} className="shrink-0 mt-0.5" />
                 <div className="min-w-0">
-                  Nội dung có vẻ thuộc {mismatch.suggestion ? "môn" : "nhóm môn"}{" "}
-                  <b style={{ color: C.ink }}>{mismatch.suggestion || mismatch.groupName}</b>, không phải{" "}
+                  {mismatch.suggestion ? tr("Nội dung có vẻ thuộc môn") : tr("Nội dung có vẻ thuộc nhóm môn")}{" "}
+                  <b style={{ color: C.ink }}>{mismatch.suggestion || mismatch.groupName}</b>, {tr("không phải")}{" "}
                   <b style={{ color: C.ink }}>{subject}</b>.
                   {mismatch.hits?.length > 0 && (
                     <div className="text-xs mt-0.5" style={{ color: C.mute }}>
-                      Vì có các cụm: {mismatch.hits.map((h) => `"${h}"`).join(", ")}
+                      {tr("Vì có các cụm:")} {mismatch.hits.map((h) => `"${h}"`).join(", ")}
                     </div>
                   )}
                   <div className="flex flex-wrap gap-2 mt-2">
@@ -411,7 +415,7 @@ export default function Composer({ onPost, user, onOpenPost }) {
                         className="text-xs font-semibold px-3 py-1 rounded-full hover:opacity-90"
                         style={{ background: C.ink, color: C.paper }}
                       >
-                        Đổi sang {mismatch.suggestion}
+                        {tr("Đổi sang {name}", { name: mismatch.suggestion })}
                       </button>
                     )}
                     <button
@@ -419,7 +423,7 @@ export default function Composer({ onPost, user, onOpenPost }) {
                       className="text-xs font-semibold px-3 py-1 rounded-full hover:opacity-80"
                       style={{ color: C.ink2, border: `1px solid ${C.line}`, background: C.card }}
                     >
-                      Vẫn đăng ở {subject}
+                      {tr("Vẫn đăng ở {name}", { name: subject })}
                     </button>
                   </div>
                 </div>
@@ -439,7 +443,7 @@ export default function Composer({ onPost, user, onOpenPost }) {
                 key={title}
                 onClick={() => ref.current.click()}
                 disabled={files.length >= MAX_FILES}
-                title={title}
+                title={tr(title)}
                 className="relative w-8 h-8 shrink-0 rounded-full flex items-center justify-center hover:bg-black/5 disabled:opacity-40"
                 style={{ color: count ? C.green : C.ink2 }}
               >
@@ -458,7 +462,7 @@ export default function Composer({ onPost, user, onOpenPost }) {
             <input ref={fileInput} type="file" accept={ACCEPTED_FILES} multiple hidden onChange={pickFiles("document")} />
             <button
               onClick={() => setPoll((p) => (p ? null : EMPTY_POLL))}
-              title={poll ? "Bỏ bình chọn" : "Tạo bình chọn"}
+              title={poll ? tr("Bỏ bình chọn") : tr("Tạo bình chọn")}
               className="w-8 h-8 shrink-0 rounded-full flex items-center justify-center hover:bg-black/5"
               style={{ color: poll ? C.green : C.ink2 }}
             >
@@ -471,7 +475,7 @@ export default function Composer({ onPost, user, onOpenPost }) {
 
             <div className="flex-1 min-w-0">
               <SubjectPicker
-                popularLabel={user?.role === "giang_vien" ? "Môn bạn dạy" : "Phổ biến"}
+                popularLabel={user?.role === "giang_vien" ? tr("Môn bạn dạy") : tr("Phổ biến")}
                 value={subject}
                 onChange={(s) => {
                   setSubject(s);
@@ -485,10 +489,10 @@ export default function Composer({ onPost, user, onOpenPost }) {
               onClick={handlePost}
               className="shrink-0 flex items-center gap-1.5 text-sm font-semibold pl-3.5 pr-4 py-1.5 rounded-full transition-opacity disabled:opacity-40"
               style={{ background: isQuestion ? C.mustard : C.ink, color: isQuestion ? "#fff" : C.paper, ...font }}
-              title={uploading ? "Đợi file tải lên xong" : undefined}
+              title={uploading ? tr("Đợi file tải lên xong") : undefined}
             >
               {posting || uploading ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />}
-              {posting ? "Đang đăng" : uploading ? "Đang tải" : "Đăng"}
+              {posting ? tr("Đang đăng") : uploading ? tr("Đang tải") : tr("Đăng")}
             </button>
           </div>
         </div>

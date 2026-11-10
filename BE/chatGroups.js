@@ -7,6 +7,7 @@ import { findProfanity, profanityMessage, maskProfanity } from "./profanity.js";
 
 // Nhóm chat: mọi thành viên đều đổi tên / thêm người được; trưởng nhóm (người tạo) mới mời người khác ra.
 // Trưởng nhóm rời nhóm thì quyền chuyển cho thành viên vào sớm nhất; nhóm hết người thì bị xoá.
+// Chỉ thêm được người đã là bạn bè của chính người thêm (lúc tạo nhóm lẫn lúc thêm sau).
 
 const USER_PUBLIC = "name handle avatarColor avatarUrl role";
 const MAX_MEMBERS = 50;
@@ -92,7 +93,20 @@ export async function groupUnreadCount(userId) {
   return counts.reduce((a, b) => a + b, 0);
 }
 
-export function registerChatGroupRoutes(app, { requireAuth }) {
+export function registerChatGroupRoutes(app, { requireAuth, friendIdsOf }) {
+  // Trả true nếu có người chưa kết bạn (đã gửi lỗi cho FE)
+  async function rejectNonFriends(res, userId, ids) {
+    const friends = new Set((await friendIdsOf(userId)).map(String));
+    const strangers = ids.filter((id) => !friends.has(id));
+    if (!strangers.length) return false;
+    const names = (await User.find({ _id: { $in: strangers } }).select("name")).map((u) => u.name);
+    res.status(403).json({
+      message: `Chỉ thêm được bạn bè vào nhóm. ${names.length ? `${names.join(", ")} chưa kết bạn với bạn.` : ""}`.trim(),
+      code: "NOT_FRIENDS",
+    });
+    return true;
+  }
+
   // Lấy nhóm và kiểm tra quyền thành viên; trả null nếu đã gửi lỗi
   async function loadGroup(req, res) {
     if (!mongoose.isValidObjectId(req.params.id)) {
@@ -113,6 +127,7 @@ export function registerChatGroupRoutes(app, { requireAuth }) {
     const ids = cleanIds(req.body.memberIds, req.userId);
     if (ids.length < 2) return res.status(400).json({ message: "Nhóm cần ít nhất 2 người khác ngoài bạn" });
     if (ids.length + 1 > MAX_MEMBERS) return res.status(400).json({ message: `Nhóm tối đa ${MAX_MEMBERS} người` });
+    if (await rejectNonFriends(res, req.userId, ids)) return;
     const users = await User.find({ _id: { $in: ids } }).select("name");
     if (users.length !== ids.length) return res.status(400).json({ message: "Có người dùng không tồn tại" });
 
@@ -177,6 +192,7 @@ export function registerChatGroupRoutes(app, { requireAuth }) {
     const ids = cleanIds(req.body.userIds, req.userId).filter((id) => !isMember(group, id));
     if (!ids.length) return res.status(400).json({ message: "Chọn ít nhất 1 người chưa có trong nhóm" });
     if (group.memberIds.length + ids.length > MAX_MEMBERS) return res.status(400).json({ message: `Nhóm tối đa ${MAX_MEMBERS} người` });
+    if (await rejectNonFriends(res, req.userId, ids)) return;
     const users = await User.find({ _id: { $in: ids } }).select("name");
     if (!users.length) return res.status(400).json({ message: "Người dùng không tồn tại" });
 

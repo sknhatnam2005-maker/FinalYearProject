@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
+import { translate as tt } from "../i18n";
 import { Send, Loader2, Trash2, Pencil, CheckCircle2, Flag, ChevronUp, ChevronDown, Layers } from "lucide-react";
 import { C, alpha } from "../constants";
 import { api, timeAgo } from "../api";
@@ -27,7 +28,7 @@ function VoteControl({ score = 0, myVote = 0, disabled, onVote }) {
       <button
         onClick={() => onVote(active ? 0 : value)}
         disabled={disabled}
-        title={disabled ? "Không thể bình chọn câu trả lời của chính mình" : active ? "Bỏ bình chọn" : title}
+        title={tt(disabled ? "Không thể bình chọn câu trả lời của chính mình" : active ? "Bỏ bình chọn" : title)}
         className="w-7 h-6 flex items-center justify-center rounded-md hover:opacity-70 disabled:opacity-30 disabled:cursor-not-allowed"
         style={{ color, background: active ? alpha(color, "1a") : "transparent" }}
       >
@@ -182,7 +183,7 @@ export default function CommentSection({
   };
 
   const remove = async (id) => {
-    if (!confirm(isQuestion ? "Xóa câu trả lời này?" : "Xóa bình luận này?")) return;
+    if (!confirm(tt(isQuestion ? "Xóa câu trả lời này?" : "Xóa bình luận này?"))) return;
     try {
       await api.deleteComment(id);
       setComments((cs) => cs.filter((c) => c._id !== id));
@@ -218,12 +219,12 @@ export default function CommentSection({
     <div className="mt-3 pt-3 space-y-3" style={{ borderTop: `1px dashed ${C.line}` }}>
       {onAccept && !acceptedId && comments.length > 0 && (
         <div className="text-xs px-3 py-2 rounded-lg flex items-center gap-1.5" style={{ background: `${alpha(C.green, "14")}`, color: C.greenDeep, fontFamily: "'Inter', sans-serif" }}>
-          <CheckCircle2 size={14} /> Câu trả lời nào giúp được bạn? Bấm dấu ✓ bên cạnh để chọn câu trả lời hay nhất.
+          <CheckCircle2 size={14} /> {tt("Câu trả lời nào giúp được bạn? Bấm dấu ✓ bên cạnh để chọn câu trả lời hay nhất.")}
         </div>
       )}
       {isQuestion && !loading && comments.length > 1 && (
         <div className="flex items-center gap-1 text-[11px]" style={{ fontFamily: "'Inter', sans-serif" }}>
-          <span style={{ color: C.mute }} className="mr-1">Sắp xếp:</span>
+          <span style={{ color: C.mute }} className="mr-1">{tt("Sắp xếp:")}</span>
           {SORTS.map((s) => (
             <button
               key={s.key}
@@ -231,7 +232,7 @@ export default function CommentSection({
               className="px-2 py-0.5 rounded-full font-semibold"
               style={{ background: sortKey === s.key ? C.ink : "transparent", color: sortKey === s.key ? C.paper : C.ink2 }}
             >
-              {s.label}
+              {tt(s.label)}
             </button>
           ))}
         </div>
@@ -261,7 +262,7 @@ export default function CommentSection({
                     <button
                       onClick={() => accept(c._id)}
                       disabled={accepting}
-                      title={isAccepted ? "Bỏ chọn câu trả lời hay nhất" : "Chọn là câu trả lời hay nhất"}
+                      title={tt(isAccepted ? "Bỏ chọn câu trả lời hay nhất" : "Chọn là câu trả lời hay nhất")}
                       className={`hover:scale-110 transition-transform ${isAccepted ? "" : "opacity-40 hover:opacity-100"}`}
                     >
                       <CheckCircle2 size={22} color={isAccepted ? "#fff" : C.green} fill={isAccepted ? C.green : "none"} />
@@ -293,12 +294,12 @@ export default function CommentSection({
                     />
                     <div className="flex items-center gap-3 text-[11px] ml-1" style={{ fontFamily: "'IBM Plex Mono', monospace" }}>
                       <button onClick={saveEdit} disabled={(!editDraft.trim() && !c.media) || savingEdit} className="font-semibold hover:opacity-70 disabled:opacity-40" style={{ color: C.green }}>
-                        {savingEdit ? "Đang lưu..." : "Lưu"}
+                        {tt(savingEdit ? "Đang lưu..." : "Lưu")}
                       </button>
                       <button onClick={() => setEditingId(null)} className="hover:opacity-70" style={{ color: C.mute }}>
-                        Huỷ
+                        {tt("Huỷ")}
                       </button>
-                      <span style={{ color: C.mute }}>Enter để lưu · Esc để huỷ</span>
+                      <span style={{ color: C.mute }}>{tt("Enter để lưu · Esc để huỷ")}</span>
                     </div>
                   </div>
                 ) : (
@@ -308,11 +309,11 @@ export default function CommentSection({
                   >
                     {isAccepted && (
                       <div className="text-[11px] font-semibold mb-0.5" style={{ color: C.green, fontFamily: "'Inter', sans-serif" }}>
-                        ✓ Câu trả lời hay nhất
+                        ✓ {tt("Câu trả lời hay nhất")}
                       </div>
                     )}
                     <div className="text-[13px] font-semibold flex items-center gap-1.5" style={{ color: C.ink, fontFamily: "'Inter', sans-serif" }}>
-                      {author.name || "Người dùng"} <RoleBadge role={author.role} />
+                      {author.name || tt("Người dùng")} <RoleBadge role={author.role} />
                       {isQuestion && <RepChip points={c.authorRep} subject={subject} />}
                     </div>
                     {c.content && (
@@ -335,7 +336,7 @@ export default function CommentSection({
                 {!isEditing && (
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-0.5 ml-3 text-[11px]" style={{ color: C.mute, fontFamily: "'IBM Plex Mono', monospace" }}>
                   {timeAgo(c.createdAt)}
-                  {c.edited && <span>· đã chỉnh sửa</span>}
+                  {c.edited && <span>· {tt("đã chỉnh sửa")}</span>}
                   {/* Câu trả lời dùng bình chọn ▲▼ ở cột trái thay cho "Thích" */}
                   {!isQuestion && (
                     <>
@@ -345,27 +346,27 @@ export default function CommentSection({
                   )}
                   {isAuthor && (
                     <button onClick={() => startEdit(c)} className="flex items-center gap-1 hover:opacity-70 sm:opacity-0 sm:group-hover:opacity-100" style={{ color: C.ink2 }}>
-                      <Pencil size={11} /> Sửa
+                      <Pencil size={11} /> {tt("Sửa")}
                     </button>
                   )}
                   {post && c.content && (
                     <button
                       onClick={() => setCardFrom(c)}
-                      title="Tạo thẻ ôn tập: mặt trước là câu hỏi, mặt sau là câu trả lời này"
+                      title={tt("Tạo thẻ ôn tập: mặt trước là câu hỏi, mặt sau là câu trả lời này")}
                       className="flex items-center gap-1 hover:opacity-70 sm:opacity-0 sm:group-hover:opacity-100"
                       style={{ color: C.green }}
                     >
-                      <Layers size={11} /> Tạo thẻ
+                      <Layers size={11} /> {tt("Tạo thẻ")}
                     </button>
                   )}
                   {!isAuthor && (
                     <button onClick={() => setReportingId(c._id)} className="flex items-center gap-1 hover:opacity-70 sm:opacity-0 sm:group-hover:opacity-100" style={{ color: C.mute }}>
-                      <Flag size={11} /> Báo cáo
+                      <Flag size={11} /> {tt("Báo cáo")}
                     </button>
                   )}
                   {canDelete && (
                     <button onClick={() => remove(c._id)} className="flex items-center gap-1 hover:opacity-70 sm:opacity-0 sm:group-hover:opacity-100" style={{ color: C.coral }}>
-                      <Trash2 size={11} /> Xóa
+                      <Trash2 size={11} /> {tt("Xóa")}
                     </button>
                   )}
                 </div>
@@ -410,7 +411,7 @@ export default function CommentSection({
             onPaste={attachment.onPaste}
             maxLength={1000}
             autoFocus
-            placeholder={isQuestion ? "Viết câu trả lời của bạn..." : "Viết bình luận..."}
+            placeholder={tt(isQuestion ? "Viết câu trả lời của bạn..." : "Viết bình luận...")}
             className="flex-1 min-w-0 bg-transparent outline-none text-sm resize-none py-1.5 self-center"
             style={{ color: C.ink, fontFamily: "'Inter', sans-serif", maxHeight: 240 }}
           />

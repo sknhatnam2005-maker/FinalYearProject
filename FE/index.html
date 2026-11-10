@@ -5,10 +5,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Góc Học</title>
     <script>
-      // Áp dụng chế độ sáng/tối đã chọn trước khi tải app (xem src/theme.js)
+      // Áp dụng chế độ sáng/tối và cỡ chữ đã chọn trước khi tải app (xem src/theme.js)
       try {
         var t = localStorage.getItem("gochoc_theme");
         if (t === "light" || t === "dark") document.documentElement.setAttribute("data-theme", t);
+        var z = { sm: 0.9, lg: 1.1, xl: 1.2 }[localStorage.getItem("gochoc_font_scale")];
+        if (z) document.documentElement.style.zoom = z;
       } catch (e) {}
     </script>
   </head>

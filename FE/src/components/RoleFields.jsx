@@ -4,6 +4,7 @@ import { C, alpha } from "../constants";
 import { api } from "../api";
 import { ROLES, GENDERS, suggestRole, roleAgeError, ageFromBirthDate } from "../roles";
 import BirthDateInput from "./BirthDateInput";
+import { useT } from "../i18n";
 import { subjectColor } from "../data";
 
 const font = { fontFamily: "'Inter', sans-serif" };
@@ -12,6 +13,7 @@ const MAX_TEACHING = 10;
 
 // Chọn môn giảng dạy: tìm trong toàn bộ môn (không lọc theo vai trò), chọn nhiều, tối đa 10
 function TeachingSubjectsInput({ value, onChange }) {
+  const t = useT();
   const [query, setQuery] = useState("");
   const [results, setResults] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -36,7 +38,7 @@ function TeachingSubjectsInput({ value, onChange }) {
   return (
     <div className="rounded-xl p-2.5 space-y-2" style={{ background: C.paper, border: `1px solid ${C.line}` }}>
       <div className="text-xs font-semibold" style={{ ...font, color: C.ink2 }}>
-        Môn bạn giảng dạy <span style={{ color: C.mute, fontWeight: 400 }}>({value.length}/{MAX_TEACHING})</span>
+        {t("Môn bạn giảng dạy")} <span style={{ color: C.mute, fontWeight: 400 }}>({value.length}/{MAX_TEACHING})</span>
       </div>
 
       {value.length > 0 && (
@@ -61,7 +63,7 @@ function TeachingSubjectsInput({ value, onChange }) {
         <input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Tìm môn (vd. co so du lieu)"
+          placeholder={t("Tìm môn (vd. co so du lieu)")}
           className="flex-1 bg-transparent outline-none text-sm"
           style={{ ...font, color: C.ink }}
         />
@@ -83,7 +85,7 @@ function TeachingSubjectsInput({ value, onChange }) {
         ))}
         {!loading && !options.length && (
           <span className="text-xs" style={{ ...font, color: C.mute }}>
-            {query ? "Không thấy môn này. Sau khi đăng ký bạn có thể thêm môn mới khi đăng bài." : ""}
+            {query ? t("Không thấy môn này. Sau khi đăng ký bạn có thể thêm môn mới khi đăng bài.") : ""}
           </span>
         )}
       </div>
@@ -97,6 +99,7 @@ const labelCls = "text-xs font-semibold mb-1.5 ml-1";
 // Dùng chung cho đăng ký, bổ sung hồ sơ, sửa hồ sơ.
 // value: { birthDate: "YYYY-MM-DD", gender, school, role, teachingSubjects }
 export default function RoleFields({ value, onChange }) {
+  const t = useT();
   const set = (patch) => onChange({ ...value, ...patch });
   // Vai trò tự gợi ý theo tuổi cho tới khi người dùng tự bấm chọn
   const [roleTouched, setRoleTouched] = useState(!!value.role);
@@ -114,14 +117,14 @@ export default function RoleFields({ value, onChange }) {
     <div className="space-y-3">
       <div>
         <div className={labelCls} style={{ ...font, color: C.ink2 }}>
-          Ngày sinh {age !== null && <span style={{ color: C.mute, fontWeight: 400 }}>· {age} tuổi</span>}
+          {t("Ngày sinh")} {age !== null && <span style={{ color: C.mute, fontWeight: 400 }}>· {t("{n} tuổi", { n: age })}</span>}
         </div>
         <BirthDateInput value={value.birthDate} onChange={onBirthDate} invalid={!!ageError} />
-        {ageError && <div className="text-[11px] mt-1 ml-1" style={{ ...font, color: C.coral }}>{ageError}</div>}
+        {ageError && <div className="text-[11px] mt-1 ml-1" style={{ ...font, color: C.coral }}>{t(ageError)}</div>}
       </div>
 
       <div>
-        <div className={labelCls} style={{ ...font, color: C.ink2 }}>Giới tính</div>
+        <div className={labelCls} style={{ ...font, color: C.ink2 }}>{t("Giới tính")}</div>
         <div className="grid grid-cols-3 gap-2">
           {Object.entries(GENDERS).map(([key, label]) => {
             const active = value.gender === key;
@@ -133,7 +136,7 @@ export default function RoleFields({ value, onChange }) {
                 className="py-2 rounded-xl text-sm font-medium"
                 style={{ ...font, background: active ? C.ink : C.card, color: active ? C.paper : C.ink2, border: `1px solid ${active ? C.ink : C.line}` }}
               >
-                {label}
+                {t(label)}
               </button>
             );
           })}
@@ -142,20 +145,20 @@ export default function RoleFields({ value, onChange }) {
 
       <div>
         <div className={labelCls} style={{ ...font, color: C.ink2 }}>
-          Trường <span style={{ color: C.mute, fontWeight: 400 }}>(không bắt buộc)</span>
+          {t("Trường")} <span style={{ color: C.mute, fontWeight: 400 }}>({t("không bắt buộc")})</span>
         </div>
         <input
           value={value.school || ""}
           onChange={(e) => set({ school: e.target.value })}
           maxLength={100}
-          placeholder="vd. Đại học FPT, THPT Chu Văn An"
+          placeholder={t("vd. Đại học FPT, THPT Chu Văn An")}
           className="w-full px-3 py-2.5 rounded-xl text-sm outline-none"
           style={inputStyle}
         />
       </div>
 
       <div>
-        <div className={labelCls} style={{ ...font, color: C.ink2 }}>Bạn là</div>
+        <div className={labelCls} style={{ ...font, color: C.ink2 }}>{t("Bạn là")}</div>
         <div className="grid grid-cols-3 gap-2">
           {Object.entries(ROLES).map(([key, r]) => {
             const Icon = ICONS[key];
@@ -177,8 +180,8 @@ export default function RoleFields({ value, onChange }) {
                 }}
               >
                 <Icon size={18} />
-                <span className="text-xs font-semibold">{r.label}</span>
-                <span className="text-[10px] leading-tight text-center" style={{ color: C.mute }}>{r.desc}</span>
+                <span className="text-xs font-semibold">{t(r.label)}</span>
+                <span className="text-[10px] leading-tight text-center" style={{ color: C.mute }}>{t(r.desc)}</span>
               </button>
             );
           })}

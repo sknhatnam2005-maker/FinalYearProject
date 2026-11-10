@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { Heart, MessageSquare, UserPlus, UserCheck, Bell, CheckCheck, CheckCircle2, Radio, ShieldAlert, ShieldCheck, Layers, ListChecks } from "lucide-react";
 import { C, alpha } from "../constants";
+import { useT } from "../i18n";
 
 const TYPE_STYLE = {
   like: { icon: Heart, color: C.coral },
@@ -21,6 +22,7 @@ const TYPE_STYLE = {
 const canOpen = (n) => n.type === "srs_due" || (n.type === "live" ? !!n.liveId : !!(n.postId || n.actorUser));
 
 export default function NotificationPanel({ notifications, onClose, onMarkRead, onMarkAllRead, onOpen }) {
+  const tr = useT();
   const [tab, setTab] = useState("all");
   const unreadCount = notifications.filter((n) => !n.read).length;
   const shown = tab === "unread" ? notifications.filter((n) => !n.read) : notifications;
@@ -32,7 +34,7 @@ export default function NotificationPanel({ notifications, onClose, onMarkRead, 
         <div className="px-4 pt-3 pb-2" style={{ borderBottom: `1px solid ${C.line}` }}>
           <div className="flex items-center justify-between">
             <span className="text-base font-semibold" style={{ color: C.ink, fontFamily: "'Fraunces', serif" }}>
-              Thông báo
+              {tr("Thông báo")}
             </span>
             <button
               onClick={onMarkAllRead}
@@ -41,13 +43,13 @@ export default function NotificationPanel({ notifications, onClose, onMarkRead, 
               style={{ color: C.green, fontFamily: "'Inter', sans-serif" }}
             >
               <CheckCheck size={14} />
-              Đánh dấu tất cả đã đọc
+              {tr("Đánh dấu tất cả đã đọc")}
             </button>
           </div>
           <div className="flex gap-1 mt-2">
             {[
               { key: "all", label: "Tất cả" },
-              { key: "unread", label: `Chưa đọc${unreadCount ? ` (${unreadCount})` : ""}` },
+              { key: "unread", label: "Chưa đọc", count: unreadCount },
             ].map((t) => (
               <button
                 key={t.key}
@@ -59,7 +61,7 @@ export default function NotificationPanel({ notifications, onClose, onMarkRead, 
                   color: tab === t.key ? C.paper : C.ink2,
                 }}
               >
-                {t.label}
+                {tr(t.label)}{t.count ? ` (${t.count})` : ""}
               </button>
             ))}
           </div>
@@ -85,7 +87,7 @@ export default function NotificationPanel({ notifications, onClose, onMarkRead, 
                   <div className="flex-1 min-w-0">
                     <div className="text-sm leading-snug" style={{ color: C.ink2, fontFamily: "'Inter', sans-serif" }}>
                       {n.actor && <span className="font-semibold" style={{ color: C.ink }}>{n.actor} </span>}
-                      {n.text}
+                      {tr(n.text)}
                     </div>
                     <div className="text-xs mt-1" style={{ color: n.read ? C.mute : C.coral, fontFamily: "'IBM Plex Mono', monospace" }}>
                       {n.time}
@@ -99,7 +101,7 @@ export default function NotificationPanel({ notifications, onClose, onMarkRead, 
             <div className="px-4 py-10 flex flex-col items-center gap-2 text-center" style={{ color: C.mute, fontFamily: "'Inter', sans-serif" }}>
               <Bell size={28} />
               <span className="text-sm">
-                {tab === "unread" ? "Bạn đã đọc hết thông báo." : "Chưa có thông báo nào."}
+                {tab === "unread" ? tr("Bạn đã đọc hết thông báo.") : tr("Chưa có thông báo nào.")}
               </span>
             </div>
           )}

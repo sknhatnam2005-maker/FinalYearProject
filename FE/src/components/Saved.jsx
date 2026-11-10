@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from "react";
+import { translate as tt } from "../i18n";
 import { Bookmark, NotebookPen, X, Loader2, Plus, Trash2 } from "lucide-react";
 import { C, alpha } from "../constants";
 import { api } from "../api";
@@ -71,7 +72,7 @@ export function SavedProvider({ currentUserId, children }) {
       {toast && !editing && (
         <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 pl-4 pr-2 py-2 rounded-full shadow-lg" style={{ ...font, background: C.ink, color: C.paper }}>
           <Bookmark size={15} fill={C.mustard} color={C.mustard} />
-          <span className="text-sm">Đã lưu vào Sổ tay</span>
+          <span className="text-sm">{tt("Đã lưu vào Sổ tay")}</span>
           <button
             onClick={() => {
               setEditing(toast);
@@ -80,9 +81,9 @@ export function SavedProvider({ currentUserId, children }) {
             className="text-sm font-semibold px-3 py-1 rounded-full"
             style={{ background: C.mustard, color: "#1C2541" }}
           >
-            Ghi chú & xếp chương
+            {tt("Ghi chú & xếp chương")}
           </button>
-          <button onClick={() => setToast(null)} className="p-1 opacity-70 hover:opacity-100" title="Đóng"><X size={14} /></button>
+          <button onClick={() => setToast(null)} className="p-1 opacity-70 hover:opacity-100" title={tt("Đóng")}><X size={14} /></button>
         </div>
       )}
       {editing && <NoteDialog postId={editing.postId} fallbackSubject={editing.subject} onClose={() => setEditing(null)} />}
@@ -126,11 +127,11 @@ export function ChapterSelect({ subject, value, onChange, chapters, onCreated, c
               if (e.key === "Escape") setAdding(false);
             }}
             maxLength={80}
-            placeholder="vd. Chương 3: Đạo hàm"
+            placeholder={tt("vd. Chương 3: Đạo hàm")}
             className="flex-1 min-w-0 px-3 py-1.5 rounded-lg text-sm outline-none"
             style={style}
           />
-          <button onClick={create} disabled={!name.trim()} className="text-xs font-semibold px-3 rounded-lg disabled:opacity-40" style={{ ...font, background: C.ink, color: C.paper }}>Tạo</button>
+          <button onClick={create} disabled={!name.trim()} className="text-xs font-semibold px-3 rounded-lg disabled:opacity-40" style={{ ...font, background: C.ink, color: C.paper }}>{tt("Tạo")}</button>
           <button onClick={() => setAdding(false)} className="px-1" style={{ color: C.mute }}><X size={15} /></button>
         </div>
         {error && <div className="text-xs mt-1" style={{ color: C.coral }}>{error}</div>}
@@ -140,11 +141,11 @@ export function ChapterSelect({ subject, value, onChange, chapters, onCreated, c
   return (
     <div className={`flex gap-1.5 ${className}`}>
       <select value={value || ""} onChange={(e) => onChange(e.target.value || null)} className="flex-1 min-w-0 px-3 py-1.5 rounded-lg text-sm outline-none" style={style}>
-        <option value="">Chưa xếp chương</option>
+        <option value="">{tt("Chưa xếp chương")}</option>
         {chapters.map((c) => <option key={c._id} value={c._id}>{c.name}</option>)}
       </select>
-      <button onClick={() => setAdding(true)} className="flex items-center gap-1 text-xs font-semibold px-2.5 rounded-lg hover:opacity-80 shrink-0" style={{ ...font, color: C.ink2, border: `1px solid ${C.line}` }} title="Thêm chương mới cho môn này">
-        <Plus size={13} /> Chương
+      <button onClick={() => setAdding(true)} className="flex items-center gap-1 text-xs font-semibold px-2.5 rounded-lg hover:opacity-80 shrink-0" style={{ ...font, color: C.ink2, border: `1px solid ${C.line}` }} title={tt("Thêm chương mới cho môn này")}>
+        <Plus size={13} /> {tt("Chương")}
       </button>
     </div>
   );
@@ -195,7 +196,7 @@ function NoteDialog({ postId, fallbackSubject, onClose }) {
   };
 
   const remove = async () => {
-    if (entry?.note && !window.confirm("Bỏ bài này khỏi sổ tay? Ghi chú của bạn cũng sẽ bị xoá.")) return;
+    if (entry?.note && !window.confirm(tt("Bỏ bài này khỏi sổ tay? Ghi chú của bạn cũng sẽ bị xoá."))) return;
     await removeEntry(postId);
     onClose();
   };
@@ -205,12 +206,12 @@ function NoteDialog({ postId, fallbackSubject, onClose }) {
       <div className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl p-5 space-y-3" style={{ background: C.card, border: `1px solid ${C.line}` }}>
         <div className="flex items-center gap-2">
           <NotebookPen size={18} color={C.mustardDeep} />
-          <span className="text-lg flex-1" style={{ fontFamily: "'Fraunces', serif", fontWeight: 700, color: C.ink }}>Ghi chú trong sổ tay</span>
+          <span className="text-lg flex-1" style={{ fontFamily: "'Fraunces', serif", fontWeight: 700, color: C.ink }}>{tt("Ghi chú trong sổ tay")}</span>
           <button onClick={onClose} className="p-1 hover:opacity-70" style={{ color: C.mute }}><X size={18} /></button>
         </div>
         <div>
           <div className="flex items-center justify-between mb-1">
-            <span className="text-xs font-semibold" style={{ ...font, color: C.ink2 }}>Ghi chú của bạn <span className="font-normal" style={{ color: C.mute }}>— chỉ mình bạn thấy</span></span>
+            <span className="text-xs font-semibold" style={{ ...font, color: C.ink2 }}>{tt("Ghi chú của bạn")} <span className="font-normal" style={{ color: C.mute }}>— {tt("chỉ mình bạn thấy")}</span></span>
             <MarkupTools inputRef={noteRef} value={note} setValue={setNote} size={26} />
           </div>
           <textarea
@@ -220,7 +221,7 @@ function NoteDialog({ postId, fallbackSubject, onClose }) {
             onChange={(e) => setNote(e.target.value)}
             rows={5}
             maxLength={5000}
-            placeholder="Ý chính, chỗ còn thắc mắc, công thức cần nhớ, bài này dùng cho đề nào..."
+            placeholder={tt("Ý chính, chỗ còn thắc mắc, công thức cần nhớ, bài này dùng cho đề nào...")}
             className="w-full px-3 py-2 rounded-xl text-sm outline-none resize-y"
             style={{ ...font, background: C.paper, border: `1px solid ${C.line}`, color: C.ink }}
           />
@@ -228,7 +229,7 @@ function NoteDialog({ postId, fallbackSubject, onClose }) {
         </div>
         <div className="grid sm:grid-cols-[1fr_1.4fr] gap-2">
           <label className="block">
-            <span className="block text-xs font-semibold mb-1" style={{ ...font, color: C.ink2 }}>Môn</span>
+            <span className="block text-xs font-semibold mb-1" style={{ ...font, color: C.ink2 }}>{tt("Môn")}</span>
             <SubjectPicker
               all
               value={subject}
@@ -239,7 +240,7 @@ function NoteDialog({ postId, fallbackSubject, onClose }) {
             />
           </label>
           <label className="block">
-            <span className="block text-xs font-semibold mb-1" style={{ ...font, color: C.ink2 }}>Chương</span>
+            <span className="block text-xs font-semibold mb-1" style={{ ...font, color: C.ink2 }}>{tt("Chương")}</span>
             {toc ? (
               <ChapterSelect subject={subject} value={chapterId} onChange={setChapterId} chapters={chapters} onCreated={addChapter} />
             ) : (
@@ -251,12 +252,12 @@ function NoteDialog({ postId, fallbackSubject, onClose }) {
         <div className="flex items-center gap-2 pt-1">
           {entry && (
             <button onClick={remove} className="flex items-center gap-1 text-xs font-semibold hover:opacity-70" style={{ ...font, color: C.coral }}>
-              <Trash2 size={13} /> Bỏ khỏi sổ tay
+              <Trash2 size={13} /> {tt("Bỏ khỏi sổ tay")}
             </button>
           )}
-          <button onClick={onClose} className="ml-auto text-sm font-semibold px-4 py-2 rounded-full hover:opacity-80" style={{ ...font, color: C.ink2, border: `1px solid ${C.line}` }}>Huỷ</button>
+          <button onClick={onClose} className="ml-auto text-sm font-semibold px-4 py-2 rounded-full hover:opacity-80" style={{ ...font, color: C.ink2, border: `1px solid ${C.line}` }}>{tt("Huỷ")}</button>
           <button onClick={save} disabled={saving} className="flex items-center gap-1.5 text-sm font-semibold px-5 py-2 rounded-full disabled:opacity-50" style={{ ...font, background: C.ink, color: C.paper }}>
-            {saving && <Loader2 size={14} className="animate-spin" />} Lưu
+            {saving && <Loader2 size={14} className="animate-spin" />} {tt("Lưu")}
           </button>
         </div>
       </div>
@@ -273,12 +274,12 @@ export function SaveButton({ postId, subject, withLabel = true, size = 16, class
     <button
       type="button"
       onClick={() => onSaveClick(postId, subject)}
-      title={saved ? "Mở ghi chú trong sổ tay" : "Lưu vào sổ tay"}
+      title={saved ? tt("Mở ghi chú trong sổ tay") : tt("Lưu vào sổ tay")}
       className={`flex items-center gap-1.5 text-sm hover:opacity-70 ${className}`}
       style={{ color: saved ? C.mustard : C.mute, fontFamily: "'Inter', sans-serif" }}
     >
       {hasNote ? <NotebookPen size={size} /> : <Bookmark size={size} fill={saved ? C.mustard : "none"} />}
-      {withLabel && (saved ? (hasNote ? "Có ghi chú" : "Đã lưu") : "Lưu")}
+      {withLabel && tt(saved ? (hasNote ? "Có ghi chú" : "Đã lưu") : "Lưu")}
     </button>
   );
 }
@@ -294,15 +295,15 @@ export function MyNote({ postId, subject }) {
     <div className="mt-3 rounded-xl px-3 py-2" style={{ background: alpha(C.mustard, "12"), borderLeft: `3px solid ${C.mustard}` }}>
       <div className="flex items-center gap-1.5 mb-0.5">
         <NotebookPen size={12} color={C.mustardDeep} />
-        <span className="text-[11px] font-semibold" style={{ ...mono, color: C.mustardDeep }}>Ghi chú của bạn</span>
-        <button onClick={() => openNote(postId, subject)} className="ml-auto text-[11px] hover:opacity-70" style={{ ...font, color: C.ink2 }}>Sửa</button>
+        <span className="text-[11px] font-semibold" style={{ ...mono, color: C.mustardDeep }}>{tt("Ghi chú của bạn")}</span>
+        <button onClick={() => openNote(postId, subject)} className="ml-auto text-[11px] hover:opacity-70" style={{ ...font, color: C.ink2 }}>{tt("Sửa")}</button>
       </div>
       <div className={`text-sm whitespace-pre-line break-words ${!expanded && long ? "line-clamp-4" : ""}`} style={{ ...font, color: C.ink2 }}>
         <RichText text={note} hashtags={false} />
       </div>
       {long && (
         <button onClick={() => setExpanded((v) => !v)} className="text-[11px] mt-0.5 hover:opacity-70" style={{ ...font, color: C.mute }}>
-          {expanded ? "Thu gọn" : "Xem thêm"}
+          {expanded ? tt("Thu gọn") : tt("Xem thêm")}
         </button>
       )}
     </div>

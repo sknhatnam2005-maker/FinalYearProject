@@ -33,6 +33,7 @@ import { registerChatGroupRoutes, groupConversations, groupUnreadCount } from ".
 import { registerCallRoutes } from "./calls.js";
 import { registerGroupCallRoutes } from "./groupCalls.js";
 import { registerFocusRoutes } from "./focus.js";
+import { registerPresenceRoutes } from "./presence.js";
 import { registerDeckRoutes, ensureProgress } from "./decks.js";
 import { registerSrsRoutes, startSrsReminders, migrateLeitner } from "./srs.js";
 import { registerQuizRoutes, detachQuizzes } from "./quizzes.js";
@@ -89,7 +90,8 @@ function rejectProfanity(res, ...texts) {
 // Thông tin trả về cho chính chủ sau khi đăng ký/đăng nhập (không có passwordHash)
 function selfUser(user) {
   const { passwordHash, ...rest } = user.toObject();
-  return { ...rest, id: user._id };
+  // hasPassword = false: tài khoản chỉ đăng nhập bằng Google (Cài đặt cho tạo mật khẩu thay vì đổi)
+  return { ...rest, id: user._id, hasPassword: !!passwordHash };
 }
 
 // Email so sánh không phân biệt hoa/thường ("Nam@Gmail.com" và "nam@gmail.com" là một)
@@ -180,14 +182,49 @@ app.post("/api/auth/login", async (req, res) => {
 
 registerGoogleAuth(app, { generateToken, selfUser, handleQuery, escapeRegex });
 registerGifRoutes(app, { requireAuth });
-registerChatGroupRoutes(app, { requireAuth });
+registerChatGroupRoutes(app, { requireAuth, friendIdsOf });
 registerCallRoutes(app, { requireAuth });
 registerGroupCallRoutes(app, { requireAuth });
 
 app.get("/api/auth/me", requireAuth, async (req, res) => {
-  const user = await User.findById(req.userId).select("-passwordHash");
+  const user = await User.findById(req.userId);
   if (!user) return res.status(404).json({ message: "Không tìm thấy người dùng" });
-  res.json(user);
+  res.json(selfUser(user));
+});
+
+// ---------- Cài đặt ----------
+
+// Loại thông báo được phép tắt. Thông báo kiểm duyệt (bài bị gỡ / khôi phục / kết quả báo cáo) luôn bật.
+const MUTABLE_NOTIFICATIONS = ["like", "comment", "answer_accepted", "follow", "friend_request", "friend_accept", "live", "srs_due", "quiz_attached"];
+
+app.put("/api/auth/settings", requireAuth, async (req, res) => {
+  const updates = {};
+  if (req.body.mutedNotifications !== undefined) {
+    if (!Array.isArray(req.body.mutedNotifications)) return res.status(400).json({ message: "Dữ liệu không hợp lệ" });
+    updates.mutedNotifications = [...new Set(req.body.mutedNotifications.filter((t) => MUTABLE_NOTIFICATIONS.includes(t)))];
+  }
+  const user = await User.findByIdAndUpdate(req.userId, updates, { new: true });
+  if (!user) return res.status(404).json({ message: "Không tìm thấy người dùng" });
+  res.json(selfUser(user));
+});
+
+// Đổi mật khẩu (cần mật khẩu hiện tại). Tài khoản Google chưa có mật khẩu thì tạo mới, không cần mật khẩu cũ.
+app.put("/api/auth/password", requireAuth, async (req, res) => {
+  const user = await User.findById(req.userId).select("+passwordHash");
+  if (!user) return res.status(404).json({ message: "Không tìm thấy người dùng" });
+  const next = String(req.body.newPassword || "");
+  if (next.length < 6) return res.status(400).json({ message: "Mật khẩu mới cần ít nhất 6 ký tự" });
+  if (next.length > 100) return res.status(400).json({ message: "Mật khẩu tối đa 100 ký tự" });
+  if (user.passwordHash) {
+    if (!(await bcrypt.compare(String(req.body.currentPassword || ""), user.passwordHash))) {
+      return res.status(400).json({ message: "Mật khẩu hiện tại không đúng", field: "current" });
+    }
+    if (await bcrypt.compare(next, user.passwordHash)) return res.status(400).json({ message: "Mật khẩu mới phải khác mật khẩu hiện tại" });
+  }
+  const created = !user.passwordHash;
+  user.passwordHash = await bcrypt.hash(next, 10);
+  await user.save();
+  res.json({ success: true, created });
 });
 
 // Cập nhật hồ sơ cá nhân
@@ -1018,19 +1055,20 @@ app.get("/api/friends/suggestions", requireAuth, async (req, res) => {
     users.push(...newcomers);
   }
 
+  // { key, vars }: câu tiếng Việt có chỗ trống, FE dịch theo ngôn ngữ đang chọn
   const reasonOf = (s) => {
-    if (!s) return "Thành viên mới";
-    if (s.mutual) return `${s.mutual} bạn chung`;
-    if (s.interacted) return "Đã tương tác với bạn";
-    return `Cũng học ${[...s.subjects].slice(0, 2).join(", ")}`;
+    if (!s) return { key: "Thành viên mới" };
+    if (s.mutual) return { key: "{n} bạn chung", vars: { n: s.mutual } };
+    if (s.interacted) return { key: "Đã tương tác với bạn" };
+    return { key: "Cũng học {subjects}", vars: { subjects: [...s.subjects].slice(0, 2).join(", ") } };
   };
+  const fillReason = ({ key, vars = {} }) => key.replace(/\{(\w+)\}/g, (m, k) => vars[k] ?? m);
 
   res.json(
-    users.map((u) => ({
-      ...u.toObject(),
-      friendStatus: "none",
-      reason: reasonOf(scores[String(u._id)]),
-    }))
+    users.map((u) => {
+      const r = reasonOf(scores[String(u._id)]);
+      return { ...u.toObject(), friendStatus: "none", reason: fillReason(r), reasonKey: r.key, reasonVars: r.vars };
+    })
   );
 });
 
@@ -1226,7 +1264,8 @@ async function notify({ userId, actorId, postId, commentId, liveId, type, text }
 
 // Chỉ người dùng đang đăng nhập mới xem/đánh dấu được thông báo của chính mình
 app.get("/api/notifications", requireAuth, async (req, res) => {
-  const notifs = await Notification.find({ userId: req.userId })
+  const me = await User.findById(req.userId).select("mutedNotifications");
+  const notifs = await Notification.find({ userId: req.userId, type: { $nin: me?.mutedNotifications || [] } })
     .populate("actorId", "name handle avatarColor avatarUrl role")
     .sort({ createdAt: -1 })
     .limit(50);
@@ -1247,6 +1286,7 @@ app.post("/api/notifications/:id/read", requireAuth, async (req, res) => {
 
 registerLiveRoutes(app, { requireAuth, optionalAuth, canView, visibleFilter, friendIdsOf, notify });
 registerFocusRoutes(app, { requireAuth, friendIdsOf });
+registerPresenceRoutes(app, { requireAuth });
 
 const PORT = process.env.PORT || 5000;
 app.listen(PORT, () => console.log(`🚀 Server chạy tại http://localhost:${PORT}`));

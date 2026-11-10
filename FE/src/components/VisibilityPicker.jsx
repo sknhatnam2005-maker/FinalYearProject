@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { translate as tt } from "../i18n";
 import { Globe, Users, Lock, ChevronDown, Check } from "lucide-react";
 import { C } from "../constants";
 
@@ -19,7 +20,7 @@ export function loadLastVisibility() {
   }
 }
 
-function saveLastVisibility(v) {
+export function saveLastVisibility(v) {
   try {
     localStorage.setItem(KEY, v);
   } catch {
@@ -52,8 +53,8 @@ export function VisibilityOptions({ value, onPick }) {
       >
         <Icon size={15} color={C.ink2} className="shrink-0" />
         <span className="flex-1 min-w-0">
-          <span className="block text-sm font-medium" style={{ color: C.ink, fontFamily: "'Inter', sans-serif" }}>{v.label}</span>
-          <span className="block text-[11px]" style={{ color: C.mute, fontFamily: "'Inter', sans-serif" }}>{v.desc}</span>
+          <span className="block text-sm font-medium" style={{ color: C.ink, fontFamily: "'Inter', sans-serif" }}>{tt(v.label)}</span>
+          <span className="block text-[11px]" style={{ color: C.mute, fontFamily: "'Inter', sans-serif" }}>{tt(v.desc)}</span>
         </span>
         {value === key && <Check size={14} color={C.green} />}
       </button>
@@ -74,7 +75,7 @@ export default function VisibilityPicker({ value, onChange, compact = false }) {
         <button
           type="button"
           onClick={() => setOpen((o) => !o)}
-          title={`Ai có thể xem: ${v.label}`}
+          title={`${tt("Ai có thể xem")}: ${tt(v.label)}`}
           className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-black/5"
           style={{ color: value === "public" ? C.ink2 : C.coral }}
         >
@@ -84,11 +85,11 @@ export default function VisibilityPicker({ value, onChange, compact = false }) {
         <button
           type="button"
           onClick={() => setOpen((o) => !o)}
-          title="Ai có thể xem?"
+          title={tt("Ai có thể xem?")}
           className="flex items-center gap-1 text-xs font-medium px-2.5 py-1 rounded-full hover:opacity-80"
           style={{ background: C.paper, color: C.ink2, border: `1px solid ${C.line}`, fontFamily: "'Inter', sans-serif" }}
         >
-          <Icon size={12} /> {v.label} <ChevronDown size={12} />
+          <Icon size={12} /> {tt(v.label)} <ChevronDown size={12} />
         </button>
       )}
       {open && (

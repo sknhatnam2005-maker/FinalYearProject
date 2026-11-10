@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { translate as tt } from "../i18n";
 import { UserPlus, UserCheck, Clock, Loader2, Check, X } from "lucide-react";
 import { C } from "../constants";
 import { api } from "../api";
@@ -35,11 +36,11 @@ export default function FriendButton({ userId, name, status, onChange, small = f
     return (
       <div className="flex items-center gap-1.5 shrink-0">
         <button disabled={busy} onClick={() => run(() => api.acceptFriendRequest(userId))} className={cls} style={solid}>
-          {busy ? spinner : <Check size={iconSize} />} Chấp nhận
+          {busy ? spinner : <Check size={iconSize} />} {tt("Chấp nhận")}
         </button>
         <button
           disabled={busy}
-          title="Từ chối"
+          title={tt("Từ chối")}
           onClick={() => run(() => api.removeFriend(userId))}
           className={`${cls} ${small ? "!px-2" : "!px-2.5"}`}
           style={outline}
@@ -54,12 +55,12 @@ export default function FriendButton({ userId, name, status, onChange, small = f
     return (
       <button
         disabled={busy}
-        onClick={() => run(() => api.removeFriend(userId), `Huỷ kết bạn với ${name}?`)}
+        onClick={() => run(() => api.removeFriend(userId), tt("Huỷ kết bạn với {name}?", { name }))}
         className={cls}
         style={outline}
-        title="Bấm để huỷ kết bạn"
+        title={tt("Bấm để huỷ kết bạn")}
       >
-        {busy ? spinner : <UserCheck size={iconSize} />} Bạn bè
+        {busy ? spinner : <UserCheck size={iconSize} />} {tt("Bạn bè")}
       </button>
     );
   }
@@ -68,19 +69,19 @@ export default function FriendButton({ userId, name, status, onChange, small = f
     return (
       <button
         disabled={busy}
-        onClick={() => run(() => api.removeFriend(userId), "Huỷ lời mời kết bạn?")}
+        onClick={() => run(() => api.removeFriend(userId), tt("Huỷ lời mời kết bạn?"))}
         className={cls}
         style={{ ...outline, color: C.mute, borderColor: C.line }}
-        title="Bấm để huỷ lời mời"
+        title={tt("Bấm để huỷ lời mời")}
       >
-        {busy ? spinner : <Clock size={iconSize} />} Đã gửi lời mời
+        {busy ? spinner : <Clock size={iconSize} />} {tt("Đã gửi lời mời")}
       </button>
     );
   }
 
   return (
     <button disabled={busy} onClick={() => run(() => api.sendFriendRequest(userId))} className={cls} style={solid}>
-      {busy ? spinner : <UserPlus size={iconSize} />} Kết bạn
+      {busy ? spinner : <UserPlus size={iconSize} />} {tt("Kết bạn")}
     </button>
   );
 }

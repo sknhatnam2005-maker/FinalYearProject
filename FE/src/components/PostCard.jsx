@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { useT } from "../i18n";
 import { Heart, MessageSquare, Share2, MoreHorizontal, Pencil, Trash2, Check, X, Link2, Send, HelpCircle, CheckCircle2, Flag, Layers } from "lucide-react";
 import { C, alpha } from "../constants";
 import { subjectColor } from "../data";
@@ -35,6 +36,7 @@ async function copyText(text) {
 }
 
 export default function PostCard({ post, currentUser, onToggleLike, onOpenTopic, onUpdatePost, onDeletePost, onOpenAuthor, onAcceptedChange, defaultShowComments = false, highlightCommentId = null, hideNote = false }) {
+  const tr = useT();
   const s = { color: subjectColor(post.subject) };
   const author = post.authorId || {};
   const isOwner = currentUser && (author._id === currentUser.id || author.id === currentUser.id);
@@ -85,7 +87,7 @@ export default function PostCard({ post, currentUser, onToggleLike, onOpenTopic,
     setShareOpen(false);
     try {
       await navigator.share({
-        title: `Bài viết của ${author.name || "Góc Học"}`,
+        title: tr("Bài viết của {name}", { name: author.name || "Góc Học" }),
         text: post.content.slice(0, 100),
         url: postLink(post._id),
       });
@@ -120,7 +122,7 @@ export default function PostCard({ post, currentUser, onToggleLike, onOpenTopic,
 
   const handleDelete = () => {
     setMenuOpen(false);
-    if (confirm("Bạn có chắc muốn xóa bài viết này không?")) {
+    if (confirm(tr("Bạn có chắc muốn xóa bài viết này không?"))) {
       onDeletePost(post._id);
     }
   };
@@ -156,7 +158,7 @@ export default function PostCard({ post, currentUser, onToggleLike, onOpenTopic,
                 style={{ fontFamily: "'Fraunces', serif", color: C.ink, fontWeight: 600 }}
                 className={`text-[15px] ${canOpenAuthor ? "hover:underline" : "cursor-default"}`}
               >
-                {author.name || "Người dùng"}
+                {author.name || tr("Người dùng")}
               </button>
               <RoleBadge role={author.role} />
               <span style={{ fontFamily: "'IBM Plex Mono', monospace", color: C.mute }} className="text-xs">
@@ -170,10 +172,10 @@ export default function PostCard({ post, currentUser, onToggleLike, onOpenTopic,
               {post.subjectMismatch && (
                 <span
                   className="text-[11px] font-medium px-2 py-0.5 rounded-full"
-                  title="Hệ thống thấy nội dung có vẻ không khớp môn này, người đăng vẫn chọn giữ nguyên"
+                  title={tr("Hệ thống thấy nội dung có vẻ không khớp môn này, người đăng vẫn chọn giữ nguyên")}
                   style={{ background: `${alpha(C.mustard, "24")}`, color: C.mustardDeep, fontFamily: "'Inter', sans-serif" }}
                 >
-                  ⚠ Có thể sai môn
+                  ⚠ {tr("Có thể sai môn")}
                 </span>
               )}
               {isQuestion && (
@@ -185,7 +187,7 @@ export default function PostCard({ post, currentUser, onToggleLike, onOpenTopic,
                       : { background: `${alpha(C.mustard, "24")}`, color: C.mustardDeep, fontFamily: "'Inter', sans-serif" }
                   }
                 >
-                  {acceptedId ? <><CheckCircle2 size={12} /> Đã giải quyết</> : <><HelpCircle size={12} /> Câu hỏi · chưa giải quyết</>}
+                  {acceptedId ? <><CheckCircle2 size={12} /> {tr("Đã giải quyết")}</> : <><HelpCircle size={12} /> {tr("Câu hỏi · chưa giải quyết")}</>}
                 </span>
               )}
             </div>
@@ -211,7 +213,7 @@ export default function PostCard({ post, currentUser, onToggleLike, onOpenTopic,
                       className="w-full flex items-center gap-2 px-3 py-2 text-left text-sm hover:opacity-70"
                       style={{ color: C.ink2, fontFamily: "'Inter', sans-serif" }}
                     >
-                      <Layers size={14} /> Tạo thẻ ôn tập
+                      <Layers size={14} /> {tr("Tạo thẻ ôn tập")}
                     </button>
                     {!isOwner && (
                       <button
@@ -222,13 +224,13 @@ export default function PostCard({ post, currentUser, onToggleLike, onOpenTopic,
                         className="w-full flex items-center gap-2 px-3 py-2 text-left text-sm hover:opacity-70"
                         style={{ color: C.coral, fontFamily: "'Inter', sans-serif" }}
                       >
-                        <Flag size={14} /> Báo cáo {isQuestion ? "câu hỏi" : "bài viết"}
+                        <Flag size={14} /> {isQuestion ? tr("Báo cáo câu hỏi") : tr("Báo cáo bài viết")}
                       </button>
                     )}
                     {isOwner && (
                     <>
                     <div className="px-3 pt-1.5 pb-0.5 text-[10.5px] font-semibold uppercase tracking-wide" style={{ color: C.mute, fontFamily: "'IBM Plex Mono', monospace" }}>
-                      Ai có thể xem
+                      {tr("Ai có thể xem")}
                     </div>
                     <VisibilityOptions value={visibility} onPick={changeVisibility} />
                     <div className="my-1" style={{ borderTop: `1px solid ${C.line}` }} />
@@ -237,14 +239,14 @@ export default function PostCard({ post, currentUser, onToggleLike, onOpenTopic,
                       className="w-full flex items-center gap-2 px-3 py-2 text-left text-sm hover:opacity-70"
                       style={{ color: C.ink2, fontFamily: "'Inter', sans-serif" }}
                     >
-                      <Pencil size={14} /> Chỉnh sửa
+                      <Pencil size={14} /> {tr("Chỉnh sửa")}
                     </button>
                     <button
                       onClick={handleDelete}
                       className="w-full flex items-center gap-2 px-3 py-2 text-left text-sm hover:opacity-70"
                       style={{ color: C.coral, fontFamily: "'Inter', sans-serif" }}
                     >
-                      <Trash2 size={14} /> Xóa
+                      <Trash2 size={14} /> {tr("Xóa")}
                     </button>
                     </>
                     )}
@@ -281,14 +283,14 @@ export default function PostCard({ post, currentUser, onToggleLike, onOpenTopic,
                 className="flex items-center gap-1 text-xs font-semibold px-3 py-1.5 rounded-full disabled:opacity-40"
                 style={{ background: C.ink, color: C.paper, fontFamily: "'Inter', sans-serif" }}
               >
-                <Check size={13} /> {saving ? "Đang lưu..." : "Lưu"}
+                <Check size={13} /> {saving ? tr("Đang lưu...") : tr("Lưu")}
               </button>
               <button
                 onClick={cancelEdit}
                 className="flex items-center gap-1 text-xs font-semibold px-3 py-1.5 rounded-full"
                 style={{ border: `1px solid ${C.line}`, color: C.mute, fontFamily: "'Inter', sans-serif" }}
               >
-                <X size={13} /> Hủy
+                <X size={13} /> {tr("Hủy")}
               </button>
             </div>
           </div>
@@ -321,7 +323,7 @@ export default function PostCard({ post, currentUser, onToggleLike, onOpenTopic,
             style={{ color: showComments ? C.green : C.mute, fontFamily: "'Inter', sans-serif" }}
           >
             <MessageSquare size={17} fill={showComments ? `${alpha(C.green, "33")}` : "none"} />
-            {isQuestion ? `${commentCount} câu trả lời` : commentCount}
+            {isQuestion ? tr(commentCount === 1 ? "{n} câu trả lời@@one" : "{n} câu trả lời", { n: commentCount }) : commentCount}
           </button>
           <div className="relative">
             <button
@@ -330,7 +332,7 @@ export default function PostCard({ post, currentUser, onToggleLike, onOpenTopic,
               style={{ color: copied ? C.green : C.mute, fontFamily: "'Inter', sans-serif" }}
             >
               {copied ? <Check size={16} /> : <Share2 size={16} />}
-              {copied ? "Đã sao chép liên kết" : "Chia sẻ"}
+              {copied ? tr("Đã sao chép liên kết") : tr("Chia sẻ")}
             </button>
             {shareOpen && (
               <>
@@ -344,7 +346,7 @@ export default function PostCard({ post, currentUser, onToggleLike, onOpenTopic,
                     className="w-full flex items-center gap-2 px-3 py-2 text-left text-sm hover:opacity-70"
                     style={{ color: C.ink2, fontFamily: "'Inter', sans-serif" }}
                   >
-                    <Link2 size={14} /> Sao chép liên kết
+                    <Link2 size={14} /> {tr("Sao chép liên kết")}
                   </button>
                   {navigator.share && (
                     <button
@@ -352,7 +354,7 @@ export default function PostCard({ post, currentUser, onToggleLike, onOpenTopic,
                       className="w-full flex items-center gap-2 px-3 py-2 text-left text-sm hover:opacity-70"
                       style={{ color: C.ink2, fontFamily: "'Inter', sans-serif" }}
                     >
-                      <Send size={14} /> Chia sẻ qua ứng dụng khác
+                      <Send size={14} /> {tr("Chia sẻ qua ứng dụng khác")}
                     </button>
                   )}
                 </div>

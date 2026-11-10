@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { translate, useLang } from "../i18n";
 import { Loader2 } from "lucide-react";
 import { C } from "../constants";
 import { api } from "../api";
@@ -31,6 +32,7 @@ let currentHandler = () => {};
 
 // Nút "Tiếp tục với Google" (nút chính chủ của Google, vẽ trong iframe)
 export default function GoogleButton({ onCredential, onError }) {
+  const { lang } = useLang();
   const box = useRef(null);
   const [state, setState] = useState("loading"); // loading | ready | missing | error
   const [busy, setBusy] = useState(false);
@@ -66,7 +68,7 @@ export default function GoogleButton({ onCredential, onError }) {
           size: "large",
           shape: "pill",
           text: "continue_with",
-          locale: "vi",
+          locale: lang,
           width: Math.min(400, Math.max(220, box.current.offsetWidth)),
         });
         setState("ready");
@@ -79,19 +81,19 @@ export default function GoogleButton({ onCredential, onError }) {
     return () => {
       active = false;
     };
-  }, []);
+  }, [lang]); // đổi ngôn ngữ → vẽ lại nút Google theo ngôn ngữ mới
 
   return (
     <div className="relative">
       <div ref={box} className="w-full flex justify-center min-h-[44px]" style={{ opacity: busy ? 0.4 : 1 }} />
       {(state === "loading" || busy) && (
         <div className="absolute inset-0 flex items-center justify-center gap-2 text-xs" style={{ ...font, color: C.mute }}>
-          <Loader2 size={14} className="animate-spin" /> {busy ? "Đang đăng nhập…" : ""}
+          <Loader2 size={14} className="animate-spin" /> {busy ? translate("Đang đăng nhập…") : ""}
         </div>
       )}
       {state === "missing" && (
         <div className="absolute inset-0 flex items-center justify-center text-[11px] text-center px-3 rounded-full" style={{ ...font, color: C.mute, border: `1px dashed ${C.line}` }}>
-          Đăng nhập Google chưa được bật (thiếu GOOGLE_CLIENT_ID trong BE/.env)
+          {translate("Đăng nhập Google chưa được bật (thiếu GOOGLE_CLIENT_ID trong BE/.env)")}
         </div>
       )}
     </div>

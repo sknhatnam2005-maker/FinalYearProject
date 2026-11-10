@@ -10,10 +10,12 @@ import EmptyState from "./EmptyState";
 import SectionLabel from "./SectionLabel";
 import { SubjectStrengths } from "./Reputation";
 import PostCard from "./PostCard";
+import { usePresence, WithPresence, PRESENCE, lastActiveText } from "./Presence";
 
 // person có thể là user thật (có _id) hoặc chỉ có handle (vd. từ link) → tra ra user thật
 export default function PersonProfile({ person, currentUser, onBack, onMessage, postProps }) {
   const [profile, setProfile] = useState(null);
+  const presence = usePresence([profile?._id])[String(profile?._id)];
   const [posts, setPosts] = useState([]);
   const [error, setError] = useState("");
 
@@ -83,7 +85,9 @@ export default function PersonProfile({ person, currentUser, onBack, onMessage, 
         <div className="px-5 pb-5">
           <div className="flex items-end justify-between gap-3 flex-wrap">
             <div className="relative z-10 -mt-12 inline-flex rounded-full" style={{ border: `4px solid ${C.card}`, background: C.card }}>
-              <Avatar label={profile.name} size={88} color={color} src={profile.avatarUrl} />
+              <WithPresence status={presence?.status} size={88} dotSize={22}>
+                <Avatar label={profile.name} size={88} color={color} src={profile.avatarUrl} />
+              </WithPresence>
             </div>
 
             {!isSelf && (
@@ -126,6 +130,12 @@ export default function PersonProfile({ person, currentUser, onBack, onMessage, 
           )}
           <div className="text-sm" style={{ color: C.mute, fontFamily: "'IBM Plex Mono', monospace" }}>
             @{profile.handle}
+            {presence && (
+              <span className="ml-2 inline-flex items-center gap-1.5 text-xs" style={{ fontFamily: "'Inter', sans-serif", color: presence.status === "inactive" ? C.mute : PRESENCE[presence.status].color }}>
+                <span className="w-2 h-2 rounded-full" style={{ background: PRESENCE[presence.status].color }} />
+                {lastActiveText(presence)}
+              </span>
+            )}
           </div>
           {profile.bio && (
             <p className="mt-3 text-sm whitespace-pre-line" style={{ color: C.ink2, fontFamily: "'Inter', sans-serif" }}>

@@ -8,6 +8,8 @@ import { GroupAvatar, CreateGroupModal, GroupInfoModal } from "./GroupChat";
 import { useCall } from "./CallManager";
 import { ReactionButton, ReactionSummary, myReaction, toggleReactionLocal } from "./Reactions";
 import { RichText } from "./Markup";
+import { useT, translate } from "../i18n";
+import { usePresence, WithPresence, PresencePicker, PRESENCE, lastActiveText } from "./Presence";
 import { MediaTools, MediaPreview, MediaView, useMediaAttachment, mediaPayload, insertAtCursor } from "./MediaPicker";
 
 const LIST_POLL_MS = 5000;
@@ -25,8 +27,8 @@ function formatDay(date) {
   const today = new Date();
   const yesterday = new Date(today);
   yesterday.setDate(today.getDate() - 1);
-  if (d.toDateString() === today.toDateString()) return "Hôm nay";
-  if (d.toDateString() === yesterday.toDateString()) return "Hôm qua";
+  if (d.toDateString() === today.toDateString()) return translate("Hôm nay");
+  if (d.toDateString() === yesterday.toDateString()) return translate("Hôm qua");
   return d.toLocaleDateString("vi-VN");
 }
 
@@ -58,6 +60,7 @@ function usePolling(callback, ms, enabled = true) {
 }
 
 export default function MessagesPage({ currentUser, initialPerson, onUnreadChange }) {
+  const t = useT();
   const [conversations, setConversations] = useState([]);
   const [listLoading, setListLoading] = useState(true);
   const [selected, setSelected] = useState(null);
@@ -339,6 +342,9 @@ export default function MessagesPage({ currentUser, initialPerson, onUnreadChang
   const listItems = query.trim()
     ? results.map((u) => ({ user: u }))
     : conversations;
+  // Trạng thái trực tuyến của những người đang hiện (nhóm thì không có)
+  const presence = usePresence([...listItems.map((i) => !i.group && i.user?._id), !selected?.isGroup && selected?._id]);
+  const selectedPresence = selected && !selected.isGroup ? presence[String(selected._id)] : null;
 
   return (
     <div
@@ -353,23 +359,24 @@ export default function MessagesPage({ currentUser, initialPerson, onUnreadChang
         <div className="px-4 pt-3 pb-3 space-y-2" style={{ borderBottom: `1px solid ${C.line}` }}>
           <div className="flex items-center justify-between">
             <span className="text-base font-semibold" style={{ color: C.ink, fontFamily: "'Fraunces', serif" }}>
-              Tin nhắn
+              {t("Tin nhắn")}
             </span>
             <button
               onClick={() => setCreatingGroup(true)}
               className="flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1.5 rounded-full hover:opacity-80"
               style={{ ...font, background: C.paper, color: C.ink, border: `1px solid ${C.line}` }}
-              title="Tạo nhóm chat"
+              title={t("Tạo nhóm chat")}
             >
-              <UsersRound size={14} /> Tạo nhóm
+              <UsersRound size={14} /> {t("Tạo nhóm")}
             </button>
           </div>
+          <PresencePicker />
           <div className="flex items-center gap-2 px-3 py-1.5 rounded-full" style={{ background: C.paper, border: `1px solid ${C.line}` }}>
             <Search size={14} style={{ color: C.mute }} />
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Tìm người để nhắn tin..."
+              placeholder={t("Tìm người để nhắn tin...")}
               className="flex-1 bg-transparent outline-none text-sm"
               style={{ ...font, color: C.ink }}
             />
@@ -397,7 +404,9 @@ export default function MessagesPage({ currentUser, initialPerson, onUnreadChang
                   {target.isGroup ? (
                     <GroupAvatar members={target.preview || target.members} src={target.avatarUrl} size={42} />
                   ) : (
-                    <Avatar label={target.name} size={42} color={target.avatarColor || C.mustard} src={target.avatarUrl} />
+                    <WithPresence status={presence[String(target._id)]?.status} size={42}>
+                      <Avatar label={target.name} size={42} color={target.avatarColor || C.mustard} src={target.avatarUrl} />
+                    </WithPresence>
                   )}
                   <div className="flex-1 min-w-0">
                     <div className="flex items-baseline justify-between gap-2">
@@ -412,7 +421,7 @@ export default function MessagesPage({ currentUser, initialPerson, onUnreadChang
                     </div>
                     <div className="flex items-center gap-2">
                       <span className={`text-xs truncate flex-1 ${unread ? "font-semibold" : ""}`} style={{ ...font, color: unread ? C.ink2 : C.mute }}>
-                        {lastMessage !== undefined ? `${lastFromMe ? "Bạn: " : ""}${lastMessage}` : `@${target.handle}`}
+                        {lastMessage !== undefined ? `${lastFromMe ? t("Bạn: ") : ""}${lastMessage}` : `@${target.handle}`}
                       </span>
                       {unread > 0 && (
                         <span className="min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-semibold flex items-center justify-center" style={{ background: C.coral, color: "#fff" }}>
@@ -427,8 +436,8 @@ export default function MessagesPage({ currentUser, initialPerson, onUnreadChang
           ) : (
             <div className="px-4 py-8 text-center text-sm" style={{ ...font, color: C.mute }}>
               {query.trim()
-                ? searching ? "Đang tìm..." : "Không tìm thấy người dùng nào."
-                : "Chưa có cuộc trò chuyện nào. Tìm một người ở ô phía trên hoặc bấm Tạo nhóm để bắt đầu."}
+                ? searching ? t("Đang tìm...") : t("Không tìm thấy người dùng nào.")
+                : t("Chưa có cuộc trò chuyện nào. Tìm một người ở ô phía trên hoặc bấm Tạo nhóm để bắt đầu.")}
             </div>
           )}
         </div>
@@ -440,8 +449,8 @@ export default function MessagesPage({ currentUser, initialPerson, onUnreadChang
           <div className="flex-1 flex items-center justify-center p-6">
             <EmptyState
               icon={MessageCircle}
-              title={resolveError ? "Không mở được cuộc trò chuyện" : "Chọn một cuộc trò chuyện"}
-              body={resolveError || "Chọn một người ở danh sách bên trái hoặc tìm người mới để bắt đầu nhắn tin."}
+              title={resolveError ? t("Không mở được cuộc trò chuyện") : t("Chọn một cuộc trò chuyện")}
+              body={resolveError || t("Chọn một người ở danh sách bên trái hoặc tìm người mới để bắt đầu nhắn tin.")}
             />
           </div>
         ) : (
@@ -453,24 +462,38 @@ export default function MessagesPage({ currentUser, initialPerson, onUnreadChang
               {selected.isGroup ? (
                 <GroupAvatar members={selected.members} src={selected.avatarUrl} size={36} />
               ) : (
-                <Avatar label={selected.name} size={36} color={selected.avatarColor || C.mustard} src={selected.avatarUrl} />
+                <WithPresence status={selectedPresence?.status} size={36}>
+                  <Avatar label={selected.name} size={36} color={selected.avatarColor || C.mustard} src={selected.avatarUrl} />
+                </WithPresence>
               )}
               <div className="min-w-0 flex-1">
                 <div className="text-sm font-semibold truncate" style={{ ...font, color: C.ink }}>
                   {selected.name}
                 </div>
                 <div className="text-xs truncate" style={{ color: C.mute, fontFamily: "'IBM Plex Mono', monospace" }}>
-                  {selected.isGroup ? `${selected.memberCount} thành viên` : `@${selected.handle}`}
+                  {selected.isGroup ? (
+                    t("{n} thành viên", { n: selected.memberCount })
+                  ) : (
+                    <>
+                      @{selected.handle}
+                      {selectedPresence && (
+                        <span style={{ ...font, color: selectedPresence.status === "inactive" ? C.mute : PRESENCE[selectedPresence.status].color }}>
+                          {" · "}
+                          {lastActiveText(selectedPresence)}
+                        </span>
+                      )}
+                    </>
+                  )}
                 </div>
               </div>
-              <button onClick={() => (selected.isGroup ? startGroupCall(selected, "audio") : startCall(selected, "audio"))} disabled={inCall} className="p-2 rounded-full hover:bg-black/5 disabled:opacity-40" style={{ color: C.ink2 }} title="Gọi thoại">
+              <button onClick={() => (selected.isGroup ? startGroupCall(selected, "audio") : startCall(selected, "audio"))} disabled={inCall} className="p-2 rounded-full hover:bg-black/5 disabled:opacity-40" style={{ color: C.ink2 }} title={t("Gọi thoại")}>
                 <Phone size={18} />
               </button>
-              <button onClick={() => (selected.isGroup ? startGroupCall(selected, "video") : startCall(selected, "video"))} disabled={inCall} className="p-2 rounded-full hover:bg-black/5 disabled:opacity-40" style={{ color: C.ink2 }} title="Gọi video">
+              <button onClick={() => (selected.isGroup ? startGroupCall(selected, "video") : startCall(selected, "video"))} disabled={inCall} className="p-2 rounded-full hover:bg-black/5 disabled:opacity-40" style={{ color: C.ink2 }} title={t("Gọi video")}>
                 <Video size={19} />
               </button>
               {selected.isGroup && (
-                <button onClick={() => setShowGroupInfo(true)} className="p-2 rounded-full hover:bg-black/5" style={{ color: C.ink2 }} title="Thông tin nhóm">
+                <button onClick={() => setShowGroupInfo(true)} className="p-2 rounded-full hover:bg-black/5" style={{ color: C.ink2 }} title={t("Thông tin nhóm")}>
                   <Info size={18} />
                 </button>
               )}
@@ -483,7 +506,7 @@ export default function MessagesPage({ currentUser, initialPerson, onUnreadChang
                   <span className="relative inline-flex w-2.5 h-2.5 rounded-full" style={{ background: C.green }} />
                 </span>
                 <span className="flex-1 min-w-0 text-xs truncate" style={{ ...font, color: C.greenDeep }}>
-                  <b>{groupCall.type === "video" ? "Cuộc gọi video nhóm" : "Cuộc gọi nhóm"}</b> đang diễn ra · {groupCall.participants.length} người:{" "}
+                  <b>{groupCall.type === "video" ? t("Cuộc gọi video nhóm") : t("Cuộc gọi nhóm")}</b> {t("đang diễn ra")} · {t("{n} người", { n: groupCall.participants.length })}:{" "}
                   {groupCall.participants.map((p) => p.user.name).join(", ")}
                 </span>
                 <button
@@ -540,7 +563,7 @@ export default function MessagesPage({ currentUser, initialPerson, onUnreadChang
                           )}
                           <div className={`max-w-[75%] flex flex-col ${mine ? "items-end" : "items-start"}`}>
                             {showSender && !sameAsPrev && (
-                              <span className="text-[11px] mb-0.5 px-1" style={{ ...font, color: C.mute }}>{sender.name || "Thành viên cũ"}</span>
+                              <span className="text-[11px] mb-0.5 px-1" style={{ ...font, color: C.mute }}>{sender.name || t("Thành viên cũ")}</span>
                             )}
                             {m.media && (
                               <div className={m.content ? "mb-0.5" : ""} style={{ opacity: m.pending ? 0.6 : 1, outline: m.failed && !m.content ? `1px solid ${C.coral}` : "none", borderRadius: 12 }}>
@@ -570,12 +593,12 @@ export default function MessagesPage({ currentUser, initialPerson, onUnreadChang
                             />
                             {m.failed ? (
                               <button onClick={() => retry(m)} className="flex items-center gap-1 text-[11px] mt-0.5 hover:opacity-70" style={{ ...font, color: C.coral }}>
-                                <RotateCw size={11} /> Gửi lỗi · Thử lại
+                                <RotateCw size={11} /> {t("Gửi lỗi · Thử lại")}
                               </button>
                             ) : (
                               lastInGroup && (
                                 <span className="text-[10.5px] mt-0.5 px-1" style={{ color: C.mute, fontFamily: "'IBM Plex Mono', monospace" }}>
-                                  {m.pending ? "Đang gửi..." : formatTime(m.createdAt)}
+                                  {m.pending ? t("Đang gửi...") : formatTime(m.createdAt)}
                                 </span>
                               )
                             )}
@@ -594,11 +617,17 @@ export default function MessagesPage({ currentUser, initialPerson, onUnreadChang
                 </>
               ) : (
                 <div className="text-center text-xs mt-6" style={{ ...font, color: C.mute }}>
-                  {selected.isGroup ? "Hãy gửi tin nhắn đầu tiên cho cả nhóm!" : `Hãy gửi lời chào đầu tiên tới ${selected.name}!`}
+                  {selected.isGroup ? t("Hãy gửi tin nhắn đầu tiên cho cả nhóm!") : t("Hãy gửi lời chào đầu tiên tới {name}!", { name: selected.name })}
                 </div>
               )}
             </div>
 
+            {selectedPresence?.status === "busy" && (
+              <div className="px-4 py-1.5 text-xs flex items-center gap-2" style={{ ...font, color: C.ink2, background: alpha(C.coral, "12"), borderTop: `1px solid ${C.line}` }}>
+                <span className="w-2 h-2 rounded-full shrink-0" style={{ background: PRESENCE.busy.color }} />
+                {t("{name} đang bận, có thể sẽ trả lời chậm.", { name: selected.name })}
+              </div>
+            )}
             {(attachment.media || sendError) && (
               <div className="px-4 pt-3 flex items-end gap-3" style={{ borderTop: `1px solid ${C.line}` }}>
                 <MediaPreview media={attachment.media} onRemove={attachment.clear} />
@@ -622,8 +651,8 @@ export default function MessagesPage({ currentUser, initialPerson, onUnreadChang
                     send();
                   }
                 }}
-                placeholder="Nhập tin nhắn..."
-                title="Enter để gửi · Shift+Enter để xuống dòng · Ctrl+V để dán ảnh"
+                placeholder={t("Nhập tin nhắn...")}
+                title={t("Enter để gửi · Shift+Enter để xuống dòng · Ctrl+V để dán ảnh")}
                 className="flex-1 min-w-0 px-4 py-2 rounded-2xl text-sm outline-none resize-none"
                 style={{ ...font, background: C.paper, color: C.ink }}
               />

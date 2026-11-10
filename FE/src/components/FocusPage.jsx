@@ -164,9 +164,11 @@ function TimerCard({ subjects }) {
         <div className="text-[56px] leading-none font-semibold tabular-nums" style={{ ...mono, color: C.ink }}>
           {formatClock(remaining)}
         </div>
-        <div className="mt-2 text-xs font-semibold uppercase tracking-wide" style={{ ...mono, color: timer.status === "paused" ? C.mute : mode.color }}>
-          {timer.status === "paused" ? "Tạm dừng" : mode.label}
-        </div>
+        {timer.status === "paused" && (
+          <div className="mt-2 text-xs font-semibold uppercase tracking-wide" style={{ ...mono, color: C.mute }}>
+            Tạm dừng
+          </div>
+        )}
       </Ring>
 
       {timer.mode === "focus" && (
@@ -440,7 +442,7 @@ function Leaderboard({ currentUserId, onOpenPerson }) {
   );
 }
 
-// Trang "Tập trung": đồng hồ Pomodoro, chuỗi ngày học và bảng xếp hạng
+// Trang "Hẹn giờ": đồng hồ Pomodoro, chuỗi ngày học và bảng xếp hạng
 export default function FocusPage({ currentUser, subjects = [], onOpenPerson }) {
   const { stats } = useFocus();
   return (
@@ -448,7 +450,7 @@ export default function FocusPage({ currentUser, subjects = [], onOpenPerson }) 
       <Card>
         <div className="flex items-center gap-2 mb-1">
           <Timer size={20} color={C.coral} />
-          <div className="text-xl" style={{ ...serif, fontWeight: 700 }}>Tập trung</div>
+          <div className="text-xl" style={{ ...serif, fontWeight: 700 }}>Hẹn giờ</div>
         </div>
         <p className="text-sm" style={{ ...font, color: C.mute }}>
           Học theo phương pháp Pomodoro: tập trung một khoảng ngắn rồi nghỉ. Học đủ {stats?.goalMinutes ?? 25} phút mỗi ngày để giữ chuỗi 🔥.

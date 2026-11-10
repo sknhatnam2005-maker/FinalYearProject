@@ -11,7 +11,7 @@ const SETTINGS_KEY = "gochoc_focus_settings";
 const TIMER_KEY = "gochoc_focus_timer";
 
 export const MODES = {
-  focus: { label: "Tập trung", color: C.coral, icon: Timer },
+  focus: { label: "Hẹn giờ", color: C.coral, icon: Timer },
   short: { label: "Nghỉ ngắn", color: C.green, icon: Coffee },
 };
 
