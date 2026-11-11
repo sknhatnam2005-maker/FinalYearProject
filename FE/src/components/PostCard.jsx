@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { useT } from "../i18n";
-import { Heart, MessageSquare, Share2, MoreHorizontal, Pencil, Trash2, Check, X, Link2, Send, HelpCircle, CheckCircle2, Flag, Layers } from "lucide-react";
+import { Heart, MessageSquare, Share2, MoreHorizontal, Pencil, Trash2, Check, X, Link2, Send, HelpCircle, CheckCircle2, Flag, Layers, Sparkles, Lightbulb, AlignLeft } from "lucide-react";
 import { C, alpha } from "../constants";
 import { subjectColor } from "../data";
 import { api, timeAgo } from "../api";
@@ -16,6 +16,7 @@ import RoleBadge from "./RoleBadge";
 import { ReportDialog, ModerationNotice } from "./ReportDialog";
 import MakeCardDialog from "./MakeCardDialog";
 import { PostQuizzes } from "./QuizPage";
+import { AskAIMenu, postContext } from "./Assistant";
 
 export function postLink(postId) {
   return `${window.location.origin}${window.location.pathname}?post=${postId}`;
@@ -302,7 +303,7 @@ export default function PostCard({ post, currentUser, onToggleLike, onOpenTopic,
 
         {post.poll && <PollView key={post._id} postId={post._id} poll={post.poll} currentUser={currentUser} isOwner={isOwner} />}
 
-        <Attachments items={post.attachments} lecturer={post.lecturer} />
+        <Attachments items={post.attachments} lecturer={post.lecturer} postId={post._id} subject={post.subject} />
         {/* Bài tài liệu (file không phải ảnh thường): quiz cộng đồng soạn cho tài liệu này */}
         {(post.attachments || []).some((a) => a.kind !== "photo") && <PostQuizzes post={post} />}
         {/* Ghi chú trong sổ tay của chính mình (trang Sổ tay đã hiện ghi chú riêng nên ẩn) */}
@@ -361,6 +362,17 @@ export default function PostCard({ post, currentUser, onToggleLike, onOpenTopic,
               </>
             )}
           </div>
+          {/* Trợ lý AI: tóm tắt / giải thích / gợi ý hướng giải, luôn kèm nội dung bài này làm ngữ cảnh */}
+          <AskAIMenu
+            title={tr("Hỏi trợ lý AI về bài này")}
+            items={[
+              { label: tr("Tóm tắt bài viết"), prompt: tr("Tóm tắt bài viết này"), icon: AlignLeft },
+              { label: tr("Giải thích chi tiết"), prompt: tr("Giải thích chi tiết nội dung bài viết này, làm rõ các khái niệm khó"), icon: Sparkles },
+              ...(isQuestion ? [{ label: tr("Gợi ý hướng giải"), prompt: tr("Gợi ý hướng giải cho câu hỏi này theo từng bước, đừng đưa đáp án cuối cùng"), icon: Lightbulb }] : []),
+              { label: tr("Tạo thẻ ôn tập từ bài"), prompt: tr("Tạo một bộ thẻ ôn tập từ nội dung bài viết này"), icon: Layers },
+              { label: tr("Hỏi câu khác về bài này"), prompt: "", send: false, icon: HelpCircle },
+            ].map((it) => ({ ...it, context: { post: postContext(post) } }))}
+          />
           <SaveButton postId={post._id} subject={post.subject} className="ml-auto" />
         </div>
 

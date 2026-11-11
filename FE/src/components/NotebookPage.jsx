@@ -11,6 +11,7 @@ import Avatar from "./Avatar";
 import SubjectTag from "./SubjectTag";
 import { useSaved, ChapterSelect } from "./Saved";
 import { RichText, MarkupTools, MarkupPreview } from "./Markup";
+import { AskAIButton } from "./Assistant";
 
 const font = { fontFamily: "'Inter', sans-serif" };
 const mono = { fontFamily: "'IBM Plex Mono', monospace" };
@@ -413,6 +414,14 @@ export default function NotebookPage({ currentUser, onOpenTopic, onOpenAuthor, o
         <div className="flex items-center gap-2 mb-1">
           <NotebookPen size={20} color={C.mustardDeep} />
           <div className="text-xl" style={{ ...serif, fontWeight: 700 }}>Sổ tay</div>
+          <div className="ml-auto shrink-0">
+            <AskAIButton
+              prompt="Kiểm tra tôi dựa trên các ghi chú và bài đã lưu trong Sổ tay: hỏi từng câu một và chữa sau mỗi câu trả lời của tôi"
+              context={{ notebook: { subject: sel.subject, chapter: chapterInfo?.name } }}
+            >
+              Ôn lại với AI
+            </AskAIButton>
+          </div>
         </div>
         <p className="text-sm" style={{ ...font, color: C.mute }}>
           Bài viết và tài liệu bạn lưu, kèm ghi chú của riêng bạn, xếp theo môn và chương. Chỉ mình bạn thấy sổ tay này.

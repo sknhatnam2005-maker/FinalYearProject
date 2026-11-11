@@ -1,7 +1,8 @@
 import React from "react";
-import { FileText, Download, GraduationCap } from "lucide-react";
+import { FileText, Download, GraduationCap, Sparkles } from "lucide-react";
 import { C, alpha } from "../constants";
 import { fileUrl, formatSize } from "../api";
+import { useAssistant } from "./Assistant";
 
 const font = { fontFamily: "'Inter', sans-serif" };
 
@@ -19,7 +20,8 @@ export function DocMeta({ lecturer }) {
 }
 
 // Ảnh hiện dạng lưới (bấm để xem ảnh gốc), PDF hiện dạng thẻ có nút mở/tải
-export default function Attachments({ items, lecturer }) {
+export default function Attachments({ items, lecturer, postId, subject }) {
+  const assistant = useAssistant();
   if (!items?.length) return null;
   const images = items.filter((a) => a.mimeType.startsWith("image/"));
   const docs = items.filter((a) => !a.mimeType.startsWith("image/"));
@@ -60,6 +62,17 @@ export default function Attachments({ items, lecturer }) {
           >
             <Download size={16} />
           </a>
+          {assistant?.enabled && (
+            <button
+              type="button"
+              onClick={() => assistant.ask("Tóm tắt tài liệu này: nội dung chính, các ý quan trọng cần nhớ", { document: { fileId: a.fileId, name: a.name, subject, postId, lecturer } })}
+              title="Tóm tắt bằng trợ lý AI"
+              className="p-2 rounded-full hover:opacity-70 shrink-0"
+              style={{ color: C.green }}
+            >
+              <Sparkles size={16} />
+            </button>
+          )}
         </div>
       ))}
     </div>

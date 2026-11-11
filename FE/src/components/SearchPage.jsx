@@ -7,6 +7,7 @@ import EmptyState from "./EmptyState";
 import Avatar from "./Avatar";
 import RoleBadge from "./RoleBadge";
 import FriendButton from "./FriendButton";
+import { AskAIButton } from "./Assistant";
 
 const font = { fontFamily: "'Inter', sans-serif" };
 const mono = { fontFamily: "'IBM Plex Mono', monospace" };
@@ -159,6 +160,12 @@ export default function SearchPage({ query, currentUser, onSearch, onOpenTopic, 
           </>
         )}
       </div>
+
+      {!isTag && (
+        <AskAIButton className="w-full justify-center py-2.5" prompt={`Giải thích và tìm trên Góc Học về "${q}"`} context={{ search: q }}>
+          Hỏi trợ lý AI về “{q}”
+        </AskAIButton>
+      )}
 
       {!isTag && (
         <div className="flex gap-1.5 overflow-x-auto">

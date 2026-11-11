@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from "react";
-import { Check, ChevronDown } from "lucide-react";
+import { Check } from "lucide-react";
 import { C } from "../constants";
 import { api } from "../api";
 import { translate, useT } from "../i18n";
@@ -143,71 +143,64 @@ export function PresenceDot({ status, size = 12, ring = C.card, className = "" }
 }
 
 // Avatar kèm chấm trạng thái
-export function WithPresence({ status, size = 40, dotSize, children }) {
+export function WithPresence({ status, size = 40, dotSize, ring, children }) {
   return (
     <span className="relative inline-flex shrink-0" style={{ width: size, height: size }}>
       {children}
-      <PresenceDot status={status} size={dotSize || Math.max(10, Math.round(size * 0.3))} />
+      <PresenceDot status={status} ring={ring} size={dotSize || Math.max(10, Math.round(size * 0.3))} />
     </span>
   );
 }
 
-// Nút chọn trạng thái của chính mình (đặt ở đầu trang Tin nhắn)
-export function PresencePicker({ align = "left" }) {
+// Avatar của chính mình kèm trạng thái đang chọn (đổi trạng thái là chấm đổi ngay)
+export function MyPresence({ size = 40, dotSize, ring, children }) {
+  const me = useContext(PresenceContext)?.me;
+  // Đang chọn "Đang hoạt động" mà máy báo vắng → hiện vắng mặt như người khác thấy
+  const status = !me ? null : me.chosen === "active" && me.status === "idle" ? "idle" : me.chosen;
+  return (
+    <WithPresence status={status} size={size} dotSize={dotSize} ring={ring}>
+      {children}
+    </WithPresence>
+  );
+}
+
+// Chọn trạng thái của chính mình (mục đầu tiên trong menu avatar)
+export function PresenceMenuSection() {
   const ctx = useContext(PresenceContext);
   const t = useT();
-  const [open, setOpen] = useState(false);
   if (!ctx) return null;
   const chosen = ctx.me?.chosen || "active";
-  // Đang chọn "Đang hoạt động" nhưng máy báo vắng → hiện đúng trạng thái người khác thấy
-  const shown = chosen === "active" && ctx.me?.status === "idle" ? "idle" : chosen;
+  const autoIdle = chosen === "active" && ctx.me?.status === "idle";
   const font = { fontFamily: "'Inter', sans-serif" };
   return (
-    <div className="relative">
-      <button
-        onClick={() => setOpen((v) => !v)}
-        className="flex items-center gap-1.5 text-xs font-semibold pl-2 pr-1.5 py-1 rounded-full hover:opacity-80"
-        style={{ ...font, background: C.paper, color: C.ink2, border: `1px solid ${C.line}` }}
-        title={t("Đổi trạng thái của bạn")}
-      >
-        <span className="w-2.5 h-2.5 rounded-full" style={{ background: PRESENCE[shown].color }} />
-        {t(CHOICE_LABEL[shown] || PRESENCE[shown].label)}
-        <ChevronDown size={13} />
-      </button>
-      {open && (
-        <>
-          <div className="fixed inset-0 z-30" onClick={() => setOpen(false)} />
-          <div
-            className={`absolute ${align === "right" ? "right-0" : "left-0"} top-9 w-64 rounded-2xl overflow-hidden z-40 py-1`}
-            style={{ background: C.card, border: `1px solid ${C.line}`, boxShadow: "0 8px 24px rgba(28,37,65,0.14)" }}
+    <div className="px-2 pt-1.5 pb-2" style={{ borderBottom: `1px solid ${C.line}` }}>
+      <div className="px-2 pb-1 text-[10.5px] font-semibold uppercase tracking-wide" style={{ color: C.mute, fontFamily: "'IBM Plex Mono', monospace" }}>
+        {t("Trạng thái")}
+      </div>
+      {CHOICES.map((key) => {
+        const active = chosen === key;
+        return (
+          <button
+            key={key}
+            onClick={() => ctx.setStatus(key)}
+            title={t(PRESENCE[key].desc)}
+            className="w-full flex items-center gap-2.5 px-2 py-1.5 rounded-lg text-left hover:brightness-95"
+            style={{ background: active ? C.highlight : C.card }}
           >
-            {CHOICES.map((key) => (
-              <button
-                key={key}
-                onClick={() => {
-                  ctx.setStatus(key);
-                  setOpen(false);
-                }}
-                className="w-full flex items-start gap-3 px-3.5 py-2.5 text-left hover:brightness-95"
-                style={{ background: chosen === key ? C.highlight : C.card }}
-              >
-                <span className="relative w-3.5 h-3.5 mt-0.5 shrink-0">
-                  <PresenceDot status={key} size={14} ring={chosen === key ? C.highlight : C.card} />
-                </span>
-                <span className="flex-1 min-w-0">
-                  <span className="block text-sm font-semibold" style={{ ...font, color: C.ink }}>{t(CHOICE_LABEL[key] || PRESENCE[key].label)}</span>
-                  <span className="block text-[11.5px]" style={{ ...font, color: C.mute }}>{t(PRESENCE[key].desc)}</span>
-                </span>
-                {chosen === key && <Check size={15} color={C.green} className="mt-0.5" />}
-              </button>
-            ))}
-            {chosen === "active" && (
-              <p className="px-3.5 py-2 text-[11px]" style={{ ...font, color: C.mute, borderTop: `1px solid ${C.line}` }}>
-                {t("Không dùng máy 5 phút sẽ tự chuyển sang Vắng mặt.")}
-              </p>
-            )}
-          </div>
-        </>
+            <span className="relative w-3 h-3 shrink-0">
+              <PresenceDot status={key} size={12} ring={active ? C.highlight : C.card} />
+            </span>
+            <span className="flex-1 text-sm" style={{ ...font, color: active ? C.ink : C.ink2, fontWeight: active ? 600 : 400 }}>
+              {t(CHOICE_LABEL[key] || PRESENCE[key].label)}
+            </span>
+            {active && <Check size={14} color={C.green} />}
+          </button>
+        );
+      })}
+      {autoIdle && (
+        <p className="px-2 pt-1 text-[11px]" style={{ ...font, color: C.mute }}>
+          {t("Đang tự chuyển sang Vắng mặt vì bạn không dùng máy.")}
+        </p>
       )}
     </div>
   );

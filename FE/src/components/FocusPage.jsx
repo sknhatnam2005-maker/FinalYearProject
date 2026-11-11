@@ -6,6 +6,7 @@ import Avatar from "./Avatar";
 import RoleBadge from "./RoleBadge";
 import EmptyState from "./EmptyState";
 import { useFocus, MODES, formatClock } from "./Focus";
+import { AskAIButton } from "./Assistant";
 
 const font = { fontFamily: "'Inter', sans-serif" };
 const mono = { fontFamily: "'IBM Plex Mono', monospace" };
@@ -451,6 +452,9 @@ export default function FocusPage({ currentUser, subjects = [], onOpenPerson }) 
         <div className="flex items-center gap-2 mb-1">
           <Timer size={20} color={C.coral} />
           <div className="text-xl" style={{ ...serif, fontWeight: 700 }}>Hẹn giờ</div>
+          <div className="ml-auto shrink-0">
+            <AskAIButton prompt="Dựa trên thống kê học tập của tôi, hãy lập kế hoạch học tuần này theo Pomodoro: học môn gì, mấy phiên mỗi ngày, cách giữ chuỗi ngày học">Lập kế hoạch với AI</AskAIButton>
+          </div>
         </div>
         <p className="text-sm" style={{ ...font, color: C.mute }}>
           Học theo phương pháp Pomodoro: tập trung một khoảng ngắn rồi nghỉ. Học đủ {stats?.goalMinutes ?? 25} phút mỗi ngày để giữ chuỗi 🔥.

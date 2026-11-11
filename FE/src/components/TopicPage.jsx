@@ -5,6 +5,7 @@ import { subjectColor } from "../data";
 import PostCard from "./PostCard";
 import EmptyState from "./EmptyState";
 import { ExpertsCard } from "./Reputation";
+import { AskAIButton } from "./Assistant";
 
 export default function TopicPage({ subjectName, posts, currentUser, onBack, onToggleLike, onOpenTopic, onUpdatePost, onDeletePost, onOpenPerson }) {
   const s = { color: subjectColor(subjectName) };
@@ -26,6 +27,11 @@ export default function TopicPage({ subjectName, posts, currentUser, onBack, onT
             <div className="text-xs" style={{ color: C.mute, fontFamily: "'IBM Plex Mono', monospace" }}>
               {topicPosts.length} bài viết trong chủ đề này
             </div>
+          </div>
+          <div className="ml-auto shrink-0">
+            <AskAIButton prompt={`Tổng quan môn ${subjectName} trên Góc Học: câu hỏi chưa giải quyết, tài liệu và bộ thẻ nổi bật, nên bắt đầu học từ đâu`} context={{ subject: subjectName }}>
+              Hỏi AI về môn này
+            </AskAIButton>
           </div>
         </div>
       </div>

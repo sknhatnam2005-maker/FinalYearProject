@@ -1,11 +1,12 @@
 import React, { useState, useEffect, useRef } from "react";
-import { Search, Loader2, AtSign, Hash, FileText, ArrowRight } from "lucide-react";
+import { Search, Loader2, AtSign, Hash, FileText, ArrowRight, Sparkles } from "lucide-react";
 import { C, alpha } from "../constants";
 import { api, timeAgo } from "../api";
 import Avatar from "./Avatar";
 import RoleBadge from "./RoleBadge";
 import FriendButton from "./FriendButton";
 import { useT } from "../i18n";
+import { useAssistant } from "./Assistant";
 
 const font = { fontFamily: "'Inter', sans-serif" };
 const mono = { fontFamily: "'IBM Plex Mono', monospace" };
@@ -24,6 +25,7 @@ function SectionTitle({ children }) {
 // - còn lại: hashtag, bài viết và người dùng. Enter → trang kết quả đầy đủ.
 export default function UserSearch({ query, onQueryChange, onOpenPerson, onSubmit }) {
   const tr = useT();
+  const assistant = useAssistant();
   const [focused, setFocused] = useState(false);
   const [people, setPeople] = useState([]);
   const [posts, setPosts] = useState([]);
@@ -192,6 +194,19 @@ export default function UserSearch({ query, onQueryChange, onOpenPerson, onSubmi
                 style={{ ...font, background: C.paper, color: C.ink, borderTop: `1px solid ${C.line}` }}
               >
                 <Search size={14} /> {byTag ? tr("Xem tất cả bài viết có {q}", { q }) : tr("Xem tất cả kết quả cho \"{q}\"", { q })}
+                <ArrowRight size={14} className="ml-auto" />
+              </button>
+            )}
+            {!byHandle && !byTag && !empty && assistant?.enabled && (
+              <button
+                onClick={() => {
+                  close();
+                  assistant.ask(q, { context: { search: q } });
+                }}
+                className="w-full flex items-center gap-2 px-4 py-2.5 text-sm font-semibold hover:brightness-95"
+                style={{ ...font, background: C.paper, color: C.green, borderTop: `1px solid ${C.line}` }}
+              >
+                <Sparkles size={14} /> {tr("Hỏi trợ lý AI: \"{q}\"", { q })}
                 <ArrowRight size={14} className="ml-auto" />
               </button>
             )}

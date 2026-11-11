@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from "react";
-import { useT } from "../i18n";
-import { Paperclip, Send, PenLine, HelpCircle, X, Loader2, FileText, AlertCircle, AlertTriangle, ImagePlus, BarChart3 } from "lucide-react";
+import { useT, useLang } from "../i18n";
+import { MyPresence } from "./Presence";
+import { Paperclip, Send, PenLine, HelpCircle, X, Loader2, FileText, AlertCircle, AlertTriangle, ImagePlus, BarChart3, Sparkles, Wand2, Hash, Check } from "lucide-react";
 import { PollEditor, EMPTY_POLL, pollError, pollPayload } from "./Poll";
 import { C, alpha } from "../constants";
 import { api, uploadFile, compressImage, formatSize, ACCEPTED_FILES } from "../api";
@@ -8,7 +9,8 @@ import Avatar from "./Avatar";
 import VisibilityPicker, { loadLastVisibility } from "./VisibilityPicker";
 import SubjectPicker, { loadRecentSubjects, rememberSubject } from "./SubjectPicker";
 import SimilarQuestions from "./SimilarQuestions";
-import { MarkupTools, MarkupPreview } from "./Markup";
+import { MarkupTools, MarkupPreview, RichText } from "./Markup";
+import { useAssistant } from "./Assistant";
 
 const MAX_FILES = 10;
 const IMAGE_TYPES = "image/jpeg,image/png,image/webp,image/gif";
@@ -16,7 +18,13 @@ const font = { fontFamily: "'Inter', sans-serif" };
 
 export default function Composer({ onPost, user, onOpenPost }) {
   const tr = useT();
+  const { lang } = useLang();
+  const assistant = useAssistant();
   const [text, setText] = useState("");
+  // Trợ lý AI cho bản nháp: viết lại cho rõ / gợi ý hashtag (tác vụ một lần) hoặc mở khung chat kèm bản nháp
+  const [aiOpen, setAiOpen] = useState(false);
+  const [aiBusy, setAiBusy] = useState("");
+  const [aiResult, setAiResult] = useState(null); // { kind: "rewrite", text } | { kind: "hashtags", tags }
   const [subject, setSubject] = useState(() => loadRecentSubjects()[0] || user?.teachingSubjects?.[0] || "");
 
   // Môn mặc định (lấy từ "gần đây") có thể không còn hợp với vai trò hiện tại → bỏ chọn
@@ -136,6 +144,7 @@ export default function Composer({ onPost, user, onOpenPost }) {
     setKeepSubject("");
     setSimilar([]);
     setDismissedSimilar([]);
+    setAiResult(null);
   };
 
   // ---------- Kiểm tra nội dung có khớp môn đã chọn ----------
@@ -210,6 +219,40 @@ export default function Composer({ onPost, user, onOpenPost }) {
     }
   };
 
+  const aiEnabled = !!assistant?.enabled;
+  const runAi = async (action) => {
+    setAiOpen(false);
+    setAiBusy(action);
+    setAiResult(null);
+    setError("");
+    try {
+      if (action === "improve") {
+        const r = await api.assistantQuick("improve_question", { text, subject, type, lang });
+        setAiResult({ kind: "rewrite", text: r.text });
+      } else {
+        const r = await api.assistantQuick("suggest_hashtags", { text, subject, lang });
+        setAiResult({ kind: "hashtags", tags: r.hashtags });
+      }
+    } catch (err) {
+      setError(tr(err.message));
+    } finally {
+      setAiBusy("");
+    }
+  };
+  // Thêm #hashtag vào cuối bài nếu chưa có
+  const addHashtag = (tag) =>
+    setText((v) => {
+      const re = new RegExp(`#${tag.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{N}_])`, "iu");
+      return re.test(v) ? v : `${v.replace(/\s+$/, "")}${v.trim() ? " " : ""}#${tag}`;
+    });
+  const askAboutDraft = () => {
+    setAiOpen(false);
+    assistant.ask(
+      isQuestion ? tr("Hãy giúp tôi làm rõ câu hỏi này trước khi đăng: còn thiếu dữ kiện gì, nên hỏi thế nào?") : tr("Góp ý cho bản nháp bài viết này của tôi"),
+      { context: { draft: { text, subject, type } } }
+    );
+  };
+
   const inputStyle = { ...font, background: C.paper, border: `1px solid ${C.line}`, color: C.ink };
 
   const statusLine = (f) => (
@@ -270,7 +313,9 @@ export default function Composer({ onPost, user, onOpenPost }) {
         ))}
       </div>
       <div className="flex gap-3">
-        <Avatar label={user?.name || tr("Bạn")} color={C.ink} src={user?.avatarUrl} />
+        <MyPresence size={40}>
+          <Avatar label={user?.name || tr("Bạn")} color={C.ink} src={user?.avatarUrl} />
+        </MyPresence>
         <div className="flex-1 min-w-0">
           <textarea
             ref={textRef}
@@ -291,6 +336,61 @@ export default function Composer({ onPost, user, onOpenPost }) {
             style={{ ...font, color: C.ink, maxHeight: 420 }}
           />
           <MarkupPreview text={text} className="mt-2" />
+
+          {aiResult?.kind === "rewrite" && (
+            <div className="mt-2 rounded-xl p-3 space-y-2" style={{ background: `${alpha(C.green, "0d")}`, border: `1px solid ${alpha(C.green, "66")}` }}>
+              <div className="flex items-center gap-1.5 text-xs font-semibold" style={{ ...font, color: C.greenDeep }}>
+                <Sparkles size={13} /> {tr("Bản viết lại gợi ý")}
+              </div>
+              <div className="text-sm whitespace-pre-line break-words" style={{ ...font, color: C.ink2 }}>
+                <RichText text={aiResult.text} hashtags={false} />
+              </div>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setText(aiResult.text);
+                    setAiResult(null);
+                  }}
+                  className="flex items-center gap-1 text-xs font-semibold px-3 py-1.5 rounded-full"
+                  style={{ ...font, background: C.ink, color: C.paper }}
+                >
+                  <Check size={13} /> {tr("Dùng bản này")}
+                </button>
+                <button type="button" onClick={() => setAiResult(null)} className="text-xs font-semibold px-3 py-1.5 rounded-full" style={{ ...font, color: C.ink2, border: `1px solid ${C.line}` }}>
+                  {tr("Bỏ qua")}
+                </button>
+              </div>
+            </div>
+          )}
+          {aiResult?.kind === "hashtags" && (
+            <div className="mt-2 rounded-xl p-3" style={{ background: `${alpha(C.green, "0d")}`, border: `1px solid ${alpha(C.green, "66")}` }}>
+              <div className="flex items-center gap-1.5 text-xs font-semibold mb-2" style={{ ...font, color: C.greenDeep }}>
+                <Sparkles size={13} /> {tr("Hashtag gợi ý — bấm để thêm")}
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {aiResult.tags.map((tag) => (
+                  <button key={tag} type="button" onClick={() => addHashtag(tag)} className="text-xs font-semibold px-2.5 py-1 rounded-full hover:opacity-80" style={{ ...font, background: C.card, color: C.green, border: `1px solid ${alpha(C.green, "66")}` }}>
+                    #{tag}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  onClick={() => {
+                    aiResult.tags.forEach(addHashtag);
+                    setAiResult(null);
+                  }}
+                  className="text-xs font-semibold px-2.5 py-1 rounded-full"
+                  style={{ ...font, background: C.ink, color: C.paper }}
+                >
+                  {tr("Thêm tất cả")}
+                </button>
+                <button type="button" onClick={() => setAiResult(null)} className="text-xs px-2 py-1 hover:opacity-70" style={{ ...font, color: C.mute }}>
+                  {tr("Đóng")}
+                </button>
+              </div>
+            </div>
+          )}
 
           {photos.length > 0 && (
             <div className="mt-2 grid grid-cols-3 sm:grid-cols-4 gap-2">
@@ -469,6 +569,49 @@ export default function Composer({ onPost, user, onOpenPost }) {
               <BarChart3 size={18} />
             </button>
             <MarkupTools inputRef={textRef} value={text} setValue={setText} placement="down" />
+            {aiEnabled && (
+              <div className="relative shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setAiOpen((o) => !o)}
+                  disabled={!!aiBusy}
+                  title={tr("Trợ lý AI")}
+                  className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-black/5 disabled:opacity-60"
+                  style={{ color: aiOpen || aiResult ? C.green : C.ink2 }}
+                >
+                  {aiBusy ? <Loader2 size={17} className="animate-spin" /> : <Sparkles size={17} />}
+                </button>
+                {aiOpen && (
+                  <>
+                    <div className="fixed inset-0 z-30" onClick={() => setAiOpen(false)} />
+                    <div className="absolute left-0 top-full mt-2 z-40 w-72 rounded-xl py-1.5" style={{ background: C.card, border: `1px solid ${C.line}`, boxShadow: "0 8px 24px rgba(28,37,65,0.15)" }}>
+                      <div className="px-3 pt-1 pb-1.5 text-[10.5px] font-semibold uppercase tracking-wide" style={{ color: C.mute, fontFamily: "'IBM Plex Mono', monospace" }}>
+                        {tr("Trợ lý AI")}
+                      </div>
+                      {[
+                        { key: "improve", icon: Wand2, label: isQuestion ? tr("Viết lại câu hỏi cho rõ ràng") : tr("Viết lại bài cho mạch lạc"), onClick: () => runAi("improve"), needText: true },
+                        { key: "hashtags", icon: Hash, label: tr("Gợi ý hashtag"), onClick: () => runAi("hashtags"), needText: true },
+                        { key: "ask", icon: HelpCircle, label: tr("Hỏi trợ lý về bản nháp"), onClick: askAboutDraft },
+                      ].map((it) => (
+                        <button
+                          key={it.key}
+                          type="button"
+                          disabled={it.needText && text.trim().length < 10}
+                          onClick={it.onClick}
+                          className="w-full flex items-center gap-2 px-3 py-2 text-left text-sm hover:bg-black/5 disabled:opacity-40"
+                          style={{ ...font, color: C.ink2 }}
+                        >
+                          <it.icon size={14} style={{ color: C.green }} /> {it.label}
+                        </button>
+                      ))}
+                      <div className="px-3 pt-1.5 mt-1 text-[11px]" style={{ ...font, color: C.mute, borderTop: `1px solid ${C.line}` }}>
+                        {tr("AI chỉ gợi ý, không trả lời hộ câu hỏi của bạn.")}
+                      </div>
+                    </div>
+                  </>
+                )}
+              </div>
+            )}
             <VisibilityPicker compact value={visibility} onChange={setVisibility} />
 
             <div className="w-px h-5 mx-1 shrink-0" style={{ background: C.line }} />

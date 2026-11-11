@@ -1,0 +1,13 @@
+{
+  "name": "goc-hoc",
+  "private": true,
+  "description": "Góc Học: deploy thành một dịch vụ (BE Express phục vụ cả API lẫn bản build của FE)",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "npm ci --prefix BE && npm ci --prefix FE --include=dev && npm run build --prefix FE",
+    "start": "node BE/server.js"
+  }
+}

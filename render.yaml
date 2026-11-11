@@ -1,0 +1,32 @@
+# Deploy lên Render (render.com) bằng Blueprint: New → Blueprint → chọn repo này.
+# Biến có "sync: false" sẽ được Render hỏi giá trị lúc tạo dịch vụ (không lưu trong git).
+services:
+  - type: web
+    name: goc-hoc
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm run build
+    startCommand: npm start
+    healthCheckPath: /api/subjects
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: MONGODB_URI # MongoDB Atlas (mongodb+srv://...), bản M0 miễn phí
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: GEMINI_API_KEY # Trợ lý AI (aistudio.google.com)
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-3.5-flash
+      - key: GOOGLE_CLIENT_ID # không bắt buộc: đăng nhập bằng Google
+        sync: false
+      - key: GIPHY_API_KEY # không bắt buộc: tìm GIF
+        sync: false
+      - key: SMTP_USER # không bắt buộc: gửi mã xác nhận email
+        sync: false
+      - key: SMTP_PASS
+        sync: false
+      - key: MODERATOR_EMAILS
+        sync: false

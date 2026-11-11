@@ -11,6 +11,7 @@ import { ReportDialog, ModerationNotice } from "./ReportDialog";
 import { RepChip } from "./Reputation";
 import MakeCardDialog from "./MakeCardDialog";
 import { RichText, MarkupTools, MarkupPreview } from "./Markup";
+import { AskAIButton, postContext } from "./Assistant";
 
 // Cách sắp xếp câu trả lời (chỉ bài câu hỏi). Bình luận thường luôn theo thời gian
 const SORTS = [
@@ -358,6 +359,17 @@ export default function CommentSection({
                     >
                       <Layers size={11} /> {tt("Tạo thẻ")}
                     </button>
+                  )}
+                  {c.content && (
+                    <AskAIButton
+                      variant="link"
+                      size={11}
+                      className="sm:opacity-0 sm:group-hover:opacity-100"
+                      prompt={tt(isQuestion ? "Giải thích câu trả lời này cho câu hỏi, chỉ ra điểm đúng / chưa rõ" : "Giải thích bình luận này trong ngữ cảnh bài viết")}
+                      context={{ post: postContext(post), comment: { id: c._id, author: author.name, content: c.content } }}
+                    >
+                      {tt("Hỏi AI")}
+                    </AskAIButton>
                   )}
                   {!isAuthor && (
                     <button onClick={() => setReportingId(c._id)} className="flex items-center gap-1 hover:opacity-70 sm:opacity-0 sm:group-hover:opacity-100" style={{ color: C.mute }}>

@@ -1,4 +1,7 @@
-import "dotenv/config";
+import "./env.js";
+import path from "node:path";
+import fs from "node:fs";
+import { fileURLToPath } from "node:url";
 import express from "express";
 import mongoose from "mongoose";
 import cors from "cors";
@@ -43,6 +46,7 @@ import CommentVote from "./models/CommentVote.js";
 import { registerReputationRoutes, refreshReputation, answererPairs, rebuildReputation, repByAuthor, POINTS } from "./reputation.js";
 import { HIDDEN_STATUSES } from "./models/Moderation.js";
 import { findProfanity, profanityMessage, maskProfanity } from "./profanity.js";
+import { registerAssistantRoutes } from "./assistant.js";
 
 const app = express();
 app.use(cors());
@@ -340,6 +344,8 @@ registerQuizRoutes(app, { requireAuth, visibleFilter, canView, findVisiblePost, 
 registerReportRoutes(app, { requireAuth, findVisiblePost });
 registerVoteRoutes(app, { requireAuth, findVisiblePost });
 registerReputationRoutes(app, { optionalAuth });
+// Trợ lý AI: chat + tác vụ nhanh, đọc dữ liệu theo đúng quyền xem của người hỏi (BE/assistant.js)
+registerAssistantRoutes(app, { requireAuth, visibleFilter, canView });
 
 // ---------- Posts ----------
 
@@ -1287,6 +1293,17 @@ app.post("/api/notifications/:id/read", requireAuth, async (req, res) => {
 registerLiveRoutes(app, { requireAuth, optionalAuth, canView, visibleFilter, friendIdsOf, notify });
 registerFocusRoutes(app, { requireAuth, friendIdsOf });
 registerPresenceRoutes(app, { requireAuth });
+
+// ---------- Giao diện (bản build của FE) ----------
+// Khi deploy, FE được build vào FE/dist và BE phục vụ luôn: một địa chỉ cho cả web lẫn API.
+// Lúc dev chưa build thì bỏ qua (FE chạy riêng bằng vite).
+const FE_DIST = path.join(path.dirname(fileURLToPath(import.meta.url)), "../FE/dist");
+if (fs.existsSync(path.join(FE_DIST, "index.html"))) {
+  app.use(express.static(FE_DIST, { index: false, maxAge: "7d" }));
+  // Mọi đường dẫn không phải /api → index.html (ứng dụng một trang)
+  app.get(/^(?!\/api\/).*/, (req, res) => res.sendFile(path.join(FE_DIST, "index.html")));
+  console.log("Phục vụ giao diện từ FE/dist");
+}
 
 const PORT = process.env.PORT || 5000;
 app.listen(PORT, () => console.log(`🚀 Server chạy tại http://localhost:${PORT}`));

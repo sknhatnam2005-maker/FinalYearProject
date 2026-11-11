@@ -1,7 +1,10 @@
 import React, { useState } from "react";
-import { ArrowLeft, Plus, Trash2, Loader2, ClipboardPaste, ArrowLeftRight } from "lucide-react";
+import { ArrowLeft, Plus, Trash2, Loader2, ClipboardPaste, ArrowLeftRight, Sparkles } from "lucide-react";
 import { C, alpha } from "../constants";
 import { api } from "../api";
+import { useLang } from "../i18n";
+import { useAssistant } from "./Assistant";
+import { RichText } from "./Markup";
 import SubjectPicker, { rememberSubject } from "./SubjectPicker";
 import VisibilityPicker, { loadLastVisibility } from "./VisibilityPicker";
 
@@ -67,6 +70,32 @@ export default function DeckEditor({ deck, onCancel, onSaved }) {
   const [showImport, setShowImport] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+
+  // Tạo thẻ bằng AI (BE/assistant.js, tác vụ generate_flashcards): xem trước, bỏ chọn thẻ không ưng rồi nối vào bộ
+  const assistant = useAssistant();
+  const { lang, t } = useLang();
+  const [ai, setAi] = useState({ open: false, topic: "", count: 10, busy: false, error: "", result: null, picked: new Set() });
+  const generateAi = async () => {
+    setAi((s) => ({ ...s, busy: true, error: "" }));
+    try {
+      const r = await api.assistantQuick("generate_flashcards", { topic: ai.topic, subject, count: ai.count, lang });
+      setAi((s) => ({ ...s, busy: false, result: r, picked: new Set(r.cards.map((_, i) => i)) }));
+      if (!title.trim() && r.title) setTitle(r.title);
+      if (!description.trim() && r.description) setDescription(r.description);
+    } catch (err) {
+      setAi((s) => ({ ...s, busy: false, error: t(err.message) }));
+    }
+  };
+  const toggleAiPick = (i) =>
+    setAi((s) => {
+      const picked = new Set(s.picked);
+      picked.has(i) ? picked.delete(i) : picked.add(i);
+      return { ...s, picked };
+    });
+  const applyAi = () => {
+    importCards(ai.result.cards.filter((_, i) => ai.picked.has(i)));
+    setAi((s) => ({ ...s, open: false, result: null, picked: new Set() }));
+  };
 
   const patch = (key, changes) => setCards((cs) => cs.map((c) => (c.key === key ? { ...c, ...changes } : c)));
   const filled = cards.filter((c) => c.front.trim() || c.back.trim()).length;
@@ -142,10 +171,78 @@ export default function DeckEditor({ deck, onCancel, onSaved }) {
           >
             <ClipboardPaste size={13} /> Nhập nhanh
           </button>
+          {assistant?.enabled && (
+            <button
+              onClick={() => setAi((s) => ({ ...s, open: !s.open, topic: s.topic || [title, description].filter(Boolean).join(" — ") }))}
+              className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full hover:opacity-80"
+              style={{ ...font, color: ai.open ? C.paper : C.greenDeep, background: ai.open ? C.green : alpha(C.green, "14"), border: `1px solid ${alpha(C.green, "66")}` }}
+            >
+              <Sparkles size={13} /> {t("Tạo bằng AI")}
+            </button>
+          )}
         </div>
       </div>
 
       {showImport && <ImportBox onImport={importCards} onClose={() => setShowImport(false)} />}
+
+      {ai.open && (
+        <div className="rounded-xl p-4 space-y-3" style={{ background: C.paper, border: `1px dashed ${alpha(C.green, "88")}` }}>
+          <div className="flex items-center gap-2 text-sm font-semibold" style={{ ...font, color: C.ink }}>
+            <Sparkles size={15} style={{ color: C.green }} /> {t("Tạo thẻ bằng AI")}
+          </div>
+          <textarea
+            value={ai.topic}
+            onChange={(e) => setAi((s) => ({ ...s, topic: e.target.value }))}
+            rows={3}
+            maxLength={12000}
+            placeholder={t("Chủ đề hoặc dán nội dung cần ghi nhớ, vd. 'Đạo hàm các hàm cơ bản lớp 11' hoặc một đoạn ghi chép")}
+            className="w-full px-3 py-2 rounded-lg text-sm outline-none resize-y"
+            style={{ ...inputStyle, background: C.card }}
+          />
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="flex items-center gap-1.5 text-xs" style={{ ...font, color: C.ink2 }}>
+              {t("Số thẻ")}
+              <select value={ai.count} onChange={(e) => setAi((s) => ({ ...s, count: Number(e.target.value) }))} className="px-2 py-1 rounded-lg text-xs outline-none" style={{ ...inputStyle, background: C.card }}>
+                {[5, 10, 15, 20, 30].map((n) => (
+                  <option key={n} value={n}>{n}</option>
+                ))}
+              </select>
+            </label>
+            {!subject && <span className="text-xs" style={{ ...font, color: C.mustardDeep }}>{t("Chọn môn ở trên để thẻ đúng môn hơn")}</span>}
+            <button
+              onClick={generateAi}
+              disabled={ai.busy || ai.topic.trim().length < 3}
+              className="ml-auto flex items-center gap-1.5 text-xs font-semibold px-4 py-1.5 rounded-full disabled:opacity-40"
+              style={{ ...font, background: C.ink, color: C.paper }}
+            >
+              {ai.busy ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} />} {ai.result ? t("Tạo lại") : t("Tạo thẻ")}
+            </button>
+          </div>
+          {ai.error && <div className="text-xs" style={{ ...font, color: C.coral }}>{ai.error}</div>}
+          {ai.result && (
+            <div className="space-y-2">
+              <div className="text-xs" style={{ ...mono, color: C.mute }}>{t("Bỏ chọn thẻ không muốn thêm")}</div>
+              <div className="max-h-72 overflow-y-auto space-y-1.5 pr-1">
+                {ai.result.cards.map((c, i) => (
+                  <label key={i} className="flex items-start gap-2 p-2 rounded-lg cursor-pointer" style={{ background: C.card, border: `1px solid ${C.line}`, opacity: ai.picked.has(i) ? 1 : 0.5 }}>
+                    <input type="checkbox" checked={ai.picked.has(i)} onChange={() => toggleAiPick(i)} className="mt-1" />
+                    <span className="flex-1 min-w-0 grid sm:grid-cols-2 gap-x-3 text-[13px]" style={font}>
+                      <span className="break-words" style={{ color: C.ink }}><RichText text={c.front} hashtags={false} /></span>
+                      <span className="break-words" style={{ color: C.ink2 }}><RichText text={c.back} hashtags={false} /></span>
+                    </span>
+                  </label>
+                ))}
+              </div>
+              <div className="flex items-center justify-end gap-2">
+                <button onClick={() => setAi((s) => ({ ...s, open: false, result: null }))} className="text-sm px-3 py-1.5 hover:opacity-70" style={{ ...font, color: C.mute }}>Huỷ</button>
+                <button onClick={applyAi} disabled={!ai.picked.size} className="text-sm font-semibold px-4 py-1.5 rounded-full disabled:opacity-40" style={{ ...font, background: C.ink, color: C.paper }}>
+                  {t("Thêm {n} thẻ", { n: ai.picked.size })}
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
 
       <div className="space-y-2">
         {cards.map((c, i) => (

@@ -3,6 +3,7 @@ import { ArrowLeft, Loader2, ExternalLink, Layers, CalendarClock, BookOpenCheck 
 import { C, alpha } from "../constants";
 import { api } from "../api";
 import { RichText } from "./Markup";
+import { AskAIButton } from "./Assistant";
 import SubjectTag from "./SubjectTag";
 
 // Ôn thẻ kiểu Anki: xem mặt trước → "Hiện đáp án" → tự chấm Lại / Khó / Tốt / Dễ.
@@ -216,6 +217,15 @@ export function ReviewSession({ deckId = null, title = "Ôn tập hôm nay", onE
                 <ExternalLink size={12} /> Xem bài gốc
               </button>
             )}
+            <AskAIButton
+              variant="link"
+              size={12}
+              className="self-start mt-2 text-xs"
+              prompt="Giải thích thêm về thẻ này: vì sao đáp án như vậy, mẹo ghi nhớ và một ví dụ"
+              context={{ card: { front: current.front, back: current.back, subject: current.subject, deckTitle: current.deckTitle } }}
+            >
+              Giải thích thêm
+            </AskAIButton>
           </>
         ) : (
           <div className="flex-1" />

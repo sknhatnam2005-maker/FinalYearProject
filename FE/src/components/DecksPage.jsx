@@ -398,7 +398,9 @@ function BackButton({ onClick }) {
 // Trang "Thẻ ôn tập". screen: list | detail | edit | review | study | quiz
 // intent: { kind: "review", nonce } từ thông báo nhắc ôn / banner bảng tin → mở thẳng lượt ôn tất cả
 export default function DecksPage({ onOpenPerson, onOpenPost, intent, onSrsChanged }) {
-  const [screen, setScreen] = useState(() => (intent?.kind === "review" ? { kind: "review", deckId: null } : { kind: "list" }));
+  // intent: { kind: "review" } mở lượt ôn; { kind: "open", deckId } mở thẳng một bộ (vd. từ liên kết của Trợ lý AI)
+  const fromIntent = (i) => (i?.kind === "review" ? { kind: "review", deckId: null } : i?.kind === "open" ? { kind: "detail", id: i.deckId } : { kind: "list" });
+  const [screen, setScreen] = useState(() => fromIntent(intent));
   const [summary, setSummary] = useState(null);
   const loadSummary = () =>
     api
@@ -412,7 +414,7 @@ export default function DecksPage({ onOpenPerson, onOpenPost, intent, onSrsChang
     if (screen.kind === "list") loadSummary();
   }, [screen.kind]);
   useEffect(() => {
-    if (intent?.kind === "review") setScreen({ kind: "review", deckId: null });
+    if (intent) setScreen(fromIntent(intent));
   }, [intent?.nonce]);
   const [reloadKey, setReloadKey] = useState(0);
   const [filters, setFilters] = useState({ tab: "all", subject: "", query: "" });

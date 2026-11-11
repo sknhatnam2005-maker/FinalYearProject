@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { Search, Loader2, FileText, Download, ExternalLink, MessageSquareText, Library, X } from "lucide-react";
+import { Search, Loader2, FileText, Download, ExternalLink, MessageSquareText, Library, X, Sparkles } from "lucide-react";
 import { C, alpha } from "../constants";
 import { subjectColor } from "../data";
 import SubjectPicker from "./SubjectPicker";
@@ -8,12 +8,14 @@ import EmptyState from "./EmptyState";
 import SubjectTag from "./SubjectTag";
 import { DocMeta } from "./Attachments";
 import { SaveButton } from "./Saved";
+import { useAssistant, AskAIButton } from "./Assistant";
 
 const font = { fontFamily: "'Inter', sans-serif" };
 const mono = { fontFamily: "'IBM Plex Mono', monospace" };
 const EMPTY_FILTERS = { subject: "", type: "", q: "" };
 
 function DocCard({ doc, onOpenPost }) {
+  const assistant = useAssistant();
   const isImage = doc.mimeType.startsWith("image/");
   return (
     <div className="rounded-2xl overflow-hidden flex flex-col" style={{ background: C.card, border: `1px solid ${C.line}` }}>
@@ -45,6 +47,10 @@ function DocCard({ doc, onOpenPost }) {
           { icon: ExternalLink, label: "Xem", href: fileUrl(doc._id), target: "_blank" },
           { icon: Download, label: "Tải", href: fileUrl(doc._id, { download: true }) },
           { icon: MessageSquareText, label: "Bài đăng", onClick: () => onOpenPost(doc.postId) },
+          // Trợ lý AI đọc thẳng file (PDF / ảnh) và tóm tắt trong khung chat
+          ...(assistant?.enabled
+            ? [{ icon: Sparkles, label: "Tóm tắt", onClick: () => assistant.ask("Tóm tắt tài liệu này: nội dung chính, các ý quan trọng cần nhớ", { document: { fileId: doc._id, name: doc.name, subject: doc.subject, postId: doc.postId, lecturer: doc.lecturer } }) }]
+            : []),
         ].map(({ icon: Icon, label, ...action }, i) => {
           const Tag = action.href ? "a" : "button";
           return (
@@ -139,6 +145,8 @@ export default function LibraryPage({ onOpenPost }) {
               Slide, đề thi, ghi chép được chia sẻ trong các bài đăng
             </div>
           </div>
+          <div className="flex items-center gap-2 shrink-0">
+          <AskAIButton prompt="Tìm giúp tôi tài liệu về " send={false} title="Mô tả tài liệu cần tìm, trợ lý sẽ tìm trong Thư viện">Nhờ AI tìm</AskAIButton>
           {activeCount > 0 && (
             <button
               onClick={() => {
@@ -151,6 +159,7 @@ export default function LibraryPage({ onOpenPost }) {
               <X size={13} /> Xoá bộ lọc ({activeCount})
             </button>
           )}
+          </div>
         </div>
 
         <div className="flex items-center gap-2 px-3 py-2 rounded-full" style={{ background: C.paper, border: `1px solid ${C.line}` }}>

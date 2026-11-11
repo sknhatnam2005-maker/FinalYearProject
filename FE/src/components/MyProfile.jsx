@@ -3,6 +3,7 @@ import { Pencil, Check, X, Loader2, Camera, Trash2, School, Lock } from "lucide-
 import { C, alpha, DEFAULT_AVATAR_COLOR } from "../constants";
 import { api, resizeImage } from "../api";
 import Avatar from "./Avatar";
+import { MyPresence } from "./Presence";
 import RoleBadge from "./RoleBadge";
 import { SubjectStrengths } from "./Reputation";
 import SubjectTag from "./SubjectTag";
@@ -137,7 +138,9 @@ export default function MyProfile({ user, postCount, onUpdated, onOpenPerson, on
         <div className="px-5 pb-5">
           <div className="flex items-end justify-between gap-3">
             <div className="relative z-10 -mt-12 inline-flex rounded-full" style={{ border: `4px solid ${C.card}`, background: C.card }}>
-              <Avatar label={(editing ? form.name : user.name) || "?"} size={88} color={avatarColor} src={avatarUrl} />
+              <MyPresence size={88} dotSize={22}>
+                <Avatar label={(editing ? form.name : user.name) || "?"} size={88} color={avatarColor} src={avatarUrl} />
+              </MyPresence>
               {editing && (
                 <button
                   type="button"

@@ -2,6 +2,7 @@ import React from "react";
 import { User, Settings, LogOut, Sun, Moon, Monitor } from "lucide-react";
 import { C } from "../constants";
 import { useT, LanguageToggle } from "../i18n";
+import { PresenceMenuSection } from "./Presence";
 
 const THEMES = [
   { key: "light", label: "Sáng", icon: Sun },
@@ -19,9 +20,10 @@ export default function ProfileMenu({ onClose, onViewProfile, onOpenSettings, on
   return (
     <>
       <div className="fixed inset-0 z-30" onClick={onClose} />
-      <div className="absolute right-0 top-12 w-56 rounded-2xl overflow-hidden z-40 py-1" style={{ background: C.card, border: `1px solid ${C.line}`, boxShadow: "0 8px 24px rgba(28,37,65,0.12)" }}>
+      <div className="absolute right-0 top-12 w-56 rounded-2xl overflow-hidden z-40 pb-1" style={{ background: C.card, border: `1px solid ${C.line}`, boxShadow: "0 8px 24px rgba(28,37,65,0.12)" }}>
+        <PresenceMenuSection />
         {items.map((item) => (
-          <button key={item.label} onClick={item.onClick} className="w-full flex items-center gap-3 px-4 py-2.5 text-left hover:opacity-70" style={{ color: C.ink2, fontFamily: "'Inter', sans-serif" }}>
+          <button key={item.label} onClick={item.onClick} className="w-full flex items-center gap-3 px-4 py-2.5 text-left hover:opacity-70 first-of-type:mt-1" style={{ color: C.ink2, fontFamily: "'Inter', sans-serif" }}>
             <item.icon size={16} />
             <span className="text-sm">{tr(item.label)}</span>
           </button>

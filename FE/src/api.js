@@ -1,5 +1,7 @@
 import { translate } from "./i18n";
-const API_URL = "http://localhost:5000/api";
+// Khi chạy dev (vite, cổng 5173) gọi thẳng BE ở cổng 5000; bản build được BE phục vụ chung một địa chỉ nên dùng "/api".
+// Muốn FE và BE ở hai địa chỉ khác nhau thì đặt VITE_API_URL lúc build, vd. https://api.example.com/api
+const API_URL = import.meta.env.VITE_API_URL || (import.meta.env.DEV ? "http://localhost:5000/api" : "/api");
 
 function getToken() {
   return localStorage.getItem("gochoc_token");
@@ -227,7 +229,59 @@ export const api = {
   getNotifications: () => request("/notifications"),
   markAllNotificationsRead: () => request("/notifications/read-all", { method: "POST" }),
   markNotificationRead: (id) => request(`/notifications/${id}/read`, { method: "POST" }),
+
+  // Trợ lý AI (BE/assistant.js). Hội thoại stream dùng streamAssistantChat bên dưới
+  assistantConfig: () => request("/assistant/config"),
+  assistantConversations: () => request("/assistant/conversations"),
+  assistantConversation: (id) => request(`/assistant/conversations/${id}`),
+  deleteAssistantConversation: (id) => request(`/assistant/conversations/${id}`, { method: "DELETE" }),
+  clearAssistantConversations: () => request("/assistant/conversations", { method: "DELETE" }),
+  // action: improve_question | suggest_hashtags | generate_flashcards | generate_quiz (+ input tuỳ tác vụ)
+  assistantQuick: (action, input = {}) => request("/assistant/quick", { method: "POST", body: JSON.stringify({ action, ...input }) }),
 };
+
+// Hội thoại với Trợ lý AI: server trả Server-Sent Events, mỗi sự kiện là một dòng "data: {json}".
+// onEvent nhận lần lượt { type: "meta" | "status" | "tool" | "text" | "artifact" | "error" | "done", ... }
+export async function streamAssistantChat(body, { onEvent, signal } = {}) {
+  const token = getToken();
+  const res = await fetch(`${API_URL}/assistant/chat`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    body: JSON.stringify(body),
+    signal,
+  });
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    const err = new Error(data.message || "Có lỗi xảy ra, vui lòng thử lại");
+    err.status = res.status;
+    err.data = data;
+    throw err;
+  }
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  const handle = (chunk) => {
+    for (const line of chunk.split("\n")) {
+      if (!line.startsWith("data: ")) continue;
+      try {
+        onEvent?.(JSON.parse(line.slice(6)));
+      } catch {
+        // dòng hỏng thì bỏ qua
+      }
+    }
+  };
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    let i;
+    while ((i = buffer.indexOf("\n\n")) >= 0) {
+      handle(buffer.slice(0, i));
+      buffer = buffer.slice(i + 2);
+    }
+  }
+  if (buffer.trim()) handle(buffer);
+}
 
 export const MAX_UPLOAD_MB = 20;
 export const ACCEPTED_FILES = "application/pdf,image/jpeg,image/png,image/webp,image/gif";

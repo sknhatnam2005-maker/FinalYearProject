@@ -1,10 +1,11 @@
 import React, { useState } from "react";
-import { Settings, Sun, Moon, Monitor, Type, Bell, BellOff, Lock, KeyRound, Eye, EyeOff, Mail, LogOut, Loader2, Check, UserCog, MonitorSmartphone, Languages } from "lucide-react";
+import { Settings, Sun, Moon, Monitor, Type, Bell, BellOff, Lock, KeyRound, Eye, EyeOff, Mail, LogOut, Loader2, Check, UserCog, MonitorSmartphone, Languages, Sparkles, Trash2 } from "lucide-react";
 import { C, alpha } from "../constants";
 import { api } from "../api";
 import { loadFontScale, applyFontScale } from "../theme";
 import { useLang, LANGUAGES } from "../i18n";
 import { VISIBILITY, loadLastVisibility, saveLastVisibility } from "./VisibilityPicker";
+import { useAssistant } from "./Assistant";
 
 const font = { fontFamily: "'Inter', sans-serif" };
 const mono = { fontFamily: "'IBM Plex Mono', monospace" };
@@ -219,6 +220,75 @@ function DesktopNotifyRow() {
   );
 }
 
+// Tuỳ chọn Trợ lý AI (lưu trong trình duyệt) + xoá lịch sử trò chuyện (lưu trên máy chủ)
+function AssistantSettings() {
+  const { t } = useLang();
+  const a = useAssistant();
+  const [clearing, setClearing] = useState(false);
+  const [cleared, setCleared] = useState(false);
+  if (!a) return null;
+  const clearHistory = async () => {
+    if (!window.confirm(t("Xoá toàn bộ lịch sử trò chuyện với trợ lý AI?"))) return;
+    setClearing(true);
+    try {
+      await api.clearAssistantConversations();
+      a.newChat();
+      setCleared(true);
+    } catch (err) {
+      alert(t(err.message));
+    } finally {
+      setClearing(false);
+    }
+  };
+  return (
+    <Section
+      icon={Sparkles}
+      title={t("Trợ lý AI")}
+      desc={a.enabled ? t("Trợ lý hiểu Góc Học và biết bạn đang xem gì để giải thích bài, tóm tắt tài liệu, tạo thẻ và quiz.") : t("Chưa bật trên máy chủ: thêm GEMINI_API_KEY (miễn phí) hoặc ANTHROPIC_API_KEY vào BE/.env rồi khởi động lại server.")}
+    >
+      {a.enabled && (
+        <div className="divide-y" style={{ borderColor: C.line }}>
+          <div style={{ borderColor: C.line }}>
+            <Row label={t("Nút trợ lý nổi ở góc màn hình")} desc={t("Vẫn mở được từ nút AI trên thanh đầu trang.")}>
+              <Switch on={a.prefs.bubble} onChange={(v) => a.setPrefs({ bubble: v })} />
+            </Row>
+          </div>
+          <div style={{ borderColor: C.line }}>
+            <Row label={t("Gửi kèm trang đang xem")} desc={t("Để trợ lý biết bài viết, môn, tài liệu bạn đang mở. Tắt nếu muốn hỏi chung chung.")}>
+              <Switch on={a.prefs.sendContext} onChange={(v) => a.setPrefs({ sendContext: v })} />
+            </Row>
+          </div>
+          <div className="py-2.5" style={{ borderColor: C.line }}>
+            <div className="text-sm font-medium mb-1.5" style={{ ...font, color: C.ink }}>{t("Ngôn ngữ trả lời")}</div>
+            <Segmented
+              options={[
+                { key: "auto", label: t("Theo giao diện"), emoji: "🌐" },
+                { key: "vi", label: "Tiếng Việt", emoji: "VI" },
+                { key: "en", label: "English", emoji: "EN" },
+              ]}
+              value={a.prefs.answerLang}
+              onChange={(v) => a.setPrefs({ answerLang: v })}
+            />
+          </div>
+          <div style={{ borderColor: C.line }}>
+            <Row label={t("Lịch sử trò chuyện")} desc={cleared ? t("Đã xoá.") : t("Hội thoại được lưu trong tài khoản của bạn để mở lại trên mọi thiết bị.")}>
+              <button
+                onClick={clearHistory}
+                disabled={clearing}
+                className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg shrink-0 disabled:opacity-50"
+                style={{ ...font, background: C.paper, border: `1px solid ${C.line}`, color: C.coral }}
+              >
+                {clearing ? <Loader2 size={13} className="animate-spin" /> : <Trash2 size={13} />} {t("Xoá lịch sử")}
+              </button>
+            </Row>
+          </div>
+          <div className="pt-2.5 text-[11px]" style={{ ...mono, color: C.mute }}>Model: {a.config?.model}</div>
+        </div>
+      )}
+    </Section>
+  );
+}
+
 export default function SettingsPage({ user, theme, onThemeChange, onUserUpdated, onEditProfile, onLogout }) {
   const { lang, setLang, t } = useLang();
   const [scale, setScale] = useState(loadFontScale);
@@ -330,6 +400,8 @@ export default function SettingsPage({ user, theme, onThemeChange, onUserUpdated
         </div>
         {notifyError && <p className="text-xs mt-2" style={{ ...font, color: C.coral }}>{notifyError}</p>}
       </Section>
+
+      <AssistantSettings />
 
       <button
         onClick={onLogout}

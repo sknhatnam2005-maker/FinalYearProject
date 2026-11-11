@@ -9,7 +9,7 @@ import { useCall } from "./CallManager";
 import { ReactionButton, ReactionSummary, myReaction, toggleReactionLocal } from "./Reactions";
 import { RichText } from "./Markup";
 import { useT, translate } from "../i18n";
-import { usePresence, WithPresence, PresencePicker, PRESENCE, lastActiveText } from "./Presence";
+import { usePresence, WithPresence, PRESENCE, lastActiveText } from "./Presence";
 import { MediaTools, MediaPreview, MediaView, useMediaAttachment, mediaPayload, insertAtCursor } from "./MediaPicker";
 
 const LIST_POLL_MS = 5000;
@@ -370,7 +370,6 @@ export default function MessagesPage({ currentUser, initialPerson, onUnreadChang
               <UsersRound size={14} /> {t("Tạo nhóm")}
             </button>
           </div>
-          <PresencePicker />
           <div className="flex items-center gap-2 px-3 py-1.5 rounded-full" style={{ background: C.paper, border: `1px solid ${C.line}` }}>
             <Search size={14} style={{ color: C.mute }} />
             <input

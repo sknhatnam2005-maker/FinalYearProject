@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import {
+  Languages,
   Home,
   Compass,
   MessageCircle,
@@ -23,7 +24,7 @@ import LivePage from "./components/LivePage";
 import { C, FONTS, alpha } from "./constants";
 import { subjectColor, notifications as fallbackNotifications } from "./data";
 import { loadRecentSubjects } from "./components/SubjectPicker";
-import { api, clearToken, timeAgo } from "./api";
+import { api, clearToken, timeAgo, fileUrl } from "./api";
 import { loadTheme, applyTheme, isDarkNow } from "./theme";
 
 import Avatar from "./components/Avatar";
@@ -47,7 +48,7 @@ import DecksPage from "./components/DecksPage";
 import ModerationPage from "./components/ModerationPage";
 import { TopExpertLine } from "./components/Reputation";
 import { FocusProvider, FocusMini } from "./components/Focus";
-import { PresenceProvider } from "./components/Presence";
+import { PresenceProvider, MyPresence } from "./components/Presence";
 import { HashtagProvider } from "./components/Hashtag";
 import QuizPage, { QuizLinkProvider } from "./components/QuizPage";
 import PersonProfile from "./components/PersonProfile";
@@ -55,12 +56,13 @@ import MyProfile from "./components/MyProfile";
 import MessagesPage from "./components/MessagesPage";
 import UserSearch from "./components/UserSearch";
 import CompleteProfileModal from "./components/CompleteProfileModal";
-import { useT } from "./i18n";
+import { useLang } from "./i18n";
+import { AssistantProvider, AssistantWidget, AssistantHeaderButton, postContext } from "./components/Assistant";
 
 const MODERATION_NOTIFS = ["content_removed", "content_restored", "report_resolved"];
 
 export default function GocHoc() {
-  const t = useT();
+  const { lang, setLang, t } = useLang();
   const [currentUser, setCurrentUser] = useState(null);
   const [authChecked, setAuthChecked] = useState(false);
 
@@ -432,6 +434,48 @@ export default function GocHoc() {
   const setAccepted = (postId, acceptedCommentId) =>
     setPosts((ps) => ps.map((p) => (p._id === postId ? { ...p, acceptedCommentId } : p)));
 
+  // Trợ lý AI: ngữ cảnh trang đang mở (để trả lời đúng bài / môn / tài liệu đang xem)
+  // và điều hướng khi bấm liên kết gochoc:// trong câu trả lời (xem components/AssistantMarkdown.jsx)
+  const assistantContext = {
+    view,
+    subject: view === "topic" ? activeTopic : undefined,
+    post: sharedPostId && sharedPost ? postContext(sharedPost) : undefined,
+    search: view === "search" ? searchQuery : undefined,
+    person: view === "person" && activePerson ? { name: activePerson.name, handle: activePerson.handle } : undefined,
+    mySubjects,
+  };
+  const navigateFromAssistant = async (target) => {
+    const { kind, id, value } = target || {};
+    if (kind === "post") return openPost(id);
+    if (kind === "subject") return openTopic(value);
+    if (kind === "quiz") return openQuiz(id);
+    if (kind === "review") return openReview();
+    if (kind === "search") return openSearch(value);
+    if (kind === "tag") return openTag(value);
+    if (kind === "file") return window.open(fileUrl(id), "_blank", "noopener");
+    if (kind === "deck") {
+      if (sharedPostId) closeSharedPost();
+      setDecksIntent({ kind: "open", deckId: id, nonce: Date.now() });
+      setView("decks");
+      window.scrollTo({ top: 0 });
+      return;
+    }
+    if (kind === "view") {
+      if (!nav.some((n) => n.key === value) && value !== "settings" && value !== "profile") return;
+      if (sharedPostId) closeSharedPost();
+      openNav(value);
+      window.scrollTo({ top: 0 });
+      return;
+    }
+    if (kind === "user") {
+      try {
+        openPerson(await api.getProfile(id));
+      } catch {
+        // người dùng không tồn tại
+      }
+    }
+  };
+
   if (!authChecked) {
     return (
       <div className="min-h-screen flex items-center justify-center" style={{ background: C.paper }}>
@@ -451,6 +495,7 @@ export default function GocHoc() {
     <QuizLinkProvider openQuiz={openQuiz} createQuizFor={createQuizFor}>
     <FocusProvider currentUserId={currentUser.id}>
     <PresenceProvider currentUserId={currentUser.id}>
+    <AssistantProvider currentUser={currentUser} pageContext={assistantContext} onNavigate={navigateFromAssistant}>
     <div style={{ background: C.paper, minHeight: "100vh" }}>
       <style>{FONTS}</style>
       {(!currentUser.role || !currentUser.birthDate || !currentUser.gender) && (
@@ -481,6 +526,17 @@ export default function GocHoc() {
         />
 
         <div className="flex items-center gap-1 ml-auto">
+          <AssistantHeaderButton />
+          {/* Đổi nhanh Tiếng Việt / English */}
+          <button
+            onClick={() => setLang(lang === "vi" ? "en" : "vi")}
+            className="flex items-center gap-1 px-2 py-1.5 rounded-full hover:opacity-70"
+            style={{ color: C.ink }}
+            title={lang === "vi" ? "Switch to English" : "Chuyển sang Tiếng Việt"}
+          >
+            <Languages size={18} />
+            <span className="text-[11px] font-bold" style={{ fontFamily: "'IBM Plex Mono', monospace" }}>{lang === "vi" ? "VI" : "EN"}</span>
+          </button>
           <button
             onClick={() => changeTheme(dark ? "light" : "dark")}
             className="p-2 rounded-full hover:opacity-70"
@@ -518,7 +574,9 @@ export default function GocHoc() {
 
           <div className="relative">
             <button onClick={() => { setProfileMenuOpen((v) => !v); setNotifOpen(false); }}>
-              <Avatar label={currentUser.name} size={34} color={C.ink} src={currentUser.avatarUrl} />
+              <MyPresence size={34} dotSize={11} ring={C.paper}>
+                <Avatar label={currentUser.name} size={34} color={C.ink} src={currentUser.avatarUrl} />
+              </MyPresence>
             </button>
             {profileMenuOpen && (
               <ProfileMenu
@@ -868,8 +926,11 @@ export default function GocHoc() {
             {n.badge ? <span className="absolute top-0 right-0 w-2 h-2 rounded-full" style={{ background: C.coral }} /> : null}
           </button>
         ))}
+        <AssistantHeaderButton />
       </div>
     </div>
+    <AssistantWidget />
+    </AssistantProvider>
     </PresenceProvider>
     </FocusProvider>
     </QuizLinkProvider>

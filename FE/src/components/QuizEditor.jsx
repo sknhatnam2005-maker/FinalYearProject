@@ -1,10 +1,12 @@
 import React, { useState } from "react";
-import { ArrowLeft, Plus, Trash2, Loader2, FileText, ClipboardPaste, ChevronUp, ChevronDown, Check } from "lucide-react";
+import { ArrowLeft, Plus, Trash2, Loader2, FileText, ClipboardPaste, ChevronUp, ChevronDown, Check, Sparkles } from "lucide-react";
 import { C, alpha } from "../constants";
 import { api } from "../api";
+import { useLang } from "../i18n";
+import { useAssistant } from "./Assistant";
 import SubjectPicker, { rememberSubject } from "./SubjectPicker";
 import VisibilityPicker, { loadLastVisibility } from "./VisibilityPicker";
-import { MarkupPreview } from "./Markup";
+import { MarkupPreview, RichText } from "./Markup";
 
 const font = { fontFamily: "'Inter', sans-serif" };
 const mono = { fontFamily: "'IBM Plex Mono', monospace" };
@@ -53,6 +55,34 @@ export default function QuizEditor({ quiz, doc, onCancel, onSaved }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const attachedDoc = quiz?.doc || doc;
+
+  // Soạn câu hỏi bằng AI (BE/assistant.js, tác vụ generate_quiz): từ chủ đề tự nhập hoặc từ tài liệu đang gắn
+  const assistant = useAssistant();
+  const { lang, t } = useLang();
+  const [ai, setAi] = useState({ open: false, topic: "", count: 5, difficulty: "medium", source: attachedDoc?.postId ? "doc" : "topic", busy: false, error: "", result: null, picked: new Set() });
+  const generateAi = async () => {
+    setAi((s) => ({ ...s, busy: true, error: "" }));
+    try {
+      const useDoc = ai.source === "doc" && attachedDoc?.postId;
+      const r = await api.assistantQuick("generate_quiz", { topic: ai.topic, subject, count: ai.count, difficulty: ai.difficulty, postId: useDoc ? attachedDoc.postId : undefined, lang });
+      setAi((s) => ({ ...s, busy: false, result: r, picked: new Set(r.questions.map((_, i) => i)) }));
+      if (!title.trim() && r.title) setTitle(r.title);
+      if (!description.trim() && r.description) setDescription(r.description);
+    } catch (err) {
+      setAi((s) => ({ ...s, busy: false, error: t(err.message) }));
+    }
+  };
+  const toggleAiPick = (i) =>
+    setAi((s) => {
+      const picked = new Set(s.picked);
+      picked.has(i) ? picked.delete(i) : picked.add(i);
+      return { ...s, picked };
+    });
+  const applyAi = () => {
+    const chosen = ai.result.questions.filter((_, i) => ai.picked.has(i)).map((q) => ({ text: q.text, options: [...q.options], correct: q.correct, explanation: q.explanation || "" }));
+    setQuestions((qs) => [...qs.filter((q) => q.text.trim() || q.options.some((o) => o.trim())), ...chosen]);
+    setAi((s) => ({ ...s, open: false, result: null, picked: new Set() }));
+  };
 
   const patch = (i, p) => setQuestions((qs) => qs.map((q, j) => (j === i ? { ...q, ...p } : q)));
   const setOption = (i, k, v) => setQuestions((qs) => qs.map((q, j) => (j === i ? { ...q, options: q.options.map((o, x) => (x === k ? v : o)) } : q)));
@@ -126,10 +156,116 @@ export default function QuizEditor({ quiz, doc, onCancel, onSaved }) {
 
       <div className="flex items-center justify-between">
         <span className="text-xs font-semibold uppercase tracking-wide" style={{ ...mono, color: C.mute }}>{questions.length} câu hỏi</span>
-        <button onClick={() => setPasteOpen((v) => !v)} className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full hover:opacity-80" style={{ ...font, color: C.ink2, border: `1px solid ${C.line}`, background: pasteOpen ? C.highlight : C.card }}>
-          <ClipboardPaste size={13} /> Dán nhanh
-        </button>
+        <div className="flex gap-2">
+          <button onClick={() => setPasteOpen((v) => !v)} className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full hover:opacity-80" style={{ ...font, color: C.ink2, border: `1px solid ${C.line}`, background: pasteOpen ? C.highlight : C.card }}>
+            <ClipboardPaste size={13} /> Dán nhanh
+          </button>
+          {assistant?.enabled && (
+            <button
+              onClick={() => setAi((s) => ({ ...s, open: !s.open, topic: s.topic || [title.replace(/^Quiz:\s*/i, ""), description].filter(Boolean).join(" — ") }))}
+              className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full hover:opacity-80"
+              style={{ ...font, color: ai.open ? C.paper : C.greenDeep, background: ai.open ? C.green : alpha(C.green, "14"), border: `1px solid ${alpha(C.green, "66")}` }}
+            >
+              <Sparkles size={13} /> {t("Soạn bằng AI")}
+            </button>
+          )}
+        </div>
       </div>
+
+      {ai.open && (
+        <div className="rounded-2xl p-4 space-y-3" style={{ background: C.card, border: `1px dashed ${alpha(C.green, "88")}` }}>
+          <div className="flex items-center gap-2 text-sm font-semibold" style={{ ...font, color: C.ink }}>
+            <Sparkles size={15} style={{ color: C.green }} /> {t("Soạn câu hỏi bằng AI")}
+          </div>
+          {attachedDoc?.postId && (
+            <div className="flex gap-1">
+              {[
+                { key: "doc", label: t("Từ tài liệu đính kèm") },
+                { key: "topic", label: t("Từ chủ đề tự nhập") },
+              ].map((o) => (
+                <button
+                  key={o.key}
+                  onClick={() => setAi((s) => ({ ...s, source: o.key }))}
+                  className="flex-1 text-xs font-semibold px-2 py-1.5 rounded-lg"
+                  style={{ ...font, background: ai.source === o.key ? C.ink : C.paper, color: ai.source === o.key ? C.paper : C.ink2, border: `1px solid ${ai.source === o.key ? C.ink : C.line}` }}
+                >
+                  {o.label}
+                </button>
+              ))}
+            </div>
+          )}
+          <textarea
+            value={ai.topic}
+            onChange={(e) => setAi((s) => ({ ...s, topic: e.target.value }))}
+            rows={3}
+            maxLength={12000}
+            placeholder={ai.source === "doc" && attachedDoc?.postId ? t("Chủ đề / yêu cầu thêm (không bắt buộc khi đã có tài liệu)") : t("Chủ đề hoặc dán nội dung, vd. 'Chương 3: Đạo hàm – Toán 11'")}
+            className="w-full px-3 py-2 rounded-xl text-sm outline-none resize-y"
+            style={inputStyle}
+          />
+          <div className="flex flex-wrap items-center gap-3">
+            <label className="flex items-center gap-1.5 text-xs" style={{ ...font, color: C.ink2 }}>
+              {t("Số câu")}
+              <select value={ai.count} onChange={(e) => setAi((s) => ({ ...s, count: Number(e.target.value) }))} className="px-2 py-1 rounded-lg text-xs outline-none" style={inputStyle}>
+                {[3, 5, 10, 15, 20].map((n) => (
+                  <option key={n} value={n}>{n}</option>
+                ))}
+              </select>
+            </label>
+            <label className="flex items-center gap-1.5 text-xs" style={{ ...font, color: C.ink2 }}>
+              {t("Độ khó")}
+              <select value={ai.difficulty} onChange={(e) => setAi((s) => ({ ...s, difficulty: e.target.value }))} className="px-2 py-1 rounded-lg text-xs outline-none" style={inputStyle}>
+                {[
+                  ["easy", t("Dễ")],
+                  ["medium", t("Vừa")],
+                  ["hard", t("Khó")],
+                  ["mixed", t("Trộn")],
+                ].map(([k, label]) => (
+                  <option key={k} value={k}>{label}</option>
+                ))}
+              </select>
+            </label>
+            <button
+              onClick={generateAi}
+              disabled={ai.busy || (!(ai.source === "doc" && attachedDoc?.postId) && ai.topic.trim().length < 3)}
+              className="ml-auto flex items-center gap-1.5 text-xs font-semibold px-4 py-1.5 rounded-full disabled:opacity-40"
+              style={{ ...font, background: C.ink, color: C.paper }}
+            >
+              {ai.busy ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} />} {ai.result ? t("Tạo lại") : t("Soạn câu hỏi")}
+            </button>
+          </div>
+          {ai.error && <div className="text-xs" style={{ ...font, color: C.coral }}>{ai.error}</div>}
+          {ai.result && (
+            <div className="space-y-2">
+              <div className="text-xs" style={{ ...mono, color: C.mute }}>{t("Bỏ chọn câu không muốn thêm")}</div>
+              <div className="max-h-80 overflow-y-auto space-y-1.5 pr-1">
+                {ai.result.questions.map((q, i) => (
+                  <label key={i} className="flex items-start gap-2 p-2.5 rounded-xl cursor-pointer" style={{ background: C.paper, border: `1px solid ${C.line}`, opacity: ai.picked.has(i) ? 1 : 0.5 }}>
+                    <input type="checkbox" checked={ai.picked.has(i)} onChange={() => toggleAiPick(i)} className="mt-1" />
+                    <span className="flex-1 min-w-0 text-[13px] space-y-1" style={font}>
+                      <span className="block font-medium break-words" style={{ color: C.ink }}>{i + 1}. <RichText text={q.text} hashtags={false} /></span>
+                      <span className="grid sm:grid-cols-2 gap-x-3">
+                        {q.options.map((o, k) => (
+                          <span key={k} className="break-words" style={{ color: k === q.correct ? C.green : C.ink2, fontWeight: k === q.correct ? 600 : 400 }}>
+                            <span style={mono}>{LETTERS[k]}.</span> <RichText text={o} hashtags={false} />
+                          </span>
+                        ))}
+                      </span>
+                      {q.explanation && <span className="block text-xs" style={{ color: C.mute }}>→ <RichText text={q.explanation} hashtags={false} /></span>}
+                    </span>
+                  </label>
+                ))}
+              </div>
+              <div className="flex items-center justify-end gap-2">
+                <button onClick={() => setAi((s) => ({ ...s, open: false, result: null }))} className="text-sm px-3 py-1.5 hover:opacity-70" style={{ ...font, color: C.mute }}>Huỷ</button>
+                <button onClick={applyAi} disabled={!ai.picked.size} className="text-sm font-semibold px-4 py-1.5 rounded-full disabled:opacity-40" style={{ ...font, background: C.ink, color: C.paper }}>
+                  {t("Thêm {n} câu", { n: ai.picked.size })}
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
 
       {pasteOpen && (
         <div className="rounded-2xl p-4 space-y-2" style={{ background: C.card, border: `1px dashed ${C.line}` }}>

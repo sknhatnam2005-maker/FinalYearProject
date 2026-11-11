@@ -380,7 +380,7 @@ export default function LiveRoom({ stream: initialInfo, isHost, mediaStream, noM
 
   return (
     <div
-      className={minimized ? "fixed z-40 right-4 bottom-20 md:bottom-4 w-72 sm:w-80 rounded-2xl" : "space-y-3"}
+      className={minimized ? "fixed z-40 right-4 md:right-[88px] bottom-20 md:bottom-4 w-72 sm:w-80 rounded-2xl" : "space-y-3"}
       style={minimized ? { boxShadow: "0 12px 32px rgba(28,37,65,0.35)" } : undefined}
     >
       <button
