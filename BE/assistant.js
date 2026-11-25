@@ -1,8 +1,9 @@
 import mongoose from "mongoose";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodTool } from "@anthropic-ai/sdk/helpers/beta/zod";
-import { GoogleGenAI, ApiError as GeminiApiError } from "@google/genai";
+import { extractText, getDocumentProxy } from "unpdf";
 import { z } from "zod";
+import { poolRequest, poolSize, poolCurrent, poolSummary, sseChunks, coolDown, PoolError } from "./aiPool.js";
 import User from "./models/User.js";
 import Post from "./models/Post.js";
 import Comment from "./models/Comment.js";
@@ -21,22 +22,19 @@ import { HIDDEN_STATUSES } from "./models/Moderation.js";
 import { srsSummary } from "./srs.js";
 import { ROLES, subjectFilterFor } from "./roles.js";
 
-// Trợ lý AI của Góc Học. Chạy được với hai nhà cung cấp:
-//   - Google Gemini (GEMINI_API_KEY, có hạn mức miễn phí) — mặc định nếu có key
-//   - Anthropic Claude (ANTHROPIC_API_KEY)
+// Trợ lý AI của Góc Học. Chạy được với:
+//   - Bể API key miễn phí (Cerebras, Groq, Mistral, GitHub Models, OpenRouter… — xem aiPool.js): mặc định nếu có key,
+//     hết hạn mức key này thì tự chuyển sang key / nhà cung cấp khác
+//   - Anthropic Claude (ANTHROPIC_API_KEY) — khi không có key miễn phí nào, hoặc ASSISTANT_PROVIDER=anthropic
 // - POST /api/assistant/chat: hội thoại stream (SSE). Model có công cụ đọc dữ liệu thật trong app (bài viết, thư viện,
 //   bộ thẻ, quiz, sổ tay, thống kê học) theo đúng quyền xem của người hỏi; lịch sử lưu ở AssistantConversation.
 // - POST /api/assistant/quick: tác vụ một lần cho từng trang (viết lại câu hỏi, gợi ý hashtag, tạo thẻ / quiz).
 // - Không có key nào → /config trả enabled: false và FE ẩn mọi nút AI.
 
-const PROVIDER = ["gemini", "anthropic"].includes(process.env.ASSISTANT_PROVIDER)
-  ? process.env.ASSISTANT_PROVIDER
-  : process.env.GEMINI_API_KEY
-  ? "gemini"
-  : "anthropic";
-const MODEL = PROVIDER === "gemini" ? process.env.GEMINI_MODEL || "gemini-3.5-flash" : process.env.ASSISTANT_MODEL || "claude-opus-5-5";
-// Gemini miễn phí hay báo 503 "high demand" / 429: thử lại rồi chuyển sang model nhẹ hơn
-const GEMINI_FALLBACK = process.env.GEMINI_FALLBACK_MODEL || "gemini-3.1-flash-lite";
+const PROVIDER = process.env.ASSISTANT_PROVIDER !== "anthropic" && poolSize() ? "pool" : "anthropic";
+const MODEL = process.env.ASSISTANT_MODEL || "claude-opus-5-5"; // chỉ dùng cho Anthropic; bể key tự chọn model theo key
+const currentModel = () => (PROVIDER === "pool" ? poolCurrent() : MODEL);
+const MAX_PDF_CHARS = Math.max(4000, parseInt(process.env.ASSISTANT_PDF_CHARS) || 30_000); // chữ trích từ PDF gửi cho model miễn phí (hạn mức token nhỏ)
 const EFFORTS = ["low", "medium", "high", "xhigh", "max"];
 const EFFORT = EFFORTS.includes(process.env.ASSISTANT_EFFORT) ? process.env.ASSISTANT_EFFORT : "medium";
 // Claude từ chối vì chính sách an toàn → máy chủ Anthropic tự thử lại trên model dự phòng trong cùng một request
@@ -48,12 +46,10 @@ const MAX_DOC_BYTES = 15 * 1024 * 1024; // base64 ≈ 20MB, dưới giới hạn
 const AUTHOR_PUBLIC = "name handle avatarColor avatarUrl role";
 const VN_OFFSET_MS = 7 * 3600_000;
 
-export const assistantEnabled = () => (PROVIDER === "gemini" ? !!process.env.GEMINI_API_KEY : !!(process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN));
+export const assistantEnabled = () => (PROVIDER === "pool" ? poolSize() > 0 : !!(process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN));
 
 let anthropicClient = null;
-let geminiClient = null;
 const anthropic = () => (anthropicClient ||= new Anthropic());
-const gemini = () => (geminiClient ||= new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY }));
 
 // ---------- Giới hạn tần suất theo người dùng (bảo vệ ngân sách / hạn mức miễn phí) ----------
 const WINDOW_MS = 15 * 60_000;
@@ -111,7 +107,7 @@ async function readUpload(fileId) {
 }
 
 // Khối nội dung (kiểu Anthropic) để đưa file vào hội thoại: PDF → document, ảnh → image. Loại khác → null.
-// Với Gemini, toGeminiPart() đổi sang inlineData.
+// Với bể key miễn phí, flattenBlocks() đổi PDF → chữ trích ra, ảnh → data URL.
 function fileBlock(file, title) {
   const data = file.buffer.toString("base64");
   if (file.mimeType === "application/pdf") return { type: "document", source: { type: "base64", media_type: "application/pdf", data }, title };
@@ -144,11 +140,10 @@ function postRow(p) {
 }
 
 const describeError = (err) => {
-  if (err instanceof GeminiApiError) {
-    if (err.status === 429) return "Gemini đã hết hạn mức miễn phí tạm thời (giới hạn theo phút / ngày). Chờ một lúc rồi thử lại.";
-    if (err.status === 503) return "Gemini đang quá tải, thử lại sau ít phút.";
-    if (err.status === 400 || err.status === 403) return `Gemini từ chối yêu cầu (${err.status}): ${cut(err.message, 200)} — kiểm tra GEMINI_API_KEY.`;
-    return `Lỗi máy chủ Gemini (${err.status}): ${cut(err.message, 200)}`;
+  if (err instanceof PoolError) {
+    if (err.allRateLimited) return "Tất cả API key miễn phí đều đã hết hạn mức tạm thời. Chờ vài phút rồi thử lại, hoặc thêm key mới.";
+    if (err.allAuth) return "Các API key của trợ lý không hợp lệ hoặc đã bị khoá — kiểm tra lại biến môi trường *_API_KEYS.";
+    return `Không gọi được máy chủ AI nào, thử lại sau ít phút. (${cut(err.failures.map((f) => `${f.label}: ${f.status || "mạng"}`).join("; "), 300)})`;
   }
   if (err instanceof Anthropic.AuthenticationError) return "API key của trợ lý không hợp lệ (kiểm tra ANTHROPIC_API_KEY trong BE/.env).";
   if (err instanceof Anthropic.RateLimitError) return "Trợ lý đang quá tải, thử lại sau ít phút.";
@@ -159,13 +154,13 @@ const describeError = (err) => {
 };
 const httpStatusOf = (err) => {
   if (err instanceof HttpError) return err.status;
-  if (err instanceof GeminiApiError) return err.status === 429 ? 429 : 502;
+  if (err instanceof PoolError) return err.allRateLimited ? 429 : 502;
   if (err instanceof Anthropic.RateLimitError) return 429;
   if (err instanceof Anthropic.APIError) return 502;
   return 500;
 };
 
-// JSON Schema cho Gemini: bỏ các khoá nó không nhận ($schema, additionalProperties)
+// JSON Schema cho công cụ của API tương thích OpenAI: bỏ các khoá một số nhà cung cấp không nhận ($schema, additionalProperties)
 function cleanSchema(schema) {
   if (Array.isArray(schema)) return schema.map(cleanSchema);
   if (!schema || typeof schema !== "object") return schema;
@@ -177,27 +172,47 @@ function cleanSchema(schema) {
   return out;
 }
 
-// Gọi Gemini với thử lại: model chính 2 lần, rồi model dự phòng. fn(model) trả promise của lời gọi.
-async function geminiCall(fn) {
-  const plan = [MODEL, MODEL, GEMINI_FALLBACK !== MODEL ? GEMINI_FALLBACK : null].filter(Boolean);
-  for (let i = 0; i < plan.length; i++) {
-    try {
-      return await fn(plan[i]);
-    } catch (err) {
-      const retryable = err instanceof GeminiApiError && (err.status === 503 || err.status === 429);
-      if (!retryable || i === plan.length - 1) throw err;
-      if (plan[i + 1] !== plan[i]) console.warn(`Trợ lý AI: ${plan[i]} báo ${err.status}, chuyển sang ${plan[i + 1]}`);
-      await new Promise((r) => setTimeout(r, 1500 * (i + 1)));
-    }
-  }
+async function pdfText(base64) {
+  const pdf = await getDocumentProxy(new Uint8Array(Buffer.from(base64, "base64")));
+  const { text } = await extractText(pdf, { mergePages: true });
+  return String(text || "").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
 }
 
-// Khối kiểu Anthropic → part của Gemini
-function toGeminiPart(block) {
-  if (block.type === "text") return { text: block.text };
-  if (block.type === "document" || block.type === "image") return { inlineData: { mimeType: block.source.media_type, data: block.source.data } };
-  return null;
+// Khối kiểu Anthropic → { text, images } cho API tương thích OpenAI: PDF → chữ trích ra, ảnh → data URL
+async function flattenBlocks(blocks) {
+  const texts = [];
+  const images = [];
+  for (const b of blocks) {
+    if (b.type === "text") texts.push(b.text);
+    else if (b.type === "document") {
+      const t = await pdfText(b.source.data).catch(() => "");
+      texts.push(
+        t ? `<tai_lieu ten="${b.title || "PDF"}">\n${cut(t, MAX_PDF_CHARS)}${t.length > MAX_PDF_CHARS ? "\n[… phần sau bị cắt bớt vì quá dài]" : ""}\n</tai_lieu>` : `[Không trích được chữ từ PDF "${b.title || ""}" — có thể là bản scan / ảnh chụp.]`
+      );
+    } else if (b.type === "image") images.push(`data:${b.source.media_type};base64,${b.source.data}`);
+  }
+  return { text: texts.join("\n\n"), images };
 }
+const imageParts = (images) => images.map((url) => ({ type: "image_url", image_url: { url } }));
+const NO_VISION_NOTE = (n) => `[Có ${n} ảnh đính kèm nhưng model AI hiện tại không xem được ảnh.]`;
+// Model không xem được ảnh → bỏ ảnh, để lại ghi chú
+const withoutImages = (m) => {
+  if (!Array.isArray(m.content)) return m;
+  const imgs = m.content.filter((p) => p.type === "image_url").length;
+  const text = m.content.filter((p) => p.type === "text").map((p) => p.text).join("\n\n");
+  return { ...m, content: imgs ? `${text}\n\n${NO_VISION_NOTE(imgs)}` : text };
+};
+const visibleTo = (entry, messages) => (entry.vision ? messages : messages.map(withoutImages));
+// Một số model (Qwen, DeepSeek…) để phần suy nghĩ trong <think>…</think>
+const stripThink = (s) => String(s || "").replace(/<think>[\s\S]*?<\/think>/g, "");
+const parseJsonLoose = (s) => {
+  const t = stripThink(s).replace(/^\s*```(?:json)?\s*|\s*```\s*$/g, "");
+  const a = t.indexOf("{");
+  const b = t.lastIndexOf("}");
+  return JSON.parse(a >= 0 && b > a ? t.slice(a, b + 1) : t);
+};
+// id lời gọi công cụ do server tự đặt: 9 ký tự chữ-số (Mistral bắt buộc dạng này, nơi khác nhận mọi chuỗi)
+const newCallId = () => Array.from({ length: 9 }, () => "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"[Math.floor(Math.random() * 62)]).join("");
 
 // ---------- Prompt hệ thống ----------
 // Phần cố định (Anthropic cache được) — mô tả Góc Học và cách trả lời
@@ -317,7 +332,7 @@ function historyTurns(stored) {
   });
 }
 const toAnthropicMessages = (turns) => turns.map((t) => ({ role: t.role, content: t.texts.map((text) => ({ type: "text", text })) }));
-const toGeminiContents = (turns) => turns.map((t) => ({ role: t.role === "assistant" ? "model" : "user", parts: t.texts.map((text) => ({ text })) }));
+const toOpenAIMessages = (turns) => turns.map((t) => ({ role: t.role, content: t.texts.join("\n\n") }));
 
 // ---------- Công cụ (theo từng request: gắn với người hỏi và quyền xem của họ) ----------
 // Mỗi công cụ: { name, description, schema (zod), run } — dùng chung cho cả hai nhà cung cấp
@@ -780,7 +795,7 @@ function buildToolDefs({ userId, me, visibleFilter, canView, emit }) {
 }
 
 const toAnthropicTools = (defs) => defs.map((d) => betaZodTool({ name: d.name, description: d.description, inputSchema: d.schema, run: d.run, eager_input_streaming: true }));
-const toGeminiDeclarations = (defs) => defs.map((d) => ({ name: d.name, description: d.description, parametersJsonSchema: cleanSchema(z.toJSONSchema(d.schema)) }));
+const toOpenAITools = (defs) => defs.map((d) => ({ type: "function", function: { name: d.name, description: d.description, parameters: cleanSchema(z.toJSONSchema(d.schema)) } }));
 
 // ---------- Vòng chat: Anthropic (tool runner của SDK) ----------
 async function runAnthropicChat({ turns, system, defs, state, send, signal }) {
@@ -847,80 +862,102 @@ async function runAnthropicChat({ turns, system, defs, state, send, signal }) {
   }
 }
 
-// ---------- Vòng chat: Gemini (tự chạy vòng gọi hàm) ----------
-const GEMINI_BLOCKED = new Set(["SAFETY", "PROHIBITED_CONTENT", "BLOCKLIST", "SPII", "RECITATION"]);
-
-async function runGeminiChat({ turns, system, defs, state, send, signal }) {
-  const contents = toGeminiContents(turns);
-  const byName = new Map(defs.map((d) => [d.name, d]));
-  const config = {
-    systemInstruction: `${system.stable}\n\n${system.dynamic}`,
-    tools: [{ functionDeclarations: toGeminiDeclarations(defs) }],
-    maxOutputTokens: 16_384,
-    abortSignal: signal,
-    ...(EFFORT === "low" && { thinkingConfig: { thinkingBudget: 0 } }),
-  };
-  let announcedWriting = false;
-  for (let iteration = 0; iteration < MAX_ITERATIONS; iteration++) {
-    const stream = await geminiCall((model) => gemini().models.generateContentStream({ model, contents, config }));
-    const parts = [];
+// ---------- Vòng chat: bể key miễn phí (API tương thích OpenAI, tự chạy vòng gọi công cụ) ----------
+// Một lượt model: stream chữ ra ngay, gom lời gọi công cụ. Lỗi giữa stream khi chưa kịp in gì → cho key đó nghỉ, thử key khác.
+async function poolStreamTurn({ messages, tools, signal, onText, onThinking }) {
+  const tried = new Set();
+  for (let attempt = 0; ; attempt++) {
+    const { res, entry } = await poolRequest((e) => ({ messages: visibleTo(e, messages), tools, tool_choice: "auto", stream: true, max_tokens: e.maxTokens }), { signal, exclude: tried });
+    let text = "";
     let finish = null;
     let usage = null;
-    for await (const chunk of stream) {
-      const cand = chunk.candidates?.[0];
-      if (chunk.usageMetadata) usage = chunk.usageMetadata;
-      if (chunk.promptFeedback?.blockReason) finish = "SAFETY";
-      for (const p of cand?.content?.parts || []) {
-        if (p.text && !p.thought) {
-          if (!announcedWriting) {
-            announcedWriting = true;
-            send({ type: "status", status: "writing" });
-          }
-          state.answer += p.text;
-          send({ type: "text", text: p.text });
+    let emitted = false;
+    const calls = [];
+    try {
+      for await (const chunk of sseChunks(res)) {
+        if (chunk.usage) usage = chunk.usage;
+        const choice = chunk.choices?.[0];
+        if (!choice) continue;
+        const d = choice.delta || {};
+        if (d.reasoning || d.reasoning_content) onThinking();
+        if (d.content) {
+          text += d.content;
+          emitted = true;
+          onText(d.content);
         }
-        if (p.functionCall) {
-          state.toolsUsed.push(p.functionCall.name);
-          send({ type: "tool", name: p.functionCall.name });
+        for (const tc of d.tool_calls || []) {
+          const slot = (calls[tc.index ?? calls.length] ||= { name: "", args: "" });
+          if (tc.function?.name) slot.name += tc.function.name;
+          if (tc.function?.arguments) slot.args += typeof tc.function.arguments === "string" ? tc.function.arguments : JSON.stringify(tc.function.arguments);
         }
-        // Gộp các mảnh chữ liên tiếp; giữ nguyên part có chữ ký suy nghĩ / lời gọi hàm để gửi lại đúng như model trả
-        const last = parts[parts.length - 1];
-        const plainText = (x) => x && x.text !== undefined && !x.functionCall && !x.thoughtSignature && !x.thought;
-        if (plainText(p) && plainText(last)) last.text += p.text;
-        else parts.push({ ...p });
+        if (choice.finish_reason) finish = choice.finish_reason;
       }
-      if (cand?.finishReason) finish = cand.finishReason;
+      return { text, calls: calls.filter((c) => c?.name), finish, usage };
+    } catch (err) {
+      if (signal.aborted || emitted || attempt >= 2) throw err;
+      console.warn(`Trợ lý AI: ${entry.label} lỗi giữa stream (${err.message}), thử key khác`);
+      coolDown(entry, 30_000, `stream: ${err.message}`);
+      tried.add(entry);
     }
+  }
+}
+
+async function runPoolChat({ turns, system, defs, state, send, signal }) {
+  const messages = [{ role: "system", content: `${system.stable}\n\n${system.dynamic}` }, ...toOpenAIMessages(turns)];
+  const byName = new Map(defs.map((d) => [d.name, d]));
+  const tools = toOpenAITools(defs);
+  let announcedWriting = false;
+  let announcedThinking = false;
+  for (let iteration = 0; iteration < MAX_ITERATIONS; iteration++) {
+    const { text, calls, finish, usage } = await poolStreamTurn({
+      messages,
+      tools,
+      signal,
+      onThinking: () => {
+        if (announcedThinking) return;
+        announcedThinking = true;
+        send({ type: "status", status: "thinking" });
+      },
+      onText: (t) => {
+        if (!announcedWriting) {
+          announcedWriting = true;
+          send({ type: "status", status: "writing" });
+        }
+        state.answer += t;
+        send({ type: "text", text: t });
+      },
+    });
     if (usage) {
-      state.usage.input += usage.promptTokenCount || 0;
-      state.usage.output += (usage.candidatesTokenCount || 0) + (usage.thoughtsTokenCount || 0);
-      state.usage.cacheRead += usage.cachedContentTokenCount || 0;
+      state.usage.input += usage.prompt_tokens || 0;
+      state.usage.output += usage.completion_tokens || 0;
+      state.usage.cacheRead += usage.prompt_tokens_details?.cached_tokens || 0;
     }
     state.stopReason = finish;
-    if (parts.length) contents.push({ role: "model", parts });
-    const calls = parts.filter((p) => p.functionCall).map((p) => p.functionCall);
     if (!calls.length) {
-      if (GEMINI_BLOCKED.has(finish) && !state.answer.trim()) state.refused = true;
+      if (finish === "content_filter" && !state.answer.trim()) state.refused = true;
       return;
     }
-    // Chạy các công cụ model yêu cầu, trả kết quả (và tài liệu đính kèm nếu có) trong một lượt user
-    const responses = [];
-    const media = [];
-    for (const call of calls) {
-      const def = byName.get(call.name);
+    // Chạy các công cụ model yêu cầu; PDF trong kết quả → chữ, ảnh → một lượt user kèm ảnh
+    const toolCalls = calls.map((c) => ({ id: newCallId(), type: "function", function: { name: c.name, arguments: c.args || "{}" } }));
+    messages.push({ role: "assistant", content: text || null, tool_calls: toolCalls });
+    const images = [];
+    for (const call of toolCalls) {
+      const name = call.function.name;
+      state.toolsUsed.push(name);
+      send({ type: "tool", name });
+      const def = byName.get(name);
       let out;
       try {
-        if (!def) throw new Error(`Không có công cụ ${call.name}`);
-        out = await def.run(def.schema.parse(call.args || {}));
+        if (!def) throw new Error(`Không có công cụ ${name}`);
+        out = await def.run(def.schema.parse(JSON.parse(call.function.arguments || "{}")));
       } catch (err) {
         out = `Lỗi khi chạy công cụ: ${err.message}`;
       }
-      const blocks = typeof out === "string" ? [{ type: "text", text: out }] : out;
-      const text = blocks.filter((b) => b.type === "text").map((b) => b.text).join("\n");
-      responses.push({ functionResponse: { id: call.id, name: call.name, response: { result: text || "(không có nội dung)" } } });
-      media.push(...blocks.filter((b) => b.type !== "text").map(toGeminiPart).filter(Boolean));
+      const flat = await flattenBlocks(typeof out === "string" ? [{ type: "text", text: out }] : out);
+      messages.push({ role: "tool", tool_call_id: call.id, content: flat.text || "(không có nội dung)" });
+      images.push(...flat.images);
     }
-    contents.push({ role: "user", parts: [...responses, ...media] });
+    if (images.length) messages.push({ role: "user", content: [{ type: "text", text: "Ảnh tài liệu từ kết quả công cụ ở trên:" }, ...imageParts(images)] });
     if (state.answer && !/\n\s*$/.test(state.answer)) {
       state.answer += "\n\n";
       send({ type: "text", text: "\n\n" });
@@ -944,24 +981,36 @@ const asBlocks = (content) => (typeof content === "string" ? [{ type: "text", te
 // content: chuỗi hoặc mảng khối kiểu Anthropic (text / document / image). schema (JSON Schema) → trả JSON đã parse, không có → trả chuỗi
 async function complete({ system, content, schema, maxTokens = 16000 }) {
   const blocks = asBlocks(content);
-  if (PROVIDER === "gemini") {
-    const res = await geminiCall((model) =>
-      gemini().models.generateContent({
-        model,
-        contents: [{ role: "user", parts: blocks.map(toGeminiPart).filter(Boolean) }],
-        config: {
-          systemInstruction: system,
-          maxOutputTokens: maxTokens,
-          ...(schema && { responseMimeType: "application/json", responseJsonSchema: cleanSchema(schema) }),
-          ...(EFFORT === "low" && { thinkingConfig: { thinkingBudget: 0 } }),
-        },
-      })
-    );
-    const finish = res.candidates?.[0]?.finishReason;
-    if (res.promptFeedback?.blockReason || GEMINI_BLOCKED.has(finish)) throw new HttpError(400, "Trợ lý từ chối yêu cầu này vì chính sách an toàn.");
-    if (finish === "MAX_TOKENS") throw new HttpError(502, "Nội dung tạo ra quá dài, hãy giảm số lượng rồi thử lại.");
-    const text = (res.text || "").trim();
-    return schema ? JSON.parse(text) : text;
+  if (PROVIDER === "pool") {
+    const flat = await flattenBlocks(blocks);
+    const sys = schema ? `${system}\n\nChỉ trả về MỘT đối tượng JSON hợp lệ (không Markdown, không lời dẫn), đúng JSON Schema sau:\n${JSON.stringify(cleanSchema(schema))}` : system;
+    const tried = new Set();
+    for (let attempt = 0; ; attempt++) {
+      const { res, entry } = await poolRequest(
+        (e) => ({
+          messages: [
+            { role: "system", content: sys },
+            { role: "user", content: !flat.images.length ? flat.text : e.vision ? [{ type: "text", text: flat.text }, ...imageParts(flat.images)] : `${flat.text}\n\n${NO_VISION_NOTE(flat.images.length)}` },
+          ],
+          max_tokens: Math.min(maxTokens, e.maxTokens),
+          ...(schema && { response_format: { type: "json_object" } }),
+        }),
+        { exclude: tried }
+      );
+      const choice = (await res.json()).choices?.[0];
+      if (choice?.finish_reason === "content_filter") throw new HttpError(400, "Trợ lý từ chối yêu cầu này vì chính sách an toàn.");
+      if (choice?.finish_reason === "length") throw new HttpError(502, "Nội dung tạo ra quá dài, hãy giảm số lượng rồi thử lại.");
+      const text = stripThink(choice?.message?.content).trim();
+      if (!schema) return text;
+      try {
+        return parseJsonLoose(text);
+      } catch {
+        // JSON hỏng → thử một lần với key / model khác
+        console.warn(`Trợ lý AI: ${entry.label} trả JSON không hợp lệ`);
+        if (attempt >= 1) throw new HttpError(502, "AI trả về dữ liệu không đúng định dạng, hãy thử lại.");
+        tried.add(entry);
+      }
+    }
   }
   const msg = await anthropicCreate({
     model: MODEL,
@@ -1118,12 +1167,16 @@ const QUICK_ACTIONS = {
 
 // ---------- Routes ----------
 export function registerAssistantRoutes(app, { requireAuth, visibleFilter, canView }) {
-  const NOT_CONFIGURED = { message: "Trợ lý AI chưa được bật trên máy chủ (thêm GEMINI_API_KEY hoặc ANTHROPIC_API_KEY vào BE/.env rồi khởi động lại).", code: "ASSISTANT_DISABLED" };
-  if (assistantEnabled()) console.log(`Trợ lý AI: ${PROVIDER} · ${MODEL} · effort ${EFFORT}`);
-  else console.log("Trợ lý AI: tắt (chưa có GEMINI_API_KEY / ANTHROPIC_API_KEY)");
+  const NOT_CONFIGURED = {
+    message: "Trợ lý AI chưa được bật trên máy chủ (thêm API key miễn phí như CEREBRAS_API_KEYS, GROQ_API_KEYS… hoặc ANTHROPIC_API_KEY vào biến môi trường rồi khởi động lại).",
+    code: "ASSISTANT_DISABLED",
+  };
+  if (!assistantEnabled()) console.log("Trợ lý AI: tắt (chưa có API key nào: CEREBRAS_API_KEYS, GROQ_API_KEYS, MISTRAL_API_KEYS, GITHUB_MODELS_TOKENS, OPENROUTER_API_KEYS, ANTHROPIC_API_KEY)");
+  else if (PROVIDER === "pool") console.log(`Trợ lý AI: bể key miễn phí — ${poolSummary()} · bắt đầu với ${poolCurrent()}`);
+  else console.log(`Trợ lý AI: anthropic · ${MODEL} · effort ${EFFORT}`);
 
   app.get("/api/assistant/config", requireAuth, (req, res) => {
-    res.json({ enabled: assistantEnabled(), provider: PROVIDER, model: MODEL, effort: EFFORT, rateLimit: { perWindow: MAX_PER_WINDOW, windowMinutes: WINDOW_MS / 60_000 } });
+    res.json({ enabled: assistantEnabled(), provider: PROVIDER, model: currentModel(), effort: EFFORT, rateLimit: { perWindow: MAX_PER_WINDOW, windowMinutes: WINDOW_MS / 60_000 } });
   });
 
   // Danh sách hội thoại (mới nhất trước), không kèm nội dung
@@ -1194,7 +1247,7 @@ export function registerAssistantRoutes(app, { requireAuth, visibleFilter, canVi
         send({ type: "artifact", artifact });
       },
     });
-    const run = PROVIDER === "gemini" ? runGeminiChat : runAnthropicChat;
+    const run = PROVIDER === "pool" ? runPoolChat : runAnthropicChat;
     try {
       await run({
         turns: historyTurns(convo.messages),

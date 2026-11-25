@@ -637,7 +637,7 @@ export const EN = {
   "Thêm {n} câu": "Add {n} questions",
   // Cài đặt
   "Trợ lý hiểu Góc Học và biết bạn đang xem gì để giải thích bài, tóm tắt tài liệu, tạo thẻ và quiz.": "The assistant knows Góc Học and what you're viewing, so it can explain lessons, summarize documents, and create cards and quizzes.",
-  "Chưa bật trên máy chủ: thêm GEMINI_API_KEY (miễn phí) hoặc ANTHROPIC_API_KEY vào BE/.env rồi khởi động lại server.": "Not enabled on the server: add GEMINI_API_KEY (free) or ANTHROPIC_API_KEY to BE/.env and restart the server.",
+  "Chưa bật trên máy chủ: thêm API key miễn phí (CEREBRAS_API_KEYS, GROQ_API_KEYS…) hoặc ANTHROPIC_API_KEY vào biến môi trường rồi khởi động lại server.": "Not enabled on the server: add free API keys (CEREBRAS_API_KEYS, GROQ_API_KEYS…) or ANTHROPIC_API_KEY to the environment and restart the server.",
   "Nút trợ lý nổi ở góc màn hình": "Floating assistant button",
   "Vẫn mở được từ nút AI trên thanh đầu trang.": "You can still open it from the AI button in the top bar.",
   "Gửi kèm trang đang xem": "Include the page you're viewing",

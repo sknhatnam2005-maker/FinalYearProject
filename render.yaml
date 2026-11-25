@@ -16,10 +16,17 @@ services:
         sync: false
       - key: JWT_SECRET
         generateValue: true
-      - key: GEMINI_API_KEY # Trợ lý AI (aistudio.google.com)
+      # Trợ lý AI: nhiều key cách dấu phẩy, hết hạn mức key này tự chuyển key khác. Cần ít nhất một biến có key.
+      - key: CEREBRAS_API_KEYS # cloud.cerebras.ai
         sync: false
-      - key: GEMINI_MODEL
-        value: gemini-3.5-flash
+      - key: GROQ_API_KEYS # console.groq.com/keys
+        sync: false
+      - key: MISTRAL_API_KEYS # console.mistral.ai
+        sync: false
+      - key: GITHUB_MODELS_TOKENS # github.com/settings/tokens (quyền Models: Read)
+        sync: false
+      - key: OPENROUTER_API_KEYS # openrouter.ai/keys
+        sync: false
       - key: GOOGLE_CLIENT_ID # không bắt buộc: đăng nhập bằng Google
         sync: false
       - key: GIPHY_API_KEY # không bắt buộc: tìm GIF

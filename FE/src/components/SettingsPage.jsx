@@ -244,7 +244,7 @@ function AssistantSettings() {
     <Section
       icon={Sparkles}
       title={t("Trợ lý AI")}
-      desc={a.enabled ? t("Trợ lý hiểu Góc Học và biết bạn đang xem gì để giải thích bài, tóm tắt tài liệu, tạo thẻ và quiz.") : t("Chưa bật trên máy chủ: thêm GEMINI_API_KEY (miễn phí) hoặc ANTHROPIC_API_KEY vào BE/.env rồi khởi động lại server.")}
+      desc={a.enabled ? t("Trợ lý hiểu Góc Học và biết bạn đang xem gì để giải thích bài, tóm tắt tài liệu, tạo thẻ và quiz.") : t("Chưa bật trên máy chủ: thêm API key miễn phí (CEREBRAS_API_KEYS, GROQ_API_KEYS…) hoặc ANTHROPIC_API_KEY vào biến môi trường rồi khởi động lại server.")}
     >
       {a.enabled && (
         <div className="divide-y" style={{ borderColor: C.line }}>
