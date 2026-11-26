@@ -93,7 +93,7 @@ export default function GoogleButton({ onCredential, onError }) {
       )}
       {state === "missing" && (
         <div className="absolute inset-0 flex items-center justify-center text-[11px] text-center px-3 rounded-full" style={{ ...font, color: C.mute, border: `1px dashed ${C.line}` }}>
-          {translate("Đăng nhập Google chưa được bật (thiếu GOOGLE_CLIENT_ID trong BE/.env)")}
+          {translate("Đăng nhập Google tạm thời chưa khả dụng")}
         </div>
       )}
     </div>

@@ -47,10 +47,18 @@ import { registerReputationRoutes, refreshReputation, answererPairs, rebuildRepu
 import { HIDDEN_STATUSES } from "./models/Moderation.js";
 import { findProfanity, profanityMessage, maskProfanity } from "./profanity.js";
 import { registerAssistantRoutes } from "./assistant.js";
+import { authLimiter, loginIpLimiter, loginEmailLimiter, sensitiveLimiter } from "./rateLimits.js";
 
 const app = express();
+// Sau proxy (Render) thì lấy IP thật từ X-Forwarded-For — nếu không, mọi người dùng chung 1 IP và bị rate limit chung
+if (process.env.RENDER || process.env.TRUST_PROXY) app.set("trust proxy", parseInt(process.env.TRUST_PROXY) || 1);
 app.use(cors());
 app.use(express.json({ limit: "5mb" }));
+
+// Rate limit cho /api/auth/* (chống dò mật khẩu, spam mã email) — xem rateLimits.js
+app.use("/api/auth", authLimiter);
+app.use("/api/auth/login", loginIpLimiter, loginEmailLimiter);
+app.use(["/api/auth/register", "/api/auth/email-code", "/api/auth/password-reset", "/api/auth/password"], sensitiveLimiter);
 
 await connectDB();
 await seedSubjects();
@@ -138,6 +146,7 @@ app.post("/api/auth/register", async (req, res) => {
       return res.status(400).json({ message: "Vui lòng điền đầy đủ thông tin" });
     }
     if (!EMAIL_RE.test(email)) return res.status(400).json({ message: "Email không hợp lệ" });
+    if (String(password).length < 6) return res.status(400).json({ message: "Mật khẩu cần ít nhất 6 ký tự" });
     const domain = await checkEmailDomain(email);
     if (!domain.ok) return res.status(400).json({ message: domain.reason });
     // Đã bật gửi mã thì phải có token chứng minh đã nhập đúng mã gửi về chính email này
@@ -651,19 +660,59 @@ app.post(
   }
 );
 
-// Ai cũng xem được vì file gắn với bài đăng công khai; ?download=1 để tải về thay vì xem trực tiếp
+// Người xem file: token ở header (fetch) hoặc cookie gochoc_file_token (FE chép vào vì <img src> không gửi header)
+function fileViewerId(req) {
+  let token = req.headers.authorization?.split(" ")[1];
+  if (!token) {
+    const m = /(?:^|;\s*)gochoc_file_token=([^;]+)/.exec(req.headers.cookie || "");
+    if (m) token = decodeURIComponent(m[1]);
+  }
+  if (!token) return null;
+  try {
+    return jwt.verify(token, process.env.JWT_SECRET).userId;
+  } catch {
+    return null;
+  }
+}
+
+// Được xem file khi: là người tải lên, hoặc xem được nơi chứa file — bài viết (đính kèm), bình luận (theo bài của nó),
+// tin nhắn (người gửi / người nhận / thành viên nhóm). File chưa gắn vào đâu (vừa tải lên) chỉ người tải lên xem được.
+async function canViewFile(viewerId, file) {
+  if (viewerId && String(file.metadata?.uploaderId) === String(viewerId)) return true;
+  const id = file._id;
+  const posts = await Post.find({ "attachments.fileId": id }).select("authorId visibility moderation").lean();
+  for (const p of posts) if (await canView(viewerId, p)) return true;
+  const comments = await Comment.find({ "media.fileId": id }).select("postId").lean();
+  for (const c of comments) if (await findVisiblePost(viewerId, c.postId)) return true;
+  if (viewerId) {
+    const me = new mongoose.Types.ObjectId(viewerId);
+    const msgs = await Message.find({ "media.fileId": id }).select("senderId receiverId groupId").lean();
+    for (const m of msgs) {
+      if (String(m.senderId) === viewerId || String(m.receiverId) === viewerId) return true;
+      if (m.groupId && (await ChatGroup.exists({ _id: m.groupId, memberIds: me }))) return true;
+    }
+    // Kiểm duyệt viên xem được file trong bài / bình luận (kể cả bài đã bị ẩn) — không áp dụng cho tin nhắn riêng
+    if ((posts.length || comments.length) && (await User.exists({ _id: me, isModerator: true }))) return true;
+  }
+  return false;
+}
+
+// Chỉ trả file cho người có quyền xem nơi chứa nó; ?download=1 để tải về thay vì xem trực tiếp
 app.get("/api/files/:id", async (req, res) => {
   if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).end();
   const id = new mongoose.Types.ObjectId(req.params.id);
   const file = await mongoose.connection.db.collection("uploads.files").findOne({ _id: id });
-  if (!file) return res.status(404).json({ message: "File không tồn tại hoặc đã bị xoá" });
+  // Không có quyền → 404 như file không tồn tại, để không lộ là file có thật
+  if (!file || !(await canViewFile(fileViewerId(req), file))) return res.status(404).json({ message: "File không tồn tại hoặc đã bị xoá" });
 
   const disposition = req.query.download ? "attachment" : "inline";
   res.set({
     "Content-Type": file.metadata?.mimeType || "application/octet-stream",
     "Content-Length": file.length,
     "Content-Disposition": `${disposition}; filename*=UTF-8''${encodeURIComponent(file.filename)}`,
-    "Cache-Control": "public, max-age=31536000, immutable",
+    // private: proxy / CDN không được lưu rồi trả file riêng tư cho người khác; trình duyệt vẫn cache
+    "Cache-Control": "private, max-age=86400",
+    Vary: "Cookie, Authorization",
   });
   uploads().openDownloadStream(id).pipe(res);
 });

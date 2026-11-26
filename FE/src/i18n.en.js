@@ -307,7 +307,13 @@ export const EN = {
   "Đăng ký ngay": "Sign up now",
   "Đang đăng nhập…": "Signing in…",
   "Không tải được Google, kiểm tra kết nối mạng": "Couldn't load Google, check your connection",
-  "Đăng nhập Google chưa được bật (thiếu GOOGLE_CLIENT_ID trong BE/.env)": "Google sign-in isn't enabled (GOOGLE_CLIENT_ID missing in BE/.env)",
+  "Đăng nhập Google tạm thời chưa khả dụng": "Google sign-in is temporarily unavailable",
+  "Tìm GIF tạm thời chưa khả dụng": "GIF search is temporarily unavailable",
+  "Trợ lý AI tạm thời chưa khả dụng.": "The AI assistant is temporarily unavailable.",
+  "Trợ lý AI tạm thời gặp sự cố, vui lòng thử lại sau.": "The AI assistant ran into a problem, please try again later.",
+  "Trợ lý AI đang quá tải, thử lại sau vài phút.": "The AI assistant is busy, try again in a few minutes.",
+  "Trợ lý không xử lý được yêu cầu này, bạn thử diễn đạt lại nhé.": "The assistant couldn't handle this request, try rephrasing it.",
+  "Không kết nối được tới trợ lý AI, thử lại sau ít phút.": "Couldn't reach the AI assistant, try again in a few minutes.",
   // Lỗi từ máy chủ khi đăng nhập / đăng ký
   "Email hoặc mật khẩu không đúng": "Incorrect email or password",
   "Vui lòng điền đầy đủ thông tin": "Please fill in all fields",
@@ -637,7 +643,6 @@ export const EN = {
   "Thêm {n} câu": "Add {n} questions",
   // Cài đặt
   "Trợ lý hiểu Góc Học và biết bạn đang xem gì để giải thích bài, tóm tắt tài liệu, tạo thẻ và quiz.": "The assistant knows Góc Học and what you're viewing, so it can explain lessons, summarize documents, and create cards and quizzes.",
-  "Chưa bật trên máy chủ: thêm API key miễn phí (CEREBRAS_API_KEYS, GROQ_API_KEYS…) hoặc ANTHROPIC_API_KEY vào biến môi trường rồi khởi động lại server.": "Not enabled on the server: add free API keys (CEREBRAS_API_KEYS, GROQ_API_KEYS…) or ANTHROPIC_API_KEY to the environment and restart the server.",
   "Nút trợ lý nổi ở góc màn hình": "Floating assistant button",
   "Vẫn mở được từ nút AI trên thanh đầu trang.": "You can still open it from the AI button in the top bar.",
   "Gửi kèm trang đang xem": "Include the page you're viewing",
@@ -654,9 +659,7 @@ export const EN = {
   // Lỗi từ máy chủ
   "Bạn đang hỏi hơi nhanh. Chờ vài phút rồi thử lại nhé.": "You're asking a bit fast. Wait a few minutes and try again.",
   "Bạn đang dùng AI hơi nhanh. Chờ vài phút rồi thử lại nhé.": "You're using the AI a bit fast. Wait a few minutes and try again.",
-  "Trợ lý AI chưa được bật trên máy chủ (thêm ANTHROPIC_API_KEY vào BE/.env rồi khởi động lại).": "The AI assistant isn't enabled on the server (add ANTHROPIC_API_KEY to BE/.env and restart).",
   "Trợ lý đang quá tải, thử lại sau ít phút.": "The assistant is overloaded, try again in a few minutes.",
-  "Không kết nối được tới máy chủ AI, kiểm tra mạng của server.": "Couldn't reach the AI server, check the server's network.",
   "Bạn chưa nhập câu hỏi": "You haven't typed a question",
   "Trợ lý từ chối yêu cầu này vì chính sách an toàn.": "The assistant declined this request due to safety policy.",
   "Nội dung quá ngắn để viết lại": "The text is too short to rewrite",

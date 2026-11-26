@@ -343,12 +343,25 @@ export function formatSize(bytes) {
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
 
+// <img src> / link PDF không gửi được header Authorization → chép token vào cookie để GET /api/files/:id
+// biết ai đang xem (file trong bài "bạn bè" / "chỉ mình tôi"). BE chỉ đọc cookie này ở route file.
+const FILE_COOKIE = "gochoc_file_token";
+function syncFileCookie(token) {
+  const secure = location.protocol === "https:" ? "; Secure" : "";
+  document.cookie = token
+    ? `${FILE_COOKIE}=${encodeURIComponent(token)}; Path=/; Max-Age=${30 * 86400}; SameSite=Lax${secure}`
+    : `${FILE_COOKIE}=; Path=/; Max-Age=0; SameSite=Lax${secure}`;
+}
+syncFileCookie(getToken()); // người đã đăng nhập từ trước (token có sẵn trong localStorage)
+
 export function saveToken(token) {
   localStorage.setItem("gochoc_token", token);
+  syncFileCookie(token);
 }
 
 export function clearToken() {
   localStorage.removeItem("gochoc_token");
+  syncFileCookie(null);
 }
 
 // Cắt giữa ảnh theo tỉ lệ width:height rồi thu nhỏ, trả về data URL JPEG

@@ -53,7 +53,7 @@ export function registerGoogleAuth(app, { generateToken, selfUser, handleQuery, 
   app.post("/api/auth/google", async (req, res) => {
     try {
       if (!process.env.GOOGLE_CLIENT_ID) {
-        return res.status(503).json({ message: "Máy chủ chưa cấu hình đăng nhập Google (thiếu GOOGLE_CLIENT_ID)" });
+        return res.status(503).json({ message: "Đăng nhập Google tạm thời chưa khả dụng" });
       }
       const info = req.body.credential && (await verifyGoogleToken(req.body.credential));
       if (!info) return res.status(401).json({ message: "Đăng nhập Google không hợp lệ hoặc đã hết hạn, vui lòng thử lại" });

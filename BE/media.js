@@ -43,7 +43,7 @@ export function registerGifRoutes(app, { requireAuth }) {
   app.get("/api/gifs", requireAuth, async (req, res) => {
     const key = process.env.GIPHY_API_KEY;
     if (!key) {
-      return res.status(503).json({ message: "Tìm GIF chưa được bật (thiếu GIPHY_API_KEY trong BE/.env)", code: "NO_GIF_KEY" });
+      return res.status(503).json({ message: "Tìm GIF tạm thời chưa khả dụng", code: "NO_GIF_KEY" });
     }
     const q = String(req.query.q || "").trim().slice(0, 50);
     const offset = Math.min(Math.max(parseInt(req.query.offset) || 0, 0), 500);
