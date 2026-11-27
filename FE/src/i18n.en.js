@@ -327,7 +327,7 @@ export const EN = {
   "Mã đã hết hạn, hãy bấm gửi lại mã": "The code has expired, please resend",
   "Nhập sai quá nhiều lần, hãy bấm gửi lại mã mới": "Too many wrong attempts, please request a new code",
   "Phiên đặt lại mật khẩu đã hết hạn, hãy làm lại từ đầu": "The reset session expired, please start over",
-  "Chức năng quên mật khẩu chưa được bật (máy chủ chưa cấu hình gửi email).": "Password reset isn't enabled (the server can't send email yet).",
+  "Chức năng quên mật khẩu tạm thời chưa khả dụng.": "Password reset is temporarily unavailable.",
   "Không dùng được email tạm thời / dùng một lần. Hãy dùng email thật của bạn.": "Temporary / disposable emails aren't allowed. Please use your real email.",
   "Tên Gmail chỉ gồm chữ cái, chữ số và dấu chấm. Kiểm tra lại địa chỉ.": "Gmail addresses only contain letters, numbers and dots. Check the address.",
   "Địa chỉ Gmail không đặt dấu chấm ở đầu, cuối hoặc hai dấu chấm liền nhau.": "Gmail addresses can't start or end with a dot or have two dots in a row.",

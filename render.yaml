@@ -31,6 +31,11 @@ services:
         sync: false
       - key: GIPHY_API_KEY # không bắt buộc: tìm GIF
         sync: false
+      # Gửi mã email: gói free của Render chặn SMTP → dùng Brevo (brevo.com → SMTP & API → API keys)
+      - key: BREVO_API_KEY
+        sync: false
+      - key: EMAIL_FROM # địa chỉ người gửi đã xác minh trong Brevo (vd. Gmail của bạn)
+        sync: false
       - key: SMTP_USER # không bắt buộc: gửi mã xác nhận email
         sync: false
       - key: SMTP_PASS

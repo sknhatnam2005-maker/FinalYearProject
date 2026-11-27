@@ -11,7 +11,7 @@ import User from "./models/User.js";
 // 1. Tên miền có nhận thư không (DNS MX) → bắt "@gmial.com", tên miền bịa
 // 2. Chặn email dùng một lần (mailinator, 10minutemail…)
 // 3. Hỏi thẳng máy chủ thư xem hộp thư có tồn tại không (SMTP RCPT, không gửi thư) → bắt "abcxyz123@gmail.com" bịa
-// 4. Gửi mã 6 số về email (chỉ bật khi có SMTP_USER + SMTP_PASS trong .env) → bắt email không có thật
+// 4. Gửi mã 6 số về email (bật khi có BREVO_API_KEY hoặc SMTP_USER + SMTP_PASS) → bắt email không có thật
 // Luồng gửi mã này cũng được dùng lại cho "Quên mật khẩu".
 
 const DISPOSABLE = new Set([
@@ -166,7 +166,24 @@ const CODE_TTL_MS = 10 * 60 * 1000;
 const RESEND_MS = 60 * 1000;
 const MAX_ATTEMPTS = 5;
 
-export const emailVerificationEnabled = () => !!(process.env.SMTP_USER && process.env.SMTP_PASS);
+// Hai cách gửi mail:
+// - Brevo (BREVO_API_KEY): gửi qua HTTPS — dùng khi host chặn cổng SMTP (gói free của Render chặn 25/465/587)
+// - SMTP (SMTP_USER + SMTP_PASS, mặc định Gmail): chạy ở máy / host không chặn SMTP
+// Địa chỉ người gửi: EMAIL_FROM, không có thì SMTP_USER (với Brevo phải là sender đã xác minh trong Brevo)
+const senderEmail = () => process.env.EMAIL_FROM || process.env.SMTP_USER;
+const useBrevo = () => !!process.env.BREVO_API_KEY;
+export const emailVerificationEnabled = () => (useBrevo() ? !!senderEmail() : !!(process.env.SMTP_USER && process.env.SMTP_PASS));
+
+async function sendMail({ to, subject, text, html }) {
+  if (!useBrevo()) return mailer().sendMail({ from: `"Góc Học" <${senderEmail()}>`, to, subject, text, html });
+  const res = await fetch("https://api.brevo.com/v3/smtp/email", {
+    method: "POST",
+    headers: { "api-key": process.env.BREVO_API_KEY, "content-type": "application/json", accept: "application/json" },
+    body: JSON.stringify({ sender: { name: "Góc Học", email: senderEmail() }, to: [{ email: to }], subject, textContent: text, htmlContent: html }),
+    signal: AbortSignal.timeout(15_000),
+  });
+  if (!res.ok) throw new Error(`Brevo ${res.status}: ${(await res.text()).slice(0, 300)}`);
+}
 
 let transporter = null;
 function mailer() {
@@ -222,8 +239,7 @@ async function sendCode(res, email, purpose) {
     { upsert: true }
   );
   try {
-    await mailer().sendMail({
-      from: `"Góc Học" <${process.env.SMTP_USER}>`,
+    await sendMail({
       to: email,
       subject: `${code} ${PURPOSE_TEXT[purpose].subject}`,
       text: `${PURPOSE_TEXT[purpose].intro} ${code} (hiệu lực 10 phút).`,
@@ -300,7 +316,7 @@ export function registerEmailVerifyRoutes(app, { normalizeEmail, emailQuery, EMA
 
   app.post("/api/auth/password-reset/code", async (req, res) => {
     if (!emailVerificationEnabled()) {
-      return res.status(503).json({ message: "Chức năng quên mật khẩu chưa được bật (máy chủ chưa cấu hình gửi email).", code: "EMAIL_DISABLED" });
+      return res.status(503).json({ message: "Chức năng quên mật khẩu tạm thời chưa khả dụng.", code: "EMAIL_DISABLED" });
     }
     const email = normalizeEmail(req.body.email);
     if (!EMAIL_RE.test(email)) return res.status(400).json({ message: "Email không hợp lệ" });
