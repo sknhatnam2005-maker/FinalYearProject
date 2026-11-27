@@ -2,9 +2,11 @@ import React, { createContext, useContext, useState, useEffect, useCallback, use
 import { Timer, Coffee } from "lucide-react";
 import { C, alpha } from "../constants";
 import { api } from "../api";
+import { translate as tr } from "../i18n";
 
 // Đồng hồ Pomodoro dùng chung cả app: sang trang khác vẫn chạy (hiện chip nhỏ ở góc),
 // tải lại trang cũng không mất vì trạng thái được lưu trong localStorage.
+// Nhãn trong MODES là câu gốc tiếng Việt, hiển thị qua tr(mode.label).
 // Chỉ phiên tập trung được gửi lên BE để tính phút / chuỗi ngày; giờ nghỉ chỉ chạy ở FE.
 
 const SETTINGS_KEY = "gochoc_focus_settings";
@@ -184,10 +186,10 @@ export function FocusProvider({ currentUserId, children }) {
         if (settings.autoStartBreaks) setTimer((cur) => ({ ...cur, status: "running", endAt: Date.now() + cur.remaining * 1000 }));
         const r = await finishSession(t, t.duration);
         if (r) setLastResult({ minutes: r.minutes, streakExtended: r.streakExtended });
-        desktopNotify(`Xong ${Math.round(t.duration / 60)} phút tập trung! Nghỉ ${settings.short} phút nhé.`);
+        desktopNotify(tr("Xong {n} phút tập trung! Nghỉ {m} phút nhé.", { n: Math.round(t.duration / 60), m: settings.short }));
       } else {
         setTimer(idleTimer("focus", settings, { subject: t.subject, userId: t.userId }));
-        desktopNotify("Hết giờ nghỉ. Sẵn sàng cho phiên tiếp theo?");
+        desktopNotify(tr("Hết giờ nghỉ. Sẵn sàng cho phiên tiếp theo?"));
       }
     } finally {
       finishing.current = false;
@@ -269,14 +271,14 @@ export function FocusMini({ onOpen }) {
       onClick={onOpen}
       className="fixed z-40 left-4 bottom-20 md:bottom-4 flex items-center gap-2 pl-3 pr-4 py-2 rounded-full shadow-lg hover:opacity-90"
       style={{ background: C.card, border: `1px solid ${alpha(mode.color, "66")}`, fontFamily: "'IBM Plex Mono', monospace" }}
-      title="Mở Pomodoro"
+      title={tr("Mở Pomodoro")}
     >
       <Icon size={16} color={mode.color} />
       <span className="text-sm font-semibold tabular-nums" style={{ color: timer.status === "paused" ? C.mute : C.ink }}>
         {formatClock(remaining)}
       </span>
       <span className="text-[11px]" style={{ color: C.mute, fontFamily: "'Inter', sans-serif" }}>
-        {timer.status === "paused" ? "Tạm dừng" : mode.label}
+        {tr(timer.status === "paused" ? "Tạm dừng" : mode.label)}
       </span>
     </button>
   );

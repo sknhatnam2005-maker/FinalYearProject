@@ -7,6 +7,7 @@ import RoleBadge from "./RoleBadge";
 import EmptyState from "./EmptyState";
 import { useFocus, MODES, formatClock } from "./Focus";
 import { AskAIButton } from "./Assistant";
+import { translate as tr } from "../i18n";
 
 const font = { fontFamily: "'Inter', sans-serif" };
 const mono = { fontFamily: "'IBM Plex Mono', monospace" };
@@ -19,16 +20,16 @@ const PERIODS = [
   { key: "streak", label: "Chuỗi ngày" },
 ];
 const SCOPES = [
-  { key: "all", label: "Mọi người", icon: Globe },
+  { key: "all", label: "Mọi người@@focus", icon: Globe },
   { key: "friends", label: "Bạn bè", icon: Users },
 ];
-const WEEKDAYS = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
+const WEEKDAYS = ["T2@@weekday", "T3@@weekday", "T4@@weekday", "T5@@weekday", "T6@@weekday", "T7@@weekday", "CN@@weekday"];
 const MEDALS = ["#E8A33D", "#A7A9AC", "#C07A47"];
 
 export function formatMinutes(min) {
-  if (min < 60) return `${min} phút`;
+  if (min < 60) return tr("{n} phút", { n: min });
   const h = Math.floor(min / 60);
-  return min % 60 ? `${h} giờ ${min % 60} phút` : `${h} giờ`;
+  return min % 60 ? tr("{h} giờ {m} phút", { h, m: min % 60 }) : tr("{h} giờ", { h });
 }
 
 function Pill({ active, onClick, children, disabled }) {
@@ -101,23 +102,23 @@ function SettingsPanel({ onClose }) {
           className="w-16 px-2 py-1 rounded-lg text-right outline-none"
           style={{ ...mono, background: C.paper, border: `1px solid ${C.line}`, color: C.ink }}
         />
-        <span className="text-xs w-8" style={{ color: C.mute }}>phút</span>
+        <span className="text-xs w-8" style={{ color: C.mute }}>{tr("phút")}</span>
       </span>
     </label>
   );
   return (
     <div className="mt-4 rounded-xl p-4 space-y-2.5 text-left" style={{ background: C.paper, border: `1px solid ${C.line}` }}>
       <div className="flex items-center justify-between">
-        <span className="text-sm font-semibold" style={{ ...font, color: C.ink }}>Cài đặt</span>
+        <span className="text-sm font-semibold" style={{ ...font, color: C.ink }}>{tr("Cài đặt")}</span>
         <button onClick={onClose} className="hover:opacity-70" style={{ color: C.mute }}><X size={15} /></button>
       </div>
-      {field("focus", "Thời gian tập trung", 5, 90)}
-      {field("short", "Nghỉ ngắn", 1, 30)}
+      {field("focus", tr("Thời gian tập trung"), 5, 90)}
+      {field("short", tr("Nghỉ ngắn"), 1, 30)}
       <label className="flex items-center justify-between gap-3 text-sm cursor-pointer" style={{ ...font, color: C.ink2 }}>
-        Tự bắt đầu giờ nghỉ
+        {tr("Tự bắt đầu giờ nghỉ")}
         <input type="checkbox" checked={settings.autoStartBreaks} onChange={(e) => setSettings({ autoStartBreaks: e.target.checked })} />
       </label>
-      <p className="text-[11px] pt-1" style={{ ...font, color: C.mute }}>Thay đổi áp dụng từ phiên tiếp theo.</p>
+      <p className="text-[11px] pt-1" style={{ ...font, color: C.mute }}>{tr("Thay đổi áp dụng từ phiên tiếp theo.")}</p>
     </div>
   );
 }
@@ -146,7 +147,7 @@ function TimerCard({ subjects }) {
 
   const handleStop = () => {
     if (timer.mode === "focus" && elapsed >= 60) {
-      if (!window.confirm(`Dừng phiên này? ${Math.floor(elapsed / 60)} phút đã học vẫn được tính.`)) return;
+      if (!window.confirm(tr("Dừng phiên này? {n} phút đã học vẫn được tính.", { n: Math.floor(elapsed / 60) }))) return;
     }
     stop();
   };
@@ -156,7 +157,7 @@ function TimerCard({ subjects }) {
       <div className="flex justify-center gap-1.5 mb-5 overflow-x-auto">
         {Object.entries(MODES).map(([key, m]) => (
           <Pill key={key} active={timer.mode === key} onClick={() => switchMode(key)} disabled={!idle && timer.mode !== key}>
-            {m.label}
+            {tr(m.label)}
           </Pill>
         ))}
       </div>
@@ -167,7 +168,7 @@ function TimerCard({ subjects }) {
         </div>
         {timer.status === "paused" && (
           <div className="mt-2 text-xs font-semibold uppercase tracking-wide" style={{ ...mono, color: C.mute }}>
-            Tạm dừng
+            {tr("Tạm dừng")}
           </div>
         )}
       </Ring>
@@ -181,7 +182,7 @@ function TimerCard({ subjects }) {
             className="w-full px-3 py-2 rounded-xl text-sm outline-none disabled:opacity-60"
             style={{ ...font, background: C.paper, border: `1px solid ${C.line}`, color: timer.subject ? C.ink : C.mute }}
           >
-            <option value="">Đang học môn gì? (không bắt buộc)</option>
+            <option value="">{tr("Đang học môn gì? (không bắt buộc)")}</option>
             {[...new Set([timer.subject, ...subjects].filter(Boolean))].map((s) => (
               <option key={s} value={s}>{s}</option>
             ))}
@@ -192,7 +193,7 @@ function TimerCard({ subjects }) {
       <div className="flex items-center justify-center gap-2 mt-5">
         {running ? (
           <button onClick={pause} className="flex items-center gap-2 px-6 py-2.5 rounded-full text-sm font-semibold hover:opacity-90" style={{ ...font, background: C.ink, color: C.paper }}>
-            <Pause size={16} /> Tạm dừng
+            <Pause size={16} /> {tr("Tạm dừng")}
           </button>
         ) : (
           <button
@@ -202,25 +203,25 @@ function TimerCard({ subjects }) {
             style={{ ...font, background: mode.color, color: "#fff" }}
           >
             {starting ? <Loader2 size={16} className="animate-spin" /> : <Play size={16} />}
-            {idle ? "Bắt đầu" : "Tiếp tục"}
+            {tr(idle ? "Bắt đầu" : "Tiếp tục@@timer")}
           </button>
         )}
         {timer.mode === "focus" ? (
           !idle && (
             <button onClick={handleStop} className="flex items-center gap-1.5 px-4 py-2.5 rounded-full text-sm font-semibold hover:opacity-80" style={{ ...font, color: C.ink2, border: `1px solid ${C.line}` }}>
-              <Square size={14} /> Dừng
+              <Square size={14} /> {tr("Dừng")}
             </button>
           )
         ) : (
           <button onClick={skipBreak} className="flex items-center gap-1.5 px-4 py-2.5 rounded-full text-sm font-semibold hover:opacity-80" style={{ ...font, color: C.ink2, border: `1px solid ${C.line}` }}>
-            <SkipForward size={14} /> Bỏ qua
+            <SkipForward size={14} /> {tr("Bỏ qua@@break")}
           </button>
         )}
         <button
           onClick={() => setShowSettings((v) => !v)}
           className="p-2.5 rounded-full hover:opacity-70"
           style={{ color: showSettings ? C.ink : C.mute, border: `1px solid ${C.line}` }}
-          title="Cài đặt"
+          title={tr("Cài đặt")}
         >
           <Settings2 size={16} />
         </button>
@@ -228,8 +229,8 @@ function TimerCard({ subjects }) {
 
       {lastResult && (
         <div className="mt-4 text-sm px-3 py-2 rounded-xl" style={{ ...font, background: `${alpha(C.green, "18")}`, color: C.greenDeep }}>
-          {lastResult.early ? "Đã dừng sớm" : "Hoàn thành phiên"} · <b>+{lastResult.minutes} phút</b>
-          {lastResult.streakExtended && <> · 🔥 Giữ được chuỗi ngày học!</>}
+          {tr(lastResult.early ? "Đã dừng sớm" : "Hoàn thành phiên")} · <b>{tr("+{n} phút", { n: lastResult.minutes })}</b>
+          {lastResult.streakExtended && <> · 🔥 {tr("Giữ được chuỗi ngày học!")}</>}
         </div>
       )}
       {error && <div className="mt-4 text-xs px-3 py-2 rounded-lg" style={{ ...font, background: `${alpha(C.coral, "1a")}`, color: C.coral }}>{error}</div>}
@@ -264,37 +265,37 @@ function StreakCard() {
         </div>
         <div className="min-w-0">
           <div className="text-2xl" style={{ ...serif, fontWeight: 700 }}>
-            {streak.current} ngày liên tiếp
+            {tr("{n} ngày liên tiếp", { n: streak.current })}
           </div>
-          <div className="text-xs" style={{ ...mono, color: C.mute }}>Kỷ lục: {streak.longest} ngày</div>
+          <div className="text-xs" style={{ ...mono, color: C.mute }}>{tr("Kỷ lục: {n} ngày", { n: streak.longest })}</div>
         </div>
       </div>
 
       <div className="mt-4">
         <div className="flex justify-between text-xs mb-1.5" style={{ ...font, color: C.ink2 }}>
-          <span>Hôm nay: <b>{formatMinutes(today.minutes)}</b> · {today.sessions} phiên</span>
-          <span style={{ color: C.mute }}>mục tiêu {goalMinutes} phút</span>
+          <span>{tr("Hôm nay:")} <b>{formatMinutes(today.minutes)}</b> · {tr("{n} phiên", { n: today.sessions })}</span>
+          <span style={{ color: C.mute }}>{tr("mục tiêu {n} phút", { n: goalMinutes })}</span>
         </div>
         <div className="h-2 rounded-full overflow-hidden" style={{ background: C.line }}>
           <div className="h-full rounded-full" style={{ width: `${Math.min(100, (today.minutes / goalMinutes) * 100)}%`, background: left ? C.mustard : C.green, transition: "width .4s" }} />
         </div>
         <p className="text-xs mt-2" style={{ ...font, color: left ? C.ink2 : C.greenDeep }}>
           {!left
-            ? "Đã giữ chuỗi hôm nay. Tuyệt vời! 🎉"
+            ? tr("Đã giữ chuỗi hôm nay. Tuyệt vời! 🎉")
             : streak.current
-              ? `Học thêm ${left} phút để giữ chuỗi ${streak.current} ngày.`
-              : `Học ${left} phút hôm nay để bắt đầu chuỗi mới.`}
+              ? tr("Học thêm {n} phút để giữ chuỗi {d} ngày.", { n: left, d: streak.current })
+              : tr("Học {n} phút hôm nay để bắt đầu chuỗi mới.", { n: left })}
         </p>
       </div>
 
       <div className="mt-5">
         <div className="flex items-center justify-between mb-2">
-          <span className="text-xs font-semibold uppercase tracking-wide" style={{ ...mono, color: C.mute }}>4 tuần gần đây</span>
-          <span className="text-xs" style={{ ...font, color: C.ink2 }}>7 ngày qua: <b>{formatMinutes(weekMinutes)}</b></span>
+          <span className="text-xs font-semibold uppercase tracking-wide" style={{ ...mono, color: C.mute }}>{tr("4 tuần gần đây")}</span>
+          <span className="text-xs" style={{ ...font, color: C.ink2 }}>{tr("7 ngày qua:")} <b>{formatMinutes(weekMinutes)}</b></span>
         </div>
         <div className="grid grid-cols-7 gap-1.5">
           {WEEKDAYS.map((d) => (
-            <div key={d} className="text-[10px] text-center" style={{ ...mono, color: C.mute }}>{d}</div>
+            <div key={d} className="text-[10px] text-center" style={{ ...mono, color: C.mute }}>{tr(d)}</div>
           ))}
           {cells.map((d, i) =>
             d ? (
@@ -330,20 +331,20 @@ function LeaderRow({ entry, highlight, onOpenPerson, by }) {
         <span className="flex items-center gap-1.5 min-w-0">
           <span className="text-sm font-semibold truncate" style={{ ...font, color: C.ink }}>{user.name}</span>
           <RoleBadge role={user.role} />
-          {highlight && <span className="text-[10px] font-semibold shrink-0" style={{ ...font, color: C.mustard }}>Bạn</span>}
+          {highlight && <span className="text-[10px] font-semibold shrink-0" style={{ ...font, color: C.mustard }}>{tr("Bạn")}</span>}
         </span>
         <span className="block text-[11px] truncate" style={{ ...mono, color: C.mute }}>@{user.handle}</span>
       </span>
       <span className="text-right shrink-0">
         {by === "streak" ? (
           <span className="flex items-center gap-1 text-sm font-semibold" style={{ ...font, color: C.coral }}>
-            <Flame size={14} fill={C.coral} /> {entry.streak} ngày
+            <Flame size={14} fill={C.coral} /> {tr("{n} ngày", { n: entry.streak })}
           </span>
         ) : (
           <>
             <span className="block text-sm font-semibold" style={{ ...font, color: C.ink }}>{formatMinutes(entry.minutes)}</span>
             <span className="flex items-center justify-end gap-1 text-[11px]" style={{ ...mono, color: C.mute }}>
-              {entry.sessions} phiên
+              {tr("{n} phiên", { n: entry.sessions })}
               {entry.streak > 0 && (
                 <>
                   {" · "}<Flame size={11} color={C.coral} /> {entry.streak}
@@ -385,22 +386,22 @@ function Leaderboard({ currentUserId, onOpenPerson }) {
     <Card>
       <div className="flex items-center gap-2 mb-4">
         <Trophy size={19} color={C.mustard} />
-        <div className="text-lg" style={{ ...serif, fontWeight: 700 }}>Bảng xếp hạng</div>
+        <div className="text-lg" style={{ ...serif, fontWeight: 700 }}>{tr("Bảng xếp hạng")}</div>
       </div>
       <div className="flex flex-wrap items-center gap-1.5 mb-4">
         {PERIODS.map((p) => (
-          <Pill key={p.key} active={period === p.key} onClick={() => setPeriod(p.key)}>{p.label}</Pill>
+          <Pill key={p.key} active={period === p.key} onClick={() => setPeriod(p.key)}>{tr(p.label)}</Pill>
         ))}
         <span className="flex gap-1 ml-auto">
           {SCOPES.map((s) => (
             <button
               key={s.key}
               onClick={() => setScope(s.key)}
-              title={s.label}
+              title={tr(s.label)}
               className="flex items-center gap-1 text-xs font-semibold px-2.5 py-1.5 rounded-full"
               style={{ ...font, color: scope === s.key ? C.ink : C.mute, background: scope === s.key ? C.paper : "transparent" }}
             >
-              <s.icon size={13} /> {s.label}
+              <s.icon size={13} /> {tr(s.label)}
             </button>
           ))}
         </span>
@@ -423,7 +424,7 @@ function Leaderboard({ currentUserId, onOpenPerson }) {
                 <LeaderRow entry={data.me} by={by} highlight onOpenPerson={onOpenPerson} />
               ) : (
                 <p className="text-xs text-center py-2" style={{ ...font, color: C.mute }}>
-                  {by === "streak" ? "Bạn chưa có chuỗi ngày học nào." : "Bạn chưa có phút học nào trong khoảng này."} Bắt đầu một phiên để lên bảng!
+                  {tr(by === "streak" ? "Bạn chưa có chuỗi ngày học nào." : "Bạn chưa có phút học nào trong khoảng này.")} {tr("Bắt đầu một phiên để lên bảng!")}
                 </p>
               )}
             </div>
@@ -432,12 +433,12 @@ function Leaderboard({ currentUserId, onOpenPerson }) {
       ) : (
         <EmptyState
           icon={Trophy}
-          title="Bảng còn trống"
-          body={scope === "friends" ? "Bạn bè của bạn chưa học phiên nào. Rủ họ cùng học nhé!" : "Hãy là người đầu tiên hoàn thành một phiên Pomodoro."}
+          title={tr("Bảng còn trống")}
+          body={tr(scope === "friends" ? "Bạn bè của bạn chưa học phiên nào. Rủ họ cùng học nhé!" : "Hãy là người đầu tiên hoàn thành một phiên Pomodoro.")}
         />
       )}
       {by === "minutes" && data?.since && (
-        <p className="text-[11px] mt-3" style={{ ...mono, color: C.mute }}>Tính từ {data.since.split("-").reverse().join("/")}</p>
+        <p className="text-[11px] mt-3" style={{ ...mono, color: C.mute }}>{tr("Tính từ {d}", { d: data.since.split("-").reverse().join("/") })}</p>
       )}
     </Card>
   );
@@ -451,13 +452,13 @@ export default function FocusPage({ currentUser, subjects = [], onOpenPerson }) 
       <Card>
         <div className="flex items-center gap-2 mb-1">
           <Timer size={20} color={C.coral} />
-          <div className="text-xl" style={{ ...serif, fontWeight: 700 }}>Hẹn giờ</div>
+          <div className="text-xl" style={{ ...serif, fontWeight: 700 }}>{tr("Hẹn giờ")}</div>
           <div className="ml-auto shrink-0">
-            <AskAIButton prompt="Dựa trên thống kê học tập của tôi, hãy lập kế hoạch học tuần này theo Pomodoro: học môn gì, mấy phiên mỗi ngày, cách giữ chuỗi ngày học">Lập kế hoạch với AI</AskAIButton>
+            <AskAIButton prompt={tr("Dựa trên thống kê học tập của tôi, hãy lập kế hoạch học tuần này theo Pomodoro: học môn gì, mấy phiên mỗi ngày, cách giữ chuỗi ngày học")}>{tr("Lập kế hoạch với AI")}</AskAIButton>
           </div>
         </div>
         <p className="text-sm" style={{ ...font, color: C.mute }}>
-          Học theo phương pháp Pomodoro: tập trung một khoảng ngắn rồi nghỉ. Học đủ {stats?.goalMinutes ?? 25} phút mỗi ngày để giữ chuỗi 🔥.
+          {tr("Học theo phương pháp Pomodoro: tập trung một khoảng ngắn rồi nghỉ. Học đủ {n} phút mỗi ngày để giữ chuỗi 🔥.", { n: stats?.goalMinutes ?? 25 })}
         </p>
       </Card>
 

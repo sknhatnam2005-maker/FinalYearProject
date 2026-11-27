@@ -23,7 +23,7 @@ export function effectivePresence(user, now = Date.now()) {
 
 const mine = (user) => ({ chosen: user.presence || "active", ...effectivePresence(user) });
 
-export function registerPresenceRoutes(app, { requireAuth }) {
+export function registerPresenceRoutes(app, { requireAuth, friendIdsOf }) {
   app.post("/api/presence/heartbeat", requireAuth, async (req, res) => {
     const user = await User.findByIdAndUpdate(
       req.userId,
@@ -43,8 +43,13 @@ export function registerPresenceRoutes(app, { requireAuth }) {
   });
 
   // ?ids=a,b,c → { [id]: { status, lastActiveAt } }
+  // Chỉ trả trạng thái của bạn bè (và chính mình); người chưa kết bạn không có trong kết quả → FE không hiện chấm trạng thái
   app.get("/api/presence", requireAuth, async (req, res) => {
-    const ids = [...new Set(String(req.query.ids || "").split(","))].filter((id) => mongoose.isValidObjectId(id)).slice(0, MAX_IDS);
+    const friends = new Set((await friendIdsOf(req.userId)).map(String));
+    friends.add(String(req.userId));
+    const ids = [...new Set(String(req.query.ids || "").split(","))]
+      .filter((id) => mongoose.isValidObjectId(id) && friends.has(id))
+      .slice(0, MAX_IDS);
     if (!ids.length) return res.json({});
     const users = await User.find({ _id: { $in: ids } }).select("presence lastActiveAt clientIdle");
     const now = Date.now();

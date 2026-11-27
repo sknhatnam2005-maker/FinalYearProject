@@ -1393,7 +1393,7 @@ app.post("/api/notifications/:id/read", requireAuth, async (req, res) => {
 
 registerLiveRoutes(app, { requireAuth, optionalAuth, canView, visibleFilter, friendIdsOf, notify });
 registerFocusRoutes(app, { requireAuth, friendIdsOf });
-registerPresenceRoutes(app, { requireAuth });
+registerPresenceRoutes(app, { requireAuth, friendIdsOf });
 
 // ---------- Giao diện (bản build của FE) ----------
 // Khi deploy, FE được build vào FE/dist và BE phục vụ luôn: một địa chỉ cho cả web lẫn API.
