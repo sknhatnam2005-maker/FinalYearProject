@@ -184,7 +184,7 @@ export function registerCallRoutes(app, { requireAuth }) {
     const call = await loadCall(req, res);
     if (!call) return;
     const { type, data } = req.body;
-    if (!["offer", "answer", "ice"].includes(type)) return res.status(400).json({ message: "Tín hiệu không hợp lệ" });
+    if (!["offer", "answer", "ice", "media"].includes(type)) return res.status(400).json({ message: "Tín hiệu không hợp lệ" });
     if (!LIVE.includes(call.status)) return res.status(410).json({ message: "Cuộc gọi đã kết thúc" });
     if (JSON.stringify(data || null).length > 20_000) return res.status(400).json({ message: "Tín hiệu quá lớn" });
     await CallSignal.create({ callId: call._id, from: req.userId, to: otherParty(call, req.userId), type, data });

@@ -205,7 +205,7 @@ export function registerGroupCallRoutes(app, { requireAuth }) {
     const call = await loadCall(req, res);
     if (!call) return;
     const { to, type, data } = req.body;
-    if (!["offer", "answer", "ice"].includes(type) || !mongoose.isValidObjectId(to) || to === req.userId) {
+    if (!["offer", "answer", "ice", "media"].includes(type) || !mongoose.isValidObjectId(to) || to === req.userId) {
       return res.status(400).json({ message: "Tín hiệu không hợp lệ" });
     }
     if (call.status !== "active" || !isParticipant(call, req.userId) || !isParticipant(call, to)) {

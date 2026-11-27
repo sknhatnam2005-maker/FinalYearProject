@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useRef } from "react";
-import { Phone, PhoneOff, Video, VideoOff, Mic, MicOff, Loader2, X, Minimize2, Maximize2 } from "lucide-react";
+import { Phone, PhoneOff, Video, VideoOff, Mic, MicOff, Loader2, X, Minimize2, Maximize2, MonitorUp, MonitorX } from "lucide-react";
 import { C, BRAND } from "../constants";
 import { api } from "../api";
 import Avatar from "./Avatar";
@@ -120,6 +120,79 @@ function RoundButton({ onClick, title, bg, children, disabled, size = 52 }) {
 
 // ---------- Cửa sổ cuộc gọi ----------
 
+// ---------- Hình của mình: camera / chia sẻ màn hình ----------
+// Mọi cuộc gọi (kể cả gọi thoại) đều thương lượng sẵn một đường video. Bật camera giữa cuộc gọi thoại
+// (= chuyển sang gọi video) hay chia sẻ màn hình chỉ cần đổi track đang gửi (replaceTrack), không phải kết nối lại.
+// Tắt camera thì tắt hẳn (đèn camera tắt), bên kia hiện ảnh đại diện.
+// senders(): các RTCRtpSender video đang có; notify(media): báo bên kia { video, screen } để đổi giao diện ngay.
+const canShareScreen = () => typeof navigator !== "undefined" && !!navigator.mediaDevices?.getDisplayMedia;
+
+function useLocalVideo(call, { senders, notify }) {
+  const initial = call.type === "video" ? call.stream.getVideoTracks()[0] || null : null;
+  const camTrack = useRef(initial);
+  const screenTrack = useRef(null);
+  const current = useRef(initial); // track đang gửi đi (camera hoặc màn hình)
+  const [preview, setPreview] = useState(() => new MediaStream(initial ? [initial] : []));
+  const [camOn, setCamOn] = useState(!!initial);
+  const [sharing, setSharing] = useState(false);
+  const [error, setError] = useState("");
+
+  const media = () => ({ video: !!current.current, screen: !!current.current && current.current === screenTrack.current });
+  const apply = async (track) => {
+    current.current = track;
+    setPreview(new MediaStream(track ? [track] : []));
+    await Promise.all(senders().map((s) => s.replaceTrack(track).catch(() => {})));
+    notify(media());
+  };
+
+  const toggleCam = async () => {
+    setError("");
+    if (camOn) {
+      camTrack.current?.stop();
+      camTrack.current = null;
+      setCamOn(false);
+      if (!screenTrack.current) await apply(null);
+      return;
+    }
+    try {
+      const track = (await navigator.mediaDevices.getUserMedia({ video: true })).getVideoTracks()[0];
+      camTrack.current = track;
+      setCamOn(true);
+      if (!screenTrack.current) await apply(track); // đang chia sẻ màn hình → dùng camera khi dừng chia sẻ
+    } catch {
+      setError("Không mở được camera. Kiểm tra quyền camera của trình duyệt.");
+    }
+  };
+
+  const stopShare = async () => {
+    screenTrack.current?.stop();
+    screenTrack.current = null;
+    setSharing(false);
+    await apply(camTrack.current);
+  };
+
+  const toggleShare = async () => {
+    setError("");
+    if (screenTrack.current) return stopShare();
+    try {
+      const track = (await navigator.mediaDevices.getDisplayMedia({ video: true })).getVideoTracks()[0];
+      screenTrack.current = track;
+      track.onended = () => screenTrack.current === track && stopShare(); // bấm "Dừng chia sẻ" của trình duyệt
+      setSharing(true);
+      await apply(track);
+    } catch {
+      // người dùng huỷ hộp thoại chọn màn hình
+    }
+  };
+
+  const stopAll = () => {
+    camTrack.current?.stop();
+    screenTrack.current?.stop();
+  };
+
+  return { current, preview, camOn, sharing, toggleCam, toggleShare, stopAll, media, error };
+}
+
 // ---------- Thu nhỏ cửa sổ gọi ----------
 // Thẻ nổi góc dưới phải, chừa chỗ nút Trợ lý AI (giống cửa sổ live thu nhỏ); điện thoại thì nằm trên thanh menu dưới
 const MINI_BOX = "fixed z-[60] right-3 md:right-[88px] bottom-20 md:bottom-4 w-[min(320px,calc(100vw-24px))] rounded-2xl overflow-hidden flex flex-col";
@@ -145,7 +218,7 @@ const MiniBtn = ({ onClick, title, bg = "rgba(255,255,255,0.15)", children, disa
 );
 
 // Hàng điều khiển của cửa sổ thu nhỏ: ảnh · tên · trạng thái · mic · camera · phóng to · kết thúc
-function MiniBar({ avatar, title, subtitle, ended, muted, onMic, camOff, onCam, onExpand, onHangUp, hangUpTitle = "Kết thúc" }) {
+function MiniBar({ avatar, title, subtitle, ended, muted, onMic, camOff, onCam, sharing, onShare, onExpand, onHangUp, hangUpTitle = "Kết thúc" }) {
   return (
     <div className="flex items-center gap-2 px-2.5 py-2">
       {avatar}
@@ -163,6 +236,11 @@ function MiniBar({ avatar, title, subtitle, ended, muted, onMic, camOff, onCam, 
               {camOff ? <VideoOff size={16} /> : <Video size={16} />}
             </MiniBtn>
           )}
+          {onShare && (
+            <MiniBtn onClick={onShare} title={sharing ? "Dừng chia sẻ màn hình" : "Chia sẻ màn hình"} bg={sharing ? C.green : undefined}>
+              {sharing ? <MonitorX size={16} /> : <MonitorUp size={16} />}
+            </MiniBtn>
+          )}
         </>
       )}
       <MiniBtn onClick={onExpand} title="Phóng to">
@@ -178,7 +256,6 @@ function MiniBar({ avatar, title, subtitle, ended, muted, onMic, camOff, onCam, 
 }
 
 function CallWindow({ call, onClose }) {
-  const isVideo = call.type === "video";
   const isCaller = call.role === "caller";
   const peer = call.peer || {};
 
@@ -188,8 +265,8 @@ function CallWindow({ call, onClose }) {
   const [failed, setFailed] = useState(false);
   const [ended, setEnded] = useState(null); // lý do kết thúc → hiện 2 giây rồi đóng
   const [muted, setMuted] = useState(false);
-  const [camOff, setCamOff] = useState(false);
   const [remoteVideo, setRemoteVideo] = useState(false);
+  const [remoteScreen, setRemoteScreen] = useState(false); // bên kia đang chia sẻ màn hình
 
   const pc = useRef(null);
   const session = useRef(null);
@@ -198,20 +275,25 @@ function CallWindow({ call, onClose }) {
   const offered = useRef(false);
   const remoteStream = useRef(new MediaStream());
   const remoteVideoEl = useRef(null);
-  const remoteAudioEl = useRef(null);
   const localVideoEl = useRef(null);
   const finished = useRef(false);
 
   const elapsed = useElapsed(connected ? answeredAt : null);
   const signal = (type, data) => api.sendCallSignal(call._id, { type, data }).catch(() => {});
 
+  // Tiếng và hình bên kia đều phát qua một thẻ <video> (gọi thoại thì thẻ này ẩn nhưng vẫn phát tiếng)
   const attachRemote = () => {
-    const el = isVideo ? remoteVideoEl.current : remoteAudioEl.current;
+    const el = remoteVideoEl.current;
     if (el && el.srcObject !== remoteStream.current) el.srcObject = remoteStream.current;
   };
 
+  const local = useLocalVideo(call, {
+    senders: () => (pc.current ? pc.current.getTransceivers().filter((t) => t.receiver.track.kind === "video").map((t) => t.sender) : []),
+    notify: (media) => session.current && signal("media", { ...media }),
+  });
+
   useEffect(() => {
-    if (localVideoEl.current) localVideoEl.current.srcObject = call.stream;
+    if (localVideoEl.current && localVideoEl.current.srcObject !== local.preview) localVideoEl.current.srcObject = local.preview;
     attachRemote();
   });
 
@@ -268,10 +350,9 @@ function CallWindow({ call, onClose }) {
     const p = createPc(sess);
     const ice = iceSender(sess);
     p.onicecandidate = ice.onCandidate;
-    for (const kind of isVideo ? ["audio", "video"] : ["audio"]) {
-      const track = call.stream.getTracks().find((t) => t.kind === kind);
-      p.addTransceiver(track || kind, { direction: "sendrecv", streams: [call.stream] });
-    }
+    // Luôn có đường video (kể cả gọi thoại) để bật camera / chia sẻ màn hình giữa chừng
+    p.addTransceiver(call.stream.getAudioTracks()[0] || "audio", { direction: "sendrecv", streams: [call.stream] });
+    p.addTransceiver(local.current.current || "video", { direction: "sendrecv", streams: [call.stream] });
     await p.setLocalDescription(await p.createOffer());
     await signal("offer", { session: sess, sdp: p.localDescription.toJSON() });
     ice.flush();
@@ -284,7 +365,8 @@ function CallWindow({ call, onClose }) {
     p.onicecandidate = ice.onCandidate;
     await p.setRemoteDescription(sdp);
     for (const tr of p.getTransceivers()) {
-      const track = call.stream.getTracks().find((t) => t.kind === tr.receiver.track.kind);
+      const kind = tr.receiver.track.kind;
+      const track = kind === "video" ? local.current.current : call.stream.getAudioTracks()[0];
       if (track) await tr.sender.replaceTrack(track);
       tr.direction = "sendrecv";
     }
@@ -296,6 +378,11 @@ function CallWindow({ call, onClose }) {
 
   const handleSignal = async ({ type, data }) => {
     if (!data) return;
+    if (type === "media") {
+      setRemoteVideo(!!data.video);
+      setRemoteScreen(!!data.screen);
+      return;
+    }
     if (type === "offer" && !isCaller) return answerOffer(data);
     if (data.session !== session.current) return; // tín hiệu của kết nối cũ
     if (type === "answer" && isCaller && pc.current && !pc.current.remoteDescription) {
@@ -316,6 +403,7 @@ function CallWindow({ call, onClose }) {
     pc.current?.close();
     pc.current = null;
     stopStream(call.stream);
+    local.stopAll();
     setTimeout(onClose, 1800);
   };
 
@@ -368,11 +456,6 @@ function CallWindow({ call, onClose }) {
     call.stream.getAudioTracks().forEach((t) => (t.enabled = muted));
     setMuted((m) => !m);
   };
-  const toggleCam = () => {
-    call.stream.getVideoTracks().forEach((t) => (t.enabled = camOff));
-    setCamOff((c) => !c);
-  };
-
   const statusText = ended
     ? ended
     : status === "ringing"
@@ -385,8 +468,14 @@ function CallWindow({ call, onClose }) {
     ? elapsed
     : "Đang kết nối…";
 
-  const showRemoteVideo = isVideo && connected && remoteVideo && !ended;
-  const warnings = [call.noMic && "Máy bạn không có micro nên bên kia sẽ không nghe thấy bạn.", call.noCam && "Không mở được camera, bên kia chỉ nghe tiếng."].filter(Boolean);
+  const showRemoteVideo = connected && remoteVideo && !ended;
+  const myVideo = local.camOn || local.sharing;
+  const videoMode = myVideo || showRemoteVideo; // một trong hai bên đang có hình → coi là gọi video
+  const warnings = [
+    call.noMic && "Máy bạn không có micro nên bên kia sẽ không nghe thấy bạn.",
+    call.noCam && !myVideo && "Không mở được camera, bên kia chỉ nghe tiếng.",
+    local.error,
+  ].filter(Boolean);
 
   // Thu nhỏ: cửa sổ gọi thành thẻ nổi ở góc để đọc chat / dùng app. Chỉ đổi class, không gỡ thẻ
   // <video>/<audio> nên hình và tiếng không bị ngắt.
@@ -394,26 +483,25 @@ function CallWindow({ call, onClose }) {
   if (mini) {
     return (
       <div className={MINI_BOX} style={{ background: "#141B2D", boxShadow: MINI_SHADOW }}>
-        {isVideo && (
-          <video
-            ref={remoteVideoEl}
-            autoPlay
-            playsInline
-            className={showRemoteVideo ? "w-full aspect-video object-cover bg-black" : "hidden"}
-          />
-        )}
-        {!isVideo && <audio ref={remoteAudioEl} autoPlay />}
-        {/* Giữ luồng camera của mình (ẩn) để bật lại toàn màn hình không phải gắn lại */}
-        {isVideo && !call.noCam && <video ref={localVideoEl} autoPlay playsInline muted className="hidden" />}
+        {/* Ẩn (display: none) vẫn phát tiếng */}
+        <video
+          ref={remoteVideoEl}
+          autoPlay
+          playsInline
+          className={showRemoteVideo ? `w-full aspect-video bg-black ${remoteScreen ? "object-contain" : "object-cover"}` : "hidden"}
+        />
+        <video ref={localVideoEl} autoPlay playsInline muted className="hidden" />
         <MiniBar
           avatar={<Avatar label={peer.name || "?"} size={34} color={peer.avatarColor || C.mustard} src={peer.avatarUrl} />}
           title={peer.name}
-          subtitle={`${isVideo ? "Video" : "Thoại"} · ${statusText}`}
+          subtitle={`${local.sharing ? "Đang chia sẻ màn hình" : videoMode ? "Video" : "Thoại"} · ${statusText}`}
           ended={ended}
           muted={muted || call.noMic}
           onMic={call.noMic ? null : toggleMic}
-          camOff={isVideo ? camOff || call.noCam : null}
-          onCam={isVideo && !call.noCam ? toggleCam : null}
+          camOff={!local.camOn}
+          onCam={local.toggleCam}
+          sharing={local.sharing}
+          onShare={canShareScreen() ? local.toggleShare : null}
           onExpand={() => setMini(false)}
           onHangUp={hangUp}
         />
@@ -424,11 +512,8 @@ function CallWindow({ call, onClose }) {
   return (
     <div className="fixed inset-0 z-[60] flex flex-col" style={{ background: "#141B2D" }}>
       <MinimizeButton onClick={() => setMini(true)} />
-      {/* Hình bên kia (video) */}
-      {isVideo && (
-        <video ref={remoteVideoEl} autoPlay playsInline className="absolute inset-0 w-full h-full object-contain" style={{ opacity: showRemoteVideo ? 1 : 0 }} />
-      )}
-      {!isVideo && <audio ref={remoteAudioEl} autoPlay />}
+      {/* Hình bên kia (gọi thoại: trong suốt nhưng vẫn phát tiếng) */}
+      <video ref={remoteVideoEl} autoPlay playsInline className="absolute inset-0 w-full h-full object-contain" style={{ opacity: showRemoteVideo ? 1 : 0 }} />
 
       {/* Ảnh đại diện khi chưa có hình */}
       {!showRemoteVideo && (
@@ -438,7 +523,7 @@ function CallWindow({ call, onClose }) {
           </div>
           <div className="text-2xl font-semibold" style={{ fontFamily: "'Fraunces', serif", color: "#fff" }}>{peer.name}</div>
           <div className="text-sm" style={{ ...mono, color: "rgba(255,255,255,0.7)" }}>
-            {isVideo ? "Cuộc gọi video" : "Cuộc gọi thoại"} · {statusText}
+            {videoMode ? "Cuộc gọi video" : "Cuộc gọi thoại"} · {statusText}
           </div>
         </div>
       )}
@@ -449,22 +534,23 @@ function CallWindow({ call, onClose }) {
           <Avatar label={peer.name || "?"} size={36} color={peer.avatarColor || C.mustard} src={peer.avatarUrl} />
           <div>
             <div className="text-sm font-semibold" style={{ ...font, color: "#fff" }}>{peer.name}</div>
-            <div className="text-xs" style={{ ...mono, color: "rgba(255,255,255,0.75)" }}>{statusText}</div>
+            <div className="text-xs" style={{ ...mono, color: "rgba(255,255,255,0.75)" }}>
+              {remoteScreen ? "Đang chia sẻ màn hình · " : ""}
+              {statusText}
+            </div>
           </div>
         </div>
       )}
 
       {/* Hình của mình (góc dưới) */}
-      {isVideo && !call.noCam && !ended && (
-        <video
-          ref={localVideoEl}
-          autoPlay
-          playsInline
-          muted
-          className="absolute right-4 bottom-28 w-32 sm:w-44 aspect-[3/4] sm:aspect-video object-cover rounded-xl z-10"
-          style={{ transform: "scaleX(-1)", border: "2px solid rgba(255,255,255,0.2)", opacity: camOff ? 0.25 : 1, background: "#000" }}
-        />
-      )}
+      <video
+        ref={localVideoEl}
+        autoPlay
+        playsInline
+        muted
+        className={myVideo && !ended ? `absolute right-4 bottom-28 w-32 sm:w-44 aspect-[3/4] sm:aspect-video rounded-xl z-10 ${local.sharing ? "object-contain" : "object-cover"}` : "hidden"}
+        style={{ transform: local.sharing ? "none" : "scaleX(-1)", border: "2px solid rgba(255,255,255,0.2)", background: "#000" }}
+      />
 
       <div className="relative z-10 mt-auto pb-8 pt-6 flex flex-col items-center gap-3" style={{ background: "linear-gradient(transparent, rgba(0,0,0,0.55))" }}>
         {warnings.length > 0 && !ended && (
@@ -477,9 +563,12 @@ function CallWindow({ call, onClose }) {
             <RoundButton onClick={toggleMic} disabled={call.noMic} title={muted ? "Bật micro" : "Tắt micro"} bg={muted ? C.coral : "rgba(255,255,255,0.15)"}>
               {muted || call.noMic ? <MicOff size={22} /> : <Mic size={22} />}
             </RoundButton>
-            {isVideo && (
-              <RoundButton onClick={toggleCam} disabled={call.noCam} title={camOff ? "Bật camera" : "Tắt camera"} bg={camOff ? C.coral : "rgba(255,255,255,0.15)"}>
-                {camOff || call.noCam ? <VideoOff size={22} /> : <Video size={22} />}
+            <RoundButton onClick={local.toggleCam} title={local.camOn ? "Tắt camera" : videoMode ? "Bật camera" : "Bật camera (chuyển sang gọi video)"} bg={local.camOn ? "rgba(255,255,255,0.15)" : C.coral}>
+              {local.camOn ? <Video size={22} /> : <VideoOff size={22} />}
+            </RoundButton>
+            {canShareScreen() && (
+              <RoundButton onClick={local.toggleShare} title={local.sharing ? "Dừng chia sẻ màn hình" : "Chia sẻ màn hình"} bg={local.sharing ? C.green : "rgba(255,255,255,0.15)"}>
+                {local.sharing ? <MonitorX size={22} /> : <MonitorUp size={22} />}
               </RoundButton>
             )}
             <RoundButton onClick={hangUp} title={status === "ringing" ? "Huỷ cuộc gọi" : "Kết thúc"} bg="#E5484D" size={60}>
@@ -497,7 +586,7 @@ function CallWindow({ call, onClose }) {
 const newSession = () => Math.random().toString(36).slice(2, 14);
 
 // Ô của một người trong lưới gọi nhóm: hình nếu có, không thì ảnh đại diện
-function Tile({ user, stream, showVideo, isMe, muted, status, compact = false }) {
+function Tile({ user, stream, showVideo, isMe, muted, status, screen = false, compact = false }) {
   const ref = useRef(null);
   useEffect(() => {
     if (ref.current && stream && ref.current.srcObject !== stream) ref.current.srcObject = stream;
@@ -510,8 +599,8 @@ function Tile({ user, stream, showVideo, isMe, muted, status, compact = false })
           autoPlay
           playsInline
           muted={isMe}
-          className="absolute inset-0 w-full h-full object-cover"
-          style={{ opacity: showVideo ? 1 : 0, transform: isMe ? "scaleX(-1)" : "none" }}
+          className={`absolute inset-0 w-full h-full ${screen ? "object-contain bg-black" : "object-cover"}`}
+          style={{ opacity: showVideo ? 1 : 0, transform: isMe && !screen ? "scaleX(-1)" : "none" }}
         />
       )}
       {!showVideo && <Avatar label={user?.name || "?"} size={compact ? 30 : 72} color={user?.avatarColor || C.mustard} src={user?.avatarUrl} />}
@@ -528,16 +617,14 @@ function Tile({ user, stream, showVideo, isMe, muted, status, compact = false })
 }
 
 function GroupCallWindow({ call, currentUserId, onClose }) {
-  const isVideo = call.type === "video";
   const mySession = call.session;
 
   const [participants, setParticipants] = useState(call.participants || []);
   const [, setVersion] = useState(0); // vẽ lại khi kết nối / track của ai đó thay đổi
   const [ended, setEnded] = useState(null);
   const [muted, setMuted] = useState(false);
-  const [camOff, setCamOff] = useState(false);
 
-  // userId → { pc, pair, remoteSession, stream, pendingIce, connected, hasVideo, createdAt }
+  // userId → { pc, pair, remoteSession, stream, pendingIce, connected, hasVideo, screen, createdAt }
   const peers = useRef(new Map());
   const cursor = useRef(null);
   const finished = useRef(false);
@@ -545,6 +632,13 @@ function GroupCallWindow({ call, currentUserId, onClose }) {
 
   const elapsed = useElapsed(call.startedAt);
   const signal = (to, type, data) => api.sendGroupCallSignal(call._id, { to, type, data }).catch(() => {});
+
+  const local = useLocalVideo(call, {
+    senders: () => [...peers.current.values()].flatMap((p) => p.pc.getTransceivers().filter((t) => t.receiver.track.kind === "video").map((t) => t.sender)),
+    notify: (media) => {
+      for (const [userId, p] of peers.current) signal(userId, "media", { pair: p.pair, ...media });
+    },
+  });
 
   const closePeer = (userId) => {
     peers.current.get(userId)?.pc.close();
@@ -555,7 +649,7 @@ function GroupCallWindow({ call, currentUserId, onClose }) {
   const createPeer = (userId, pair, remoteSession) => {
     closePeer(userId);
     const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
-    const peer = { pc, pair, remoteSession, stream: new MediaStream(), pendingIce: [], connected: false, hasVideo: false, createdAt: Date.now() };
+    const peer = { pc, pair, remoteSession, stream: new MediaStream(), pendingIce: [], connected: false, hasVideo: false, screen: false, createdAt: Date.now() };
     peers.current.set(userId, peer);
 
     let ready = false;
@@ -592,10 +686,9 @@ function GroupCallWindow({ call, currentUserId, onClose }) {
     const userId = p.user._id;
     const pair = `${mySession}.${p.session}`;
     const peer = createPeer(userId, pair, p.session);
-    for (const kind of isVideo ? ["audio", "video"] : ["audio"]) {
-      const track = call.stream.getTracks().find((t) => t.kind === kind);
-      peer.pc.addTransceiver(track || kind, { direction: "sendrecv", streams: [call.stream] });
-    }
+    // Luôn có đường video (kể cả gọi thoại) để bật camera / chia sẻ màn hình giữa chừng
+    peer.pc.addTransceiver(call.stream.getAudioTracks()[0] || "audio", { direction: "sendrecv", streams: [call.stream] });
+    peer.pc.addTransceiver(local.current.current || "video", { direction: "sendrecv", streams: [call.stream] });
     await peer.pc.setLocalDescription(await peer.pc.createOffer());
     await signal(userId, "offer", { pair, sdp: peer.pc.localDescription.toJSON() });
     peer.flushIce();
@@ -603,13 +696,23 @@ function GroupCallWindow({ call, currentUserId, onClose }) {
 
   const handleSignal = async ({ from, type, data }) => {
     if (!data?.pair) return;
+    if (type === "media") {
+      const peer = peers.current.get(from);
+      if (peer && peer.pair === data.pair) {
+        peer.hasVideo = !!data.video;
+        peer.screen = !!data.screen;
+        rerender();
+      }
+      return;
+    }
     const [offerSession, answerSession] = data.pair.split(".");
     if (type === "offer") {
       if (answerSession !== mySession) return; // offer gửi cho phiên cũ của mình
       const peer = createPeer(from, data.pair, offerSession);
       await peer.pc.setRemoteDescription(data.sdp);
       for (const tr of peer.pc.getTransceivers()) {
-        const track = call.stream.getTracks().find((t) => t.kind === tr.receiver.track.kind);
+        const kind = tr.receiver.track.kind;
+        const track = kind === "video" ? local.current.current : call.stream.getAudioTracks()[0];
         if (track) await tr.sender.replaceTrack(track);
         tr.direction = "sendrecv";
       }
@@ -657,6 +760,7 @@ function GroupCallWindow({ call, currentUserId, onClose }) {
     setEnded(text);
     for (const id of [...peers.current.keys()]) closePeer(id);
     stopStream(call.stream);
+    local.stopAll();
     setTimeout(onClose, 1500);
   };
 
@@ -697,34 +801,33 @@ function GroupCallWindow({ call, currentUserId, onClose }) {
     call.stream.getAudioTracks().forEach((t) => (t.enabled = muted));
     setMuted((m) => !m);
   };
-  const toggleCam = () => {
-    call.stream.getVideoTracks().forEach((t) => (t.enabled = camOff));
-    setCamOff((c) => !c);
-  };
 
   const others = participants.filter((p) => p.user._id !== currentUserId);
   const meUser = participants.find((p) => p.user._id === currentUserId)?.user;
   const count = others.length + 1;
   const cols = count <= 1 ? 1 : count <= 4 ? 2 : 3;
-  const warnings = [call.noMic && "Máy bạn không có micro nên mọi người sẽ không nghe thấy bạn.", call.noCam && "Không mở được camera."].filter(Boolean);
-  const subtitle = `${isVideo ? "Gọi video nhóm" : "Gọi nhóm"} · ${count} người · ${elapsed}`;
+  const myVideo = local.camOn || local.sharing;
+  const anyVideo = myVideo || others.some((p) => peers.current.get(p.user._id)?.hasVideo);
+  const warnings = [call.noMic && "Máy bạn không có micro nên mọi người sẽ không nghe thấy bạn.", call.noCam && !myVideo && "Không mở được camera.", local.error].filter(Boolean);
+  const subtitle = `${local.sharing ? "Bạn đang chia sẻ màn hình" : anyVideo ? "Gọi video nhóm" : "Gọi nhóm"} · ${count} người · ${elapsed}`;
 
   // Lưới ô người tham gia (dùng cho cả toàn màn hình lẫn thu nhỏ)
   const tiles = (compact) => (
     <>
-      <Tile user={meUser} isMe compact={compact} stream={isVideo && !call.noCam ? call.stream : null} showVideo={isVideo && !call.noCam && !camOff} muted={muted || call.noMic} />
+      <Tile user={meUser} isMe compact={compact} stream={local.preview} showVideo={myVideo} screen={local.sharing} muted={muted || call.noMic} />
       {others.map((p) => {
         const peer = peers.current.get(p.user._id);
         return (
           <React.Fragment key={p.user._id}>
+            {/* Thẻ video của mỗi người phát cả tiếng (ẩn hình khi họ không bật camera) */}
             <Tile
               user={p.user}
               compact={compact}
-              stream={isVideo ? peer?.stream : null}
-              showVideo={isVideo && !!peer?.connected && !!peer?.hasVideo}
+              stream={peer?.stream || null}
+              showVideo={!!peer?.connected && !!peer?.hasVideo}
+              screen={!!peer?.screen}
               status={peer?.connected ? "" : "đang kết nối…"}
             />
-            {!isVideo && peer && <RemoteAudio stream={peer.stream} />}
           </React.Fragment>
         );
       })}
@@ -737,7 +840,7 @@ function GroupCallWindow({ call, currentUserId, onClose }) {
     return (
       <div className={MINI_BOX} style={{ background: "#141B2D", boxShadow: MINI_SHADOW }}>
         <div
-          className={isVideo ? "grid gap-1 p-1 h-40" : "hidden"}
+          className={anyVideo ? "grid gap-1 p-1 h-40" : "hidden"}
           style={{ gridTemplateColumns: `repeat(${Math.min(cols, 3)}, minmax(0, 1fr))`, gridAutoRows: "1fr" }}
         >
           {tiles(true)}
@@ -749,8 +852,10 @@ function GroupCallWindow({ call, currentUserId, onClose }) {
           ended={ended}
           muted={muted || call.noMic}
           onMic={call.noMic ? null : toggleMic}
-          camOff={isVideo ? camOff || call.noCam : null}
-          onCam={isVideo && !call.noCam ? toggleCam : null}
+          camOff={!local.camOn}
+          onCam={local.toggleCam}
+          sharing={local.sharing}
+          onShare={canShareScreen() ? local.toggleShare : null}
           onExpand={() => setMini(false)}
           onHangUp={leave}
           hangUpTitle="Rời cuộc gọi"
@@ -800,9 +905,12 @@ function GroupCallWindow({ call, currentUserId, onClose }) {
             <RoundButton onClick={toggleMic} disabled={call.noMic} title={muted ? "Bật micro" : "Tắt micro"} bg={muted ? C.coral : "rgba(255,255,255,0.15)"}>
               {muted || call.noMic ? <MicOff size={22} /> : <Mic size={22} />}
             </RoundButton>
-            {isVideo && (
-              <RoundButton onClick={toggleCam} disabled={call.noCam} title={camOff ? "Bật camera" : "Tắt camera"} bg={camOff ? C.coral : "rgba(255,255,255,0.15)"}>
-                {camOff || call.noCam ? <VideoOff size={22} /> : <Video size={22} />}
+            <RoundButton onClick={local.toggleCam} title={local.camOn ? "Tắt camera" : "Bật camera"} bg={local.camOn ? "rgba(255,255,255,0.15)" : C.coral}>
+              {local.camOn ? <Video size={22} /> : <VideoOff size={22} />}
+            </RoundButton>
+            {canShareScreen() && (
+              <RoundButton onClick={local.toggleShare} title={local.sharing ? "Dừng chia sẻ màn hình" : "Chia sẻ màn hình"} bg={local.sharing ? C.green : "rgba(255,255,255,0.15)"}>
+                {local.sharing ? <MonitorX size={22} /> : <MonitorUp size={22} />}
               </RoundButton>
             )}
             <RoundButton onClick={leave} title="Rời cuộc gọi" bg="#E5484D" size={60}>
@@ -813,15 +921,6 @@ function GroupCallWindow({ call, currentUserId, onClose }) {
       </div>
     </div>
   );
-}
-
-// Tiếng của một người trong cuộc gọi nhóm thoại (không có thẻ video để phát)
-function RemoteAudio({ stream }) {
-  const ref = useRef(null);
-  useEffect(() => {
-    if (ref.current && ref.current.srcObject !== stream) ref.current.srcObject = stream;
-  });
-  return <audio ref={ref} autoPlay />;
 }
 
 // ---------- Thẻ cuộc gọi đến ----------
