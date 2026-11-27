@@ -37,6 +37,30 @@ export const translate = (text, vars, lang = current) => {
 
 export const currentLang = () => current;
 
+// Tin hệ thống (cuộc gọi, nhóm) được BE lưu sẵn bằng tiếng Việt trong DB → dịch theo mẫu lúc hiển thị
+const callKind = (k) => (k === "video" ? "video call" : "voice call");
+const SYSTEM_PATTERNS = [
+  [/Cuộc gọi (thoại|video) bị từ chối/g, (_, k) => `Declined ${callKind(k)}`],
+  [/Cuộc gọi (thoại|video) nhỡ/g, (_, k) => `Missed ${callKind(k)}`],
+  [/Cuộc gọi (video )?nhóm đã kết thúc/g, (_, v) => `Group ${v ? "video " : ""}call ended`],
+  [/(.+?) đã bắt đầu cuộc gọi (video )?nhóm/g, (_, n, v) => `${n} started a group ${v ? "video " : ""}call`],
+  [/Cuộc gọi (thoại|video)/g, (_, k) => (k === "video" ? "Video call" : "Voice call")],
+  [/(.+?) đã đổi tên nhóm thành "(.*)"/g, (_, n, g) => `${n} renamed the group to "${g}"`],
+  [/(.+?) đã thêm (.+) vào nhóm/g, (_, a, b) => `${a} added ${b} to the group`],
+  [/(.+?) đã mời (.+) ra khỏi nhóm/g, (_, a, b) => `${a} removed ${b} from the group`],
+  [/(.+?) đã tạo nhóm/g, (_, n) => `${n} created the group`],
+  [/(.+?) đã đổi ảnh nhóm/g, (_, n) => `${n} changed the group photo`],
+  [/(.+?) đã xoá ảnh nhóm/g, (_, n) => `${n} removed the group photo`],
+  [/(.+?) đã rời nhóm/g, (_, n) => `${n} left the group`],
+  [/^Nhóm mới tạo$/, () => "New group"],
+  [/^Ai đó: /, () => "Someone: "],
+  [/\[Ảnh\]/g, () => "[Photo]"],
+];
+export const translateSystem = (text) => {
+  if (typeof text !== "string" || current !== "en") return text;
+  return SYSTEM_PATTERNS.reduce((s, [re, fn]) => s.replace(re, fn), text);
+};
+
 const LangContext = createContext({ lang: "vi", setLang: () => {}, t: (s, v) => fill(s, v) });
 
 export function LanguageProvider({ children }) {

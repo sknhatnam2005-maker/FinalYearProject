@@ -8,7 +8,7 @@ import { GroupAvatar, CreateGroupModal, GroupInfoModal } from "./GroupChat";
 import { useCall } from "./CallManager";
 import { ReactionButton, ReactionSummary, myReaction, toggleReactionLocal } from "./Reactions";
 import { RichText } from "./Markup";
-import { useT, translate } from "../i18n";
+import { useT, translate, translateSystem } from "../i18n";
 import { usePresence, WithPresence, PRESENCE, lastActiveText } from "./Presence";
 import ChatMenu from "./ChatMenu";
 import { OnlineFriendsStrip } from "./OnlineFriends";
@@ -522,7 +522,7 @@ export default function MessagesPage({ currentUser, initialPerson, onUnreadChang
                     </div>
                     <div className="flex items-center gap-2">
                       <span className={`text-xs truncate flex-1 ${bold ? "font-semibold" : ""}`} style={{ ...font, color: bold ? C.ink2 : C.mute }}>
-                        {lastMessage !== undefined ? `${lastFromMe ? t("Bạn: ") : ""}${lastMessage}` : `@${target.handle}`}
+                        {lastMessage !== undefined ? `${lastFromMe ? t("Bạn: ") : ""}${translateSystem(lastMessage)}` : `@${target.handle}`}
                       </span>
                       {unread > 0 ? (
                         <span className="min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-semibold flex items-center justify-center" style={{ background: muted ? C.mute : C.coral, color: "#fff" }}>
@@ -675,7 +675,7 @@ export default function MessagesPage({ currentUser, initialPerson, onUnreadChang
                         )}
                         {m.system ? (
                           <div className="text-center text-[11.5px] my-2 px-6" style={{ ...font, color: C.mute }}>
-                            {m.content}
+                            {translateSystem(m.content)}
                           </div>
                         ) : (
                         <div className={`group/msg flex items-end gap-2 ${mine ? "justify-end" : "justify-start"} ${sameAsPrev ? "mt-0.5" : "mt-3"} ${m.reactions?.length ? "mb-2" : ""}`}>
