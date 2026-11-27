@@ -409,6 +409,23 @@ export default function GocHoc() {
     setProfileMenuOpen(false);
   };
 
+  // Đồng bộ giữa các tab: đăng xuất ở tab khác → tab này cũng về trang đăng nhập;
+  // đăng nhập tài khoản khác ở tab khác → tải lại để không gửi request bằng phiên cũ ("Thiếu token xác thực")
+  useEffect(() => {
+    const onStorage = (e) => {
+      if (e.key !== "gochoc_token" && e.key !== null) return;
+      if (!e.newValue) {
+        setCurrentUser(null);
+        setPosts([]);
+        setProfileMenuOpen(false);
+      } else if (e.newValue !== e.oldValue) {
+        window.location.reload();
+      }
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
+
   const nav = [
     { key: "feed", label: "Bảng tin", icon: Home },
     { key: "explore", label: "Khám phá", icon: Compass },
