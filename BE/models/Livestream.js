@@ -36,6 +36,7 @@ const livestreamSchema = new mongoose.Schema(
     moderators: { type: [personSchema], default: [] }, // chủ live chỉ định: xoá tin, cấm bình luận, chặn người xem
     muted: { type: [personSchema], default: [] }, // bị cấm bình luận: vẫn xem được, không chat được
     banned: { type: [personSchema], default: [] }, // bị chặn: không xem, không chat được buổi này
+    recording: { type: Boolean, default: false }, // chủ live đang ghi hình (ghi trên máy chủ live) → người xem thấy nhãn
     removedChat: { type: [mongoose.Schema.Types.ObjectId], default: [] }, // id tin đã xoá → báo người đang xem gỡ khỏi khung chat
   },
   { timestamps: true }

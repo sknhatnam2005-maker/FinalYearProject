@@ -36,6 +36,7 @@ function shape(stream) {
     endedAt: s.endedAt,
     viewerCount: activeViewers(stream).length,
     peakViewers: s.peakViewers,
+    recording: !!s.recording && isLive(stream),
   };
 }
 
@@ -205,6 +206,7 @@ export function registerLiveRoutes(app, { requireAuth, optionalAuth, canView, vi
       signals: signals.map((s) => ({ _id: s._id, from: String(s.from), type: s.type, data: s.data })),
       chat,
       removed: fresh.removedChat.slice(-200).map(String), // FE gỡ các tin này khỏi khung chat
+      recording: !!fresh.recording && isLive(fresh),
       moderators: people(fresh.moderators),
       me: { role: host ? "host" : isMod(fresh, req.userId) ? "mod" : "viewer", muted: has(fresh.muted, req.userId) },
       // Chỉ chủ live / kiểm duyệt viên thấy danh sách bị cấm, bị chặn (để gỡ)
@@ -311,11 +313,21 @@ export function registerLiveRoutes(app, { requireAuth, optionalAuth, canView, vi
     res.json({ ok: true });
   });
 
+  // Chủ live bật / tắt ghi hình. Video ghi ngay trên máy chủ live (không lưu lên server) — server chỉ giữ cờ
+  // để người xem biết buổi live đang được ghi lại.
+  app.post("/api/live/:id/recording", requireAuth, async (req, res) => {
+    const stream = await loadStream(req, res);
+    if (!stream) return;
+    if (!isHost(stream, req.userId)) return res.status(403).json({ message: "Chỉ chủ live mới ghi hình được" });
+    await Livestream.updateOne({ _id: stream._id }, { $set: { recording: !!req.body.on } });
+    res.json({ recording: !!req.body.on });
+  });
+
   app.post("/api/live/:id/end", requireAuth, async (req, res) => {
     const stream = await loadStream(req, res);
     if (!stream) return;
     if (!isHost(stream, req.userId)) return res.status(403).json({ message: "Chỉ người phát mới kết thúc được" });
-    await Livestream.updateOne({ _id: stream._id }, { $set: { status: "ended", endedAt: new Date(), viewers: [] } });
+    await Livestream.updateOne({ _id: stream._id }, { $set: { status: "ended", endedAt: new Date(), viewers: [], recording: false } });
     await LiveSignal.deleteMany({ streamId: stream._id });
     res.json({ success: true });
   });

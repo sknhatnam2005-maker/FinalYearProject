@@ -163,6 +163,7 @@ export const api = {
   sendLiveSignal: (id, body) => request(`/live/${id}/signal`, { method: "POST", body: JSON.stringify(body) }),
   sendLiveChat: (id, text, replyTo) => request(`/live/${id}/chat`, { method: "POST", body: JSON.stringify({ text, ...(replyTo && { replyTo }) }) }),
   // body: { action: delete_message | mute | unmute | ban | unban | add_mod | remove_mod, userId?, messageId?, purge? }
+  setLiveRecording: (id, on) => request(`/live/${id}/recording`, { method: "POST", body: JSON.stringify({ on }) }),
   moderateLive: (id, body) => request(`/live/${id}/moderate`, { method: "POST", body: JSON.stringify(body) }),
 
   // targetType: "post" | "comment"; reason: xem REPORT_REASONS trong ReportDialog

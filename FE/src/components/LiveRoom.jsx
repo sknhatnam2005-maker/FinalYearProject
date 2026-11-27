@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useLayoutEffect } from "react";
 import { createPortal } from "react-dom";
-import { Mic, MicOff, Video, VideoOff, MonitorUp, Camera, PhoneOff, Eye, Send, Loader2, Volume2, ArrowLeft, RotateCw, Maximize, Minimize, Maximize2, X, Reply, Trash2, Shield, ShieldCheck, ShieldOff, MessageSquareOff, MessageSquare, Ban, CornerDownRight } from "lucide-react";
+import { Mic, MicOff, Video, VideoOff, MonitorUp, Camera, PhoneOff, Eye, Send, Loader2, Volume2, ArrowLeft, RotateCw, Maximize, Minimize, Maximize2, X, Reply, Trash2, Shield, ShieldCheck, ShieldOff, MessageSquareOff, MessageSquare, Ban, CornerDownRight, Circle, Square, Download } from "lucide-react";
 import { C, alpha, DEFAULT_AVATAR_COLOR } from "../constants";
 import { api } from "../api";
 import Avatar from "./Avatar";
@@ -25,6 +25,81 @@ function useElapsed(since) {
   const mm = String(Math.floor((s % 3600) / 60)).padStart(2, "0");
   const ss = String(s % 60).padStart(2, "0");
   return hh ? `${hh}:${mm}:${ss}` : `${mm}:${ss}`;
+}
+
+// ---------- Ghi hình (chủ live) ----------
+// Ghi ngay trên trình duyệt của chủ live rồi tải file về máy — video không đi qua server.
+// Không ghi thẳng camera: đổi camera ⇄ màn hình giữa chừng thì MediaRecorder không đổi nguồn được.
+// Thay vào đó vẽ khung hình đang phát lên một canvas 1280×720 cố định và ghi canvas đó (+ tiếng mic).
+// Nhịp vẽ do một Web Worker đếm (timer trong worker không bị trình duyệt làm chậm như ở tab nền).
+const REC_W = 1280;
+const REC_H = 720;
+const REC_FPS = 30;
+const pickRecordingType = () =>
+  ["video/mp4;codecs=avc1.42E01E,mp4a.40.2", "video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"].find(
+    (t) => window.MediaRecorder?.isTypeSupported?.(t)
+  );
+export const canRecordLive = () => typeof window !== "undefined" && !!window.MediaRecorder && !!HTMLCanvasElement.prototype.captureStream && !!pickRecordingType();
+
+function startCanvasRecorder(videoEl, audioTracks) {
+  const canvas = document.createElement("canvas");
+  canvas.width = REC_W;
+  canvas.height = REC_H;
+  const ctx = canvas.getContext("2d");
+  const draw = () => {
+    ctx.fillStyle = "#000";
+    ctx.fillRect(0, 0, REC_W, REC_H);
+    const w = videoEl.videoWidth;
+    const h = videoEl.videoHeight;
+    if (!w || !h) return;
+    const scale = Math.min(REC_W / w, REC_H / h); // vừa khung, giữ tỉ lệ
+    const dw = w * scale;
+    const dh = h * scale;
+    ctx.drawImage(videoEl, (REC_W - dw) / 2, (REC_H - dh) / 2, dw, dh);
+  };
+  const workerUrl = URL.createObjectURL(new Blob([`setInterval(() => postMessage(0), ${Math.round(1000 / REC_FPS)});`], { type: "text/javascript" }));
+  const ticker = new Worker(workerUrl);
+  ticker.onmessage = draw;
+  draw();
+
+  const videoTrack = canvas.captureStream(REC_FPS).getVideoTracks()[0];
+  const mimeType = pickRecordingType();
+  const recorder = new MediaRecorder(new MediaStream([videoTrack, ...audioTracks]), { mimeType, videoBitsPerSecond: 2_000_000, audioBitsPerSecond: 128_000 });
+  const chunks = [];
+  recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+  recorder.start(1000); // cắt mỗi giây → lỡ trình duyệt lỗi cũng không mất hết
+  const startedAt = Date.now();
+
+  // Dừng → Promise<{ blob, ext, seconds }>
+  const stop = () =>
+    new Promise((resolve) => {
+      const finish = () => {
+        ticker.terminate();
+        URL.revokeObjectURL(workerUrl);
+        videoTrack.stop();
+        resolve({ blob: new Blob(chunks, { type: mimeType.split(";")[0] }), ext: mimeType.startsWith("video/mp4") ? "mp4" : "webm", seconds: Math.round((Date.now() - startedAt) / 1000) });
+      };
+      if (recorder.state === "inactive") return finish();
+      recorder.onstop = finish;
+      recorder.stop();
+    });
+  return { stop, startedAt };
+}
+
+const fileSize = (bytes) => (bytes >= 1024 ** 3 ? `${(bytes / 1024 ** 3).toFixed(2)} GB` : `${Math.max(0.1, bytes / 1024 ** 2).toFixed(1)} MB`);
+const clock = (s) => {
+  const hh = Math.floor(s / 3600);
+  const mm = String(Math.floor((s % 3600) / 60)).padStart(2, "0");
+  const ss = String(s % 60).padStart(2, "0");
+  return hh ? `${hh}:${mm}:${ss}` : `${mm}:${ss}`;
+};
+function saveFile(url, name) {
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
 }
 
 // Menu khi bấm vào một tin nhắn trong chat (vẽ bằng portal để không bị khung chat cuộn cắt mất)
@@ -137,6 +212,17 @@ export default function LiveRoom({ stream: initialInfo, isHost, mediaStream, noM
   const [showModPanel, setShowModPanel] = useState(false);
   const chatInputRef = useRef(null);
   const canModerate = myRole === "host" || myRole === "mod";
+
+  // Ghi hình (chủ live)
+  const recorderRef = useRef(null); // { stop, startedAt }
+  const [recording, setRecording] = useState(false); // chủ live: đang ghi; người xem: chủ live đang ghi
+  const [recSeconds, setRecSeconds] = useState(0);
+  const [recFile, setRecFile] = useState(null); // { url, name, size, seconds, saved }
+  useEffect(() => {
+    if (!isHost || !recording) return;
+    const t = setInterval(() => setRecSeconds(Math.round((Date.now() - recorderRef.current.startedAt) / 1000)), 1000);
+    return () => clearInterval(t);
+  }, [isHost, recording]);
 
   // Người phát
   const [micOn, setMicOn] = useState(true);
@@ -369,6 +455,7 @@ export default function LiveRoom({ stream: initialInfo, isHost, mediaStream, noM
           setMyRole(res.me.role);
           setIAmMuted(res.me.muted);
         }
+        if (!isHost) setRecording(!!res.recording);
         setModerators(res.moderators || []);
         setMutedList(res.muted || []);
         setBannedList(res.banned || []);
@@ -426,6 +513,12 @@ export default function LiveRoom({ stream: initialInfo, isHost, mediaStream, noM
       setTimeout(() => {
         if (mounted.current) return;
         if (isHost) {
+          // Đang ghi mà rời phòng → chốt bản ghi và tải về luôn, không để mất
+          if (recorderRef.current) {
+            const rec = recorderRef.current;
+            recorderRef.current = null;
+            rec.stop().then(({ blob, ext }) => saveFile(URL.createObjectURL(blob), recordingName(ext)));
+          }
           // Rời phòng = kết thúc buổi live (sang mục khác thì phòng chỉ thu nhỏ, không bị gỡ)
           api.endLive(info._id).catch(() => {});
           for (const id of [...peers.current.keys()]) closePeer(id);
@@ -443,9 +536,61 @@ export default function LiveRoom({ stream: initialInfo, isHost, mediaStream, noM
     chatRef.current?.scrollTo({ top: chatRef.current.scrollHeight });
   }, [chat]);
 
-  // Người phát rời phòng = kết thúc buổi live
+  const recordingName = (ext) => {
+    const d = new Date();
+    const stamp = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}-${String(d.getHours()).padStart(2, "0")}${String(d.getMinutes()).padStart(2, "0")}`;
+    const title = (info.title || "live").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").slice(0, 50);
+    return `GocHoc-${title || "live"}-${stamp}.${ext}`;
+  };
+
+  const startRecording = () => {
+    if (!videoRef.current || recorderRef.current) return;
+    if (recFile && !recFile.saved && !confirm("Bản ghi trước chưa được tải về. Ghi mới sẽ bỏ bản ghi đó, tiếp tục?")) return;
+    try {
+      if (recFile) URL.revokeObjectURL(recFile.url);
+      setRecFile(null);
+      recorderRef.current = startCanvasRecorder(videoRef.current, localStream.current.getAudioTracks());
+      setRecSeconds(0);
+      setRecording(true);
+      api.setLiveRecording(info._id, true).catch(() => {});
+    } catch (err) {
+      recorderRef.current = null;
+      setError(`Không bắt đầu ghi hình được: ${err.message}`);
+    }
+  };
+
+  // Dừng ghi → giữ file trong bộ nhớ trình duyệt để chủ live bấm tải về
+  const stopRecording = async () => {
+    const rec = recorderRef.current;
+    if (!rec) return null;
+    recorderRef.current = null;
+    setRecording(false);
+    api.setLiveRecording(info._id, false).catch(() => {});
+    const { blob, ext, seconds } = await rec.stop();
+    const file = { url: URL.createObjectURL(blob), name: recordingName(ext), size: blob.size, seconds, saved: false };
+    setRecFile(file);
+    return file;
+  };
+
+  const downloadRecording = (file = recFile) => {
+    if (!file) return;
+    saveFile(file.url, file.name);
+    setRecFile((f) => (f && f.url === file.url ? { ...f, saved: true } : f));
+  };
+
+  const discardRecording = () => {
+    if (!recFile) return;
+    if (!recFile.saved && !confirm("Bỏ bản ghi này? Bản ghi chưa được tải về sẽ mất.")) return;
+    URL.revokeObjectURL(recFile.url);
+    setRecFile(null);
+  };
+
+  // Người phát rời phòng = kết thúc buổi live. Đang ghi / có bản ghi chưa tải → tự tải về trước khi rời.
   const endLive = async () => {
-    if (!confirm("Kết thúc buổi phát trực tiếp?")) return;
+    const pending = recording || (recFile && !recFile.saved);
+    if (!confirm(pending ? "Kết thúc buổi phát trực tiếp? Bản ghi hình sẽ được tải về máy." : "Kết thúc buổi phát trực tiếp?")) return;
+    const file = recording ? await stopRecording() : recFile;
+    if (file && !file.saved) downloadRecording(file);
     await api.endLive(info._id).catch(() => {});
     onExit();
   };
@@ -604,6 +749,16 @@ export default function LiveRoom({ stream: initialInfo, isHost, mediaStream, noM
               <span className="flex items-center gap-1 text-[11px] font-semibold px-2 py-1 rounded-md" style={{ ...font, background: "rgba(0,0,0,0.6)", color: "#fff" }}>
                 <Eye size={12} /> {viewerCount}
               </span>
+              {recording && status === "live" && (
+                <span
+                  className="flex items-center gap-1.5 text-[11px] font-bold px-2 py-1 rounded-md"
+                  style={{ ...font, background: "rgba(0,0,0,0.6)", color: "#fff" }}
+                  title={isHost ? "Đang ghi hình — file lưu trên máy bạn" : "Chủ live đang ghi hình buổi phát này"}
+                >
+                  <span className="w-2 h-2 rounded-full animate-pulse" style={{ background: "#ff3b30" }} />
+                  {isHost ? `REC ${clock(recSeconds)}` : "Đang ghi hình"}
+                </span>
+              )}
             </div>
             {document.fullscreenEnabled && !minimized && (
               <button
@@ -655,6 +810,16 @@ export default function LiveRoom({ stream: initialInfo, isHost, mediaStream, noM
                 {controlBtn(camOn, () => toggleTrack("video", camOn, setCamOn), Video, VideoOff, camOn ? "Tắt hình" : "Bật hình")}
                 {navigator.mediaDevices?.getDisplayMedia &&
                   controlBtn(true, toggleScreen, sharing ? Camera : MonitorUp, MonitorUp, sharing ? "Quay lại camera" : "Chia sẻ màn hình")}
+                {canRecordLive() && (
+                  <button
+                    onClick={recording ? stopRecording : startRecording}
+                    title={recording ? "Dừng ghi hình" : "Ghi hình buổi live (lưu về máy bạn)"}
+                    className="w-10 h-10 rounded-full flex items-center justify-center hover:opacity-85"
+                    style={{ background: recording ? "#fff" : "rgba(255,255,255,0.18)", color: recording ? "#ff3b30" : "#fff" }}
+                  >
+                    {recording ? <Square size={15} fill="#ff3b30" /> : <Circle size={17} fill="#ff3b30" color="#ff3b30" />}
+                  </button>
+                )}
                 {controlBtn(true, endLive, PhoneOff, PhoneOff, "Kết thúc", true)}
               </div>
             )}
@@ -684,6 +849,21 @@ export default function LiveRoom({ stream: initialInfo, isHost, mediaStream, noM
               </div>
             </div>
           </div>
+          {isHost && recFile && !minimized && (
+            <div className="mx-4 mb-3 flex flex-wrap items-center gap-2 text-xs px-3 py-2 rounded-lg" style={{ ...font, background: C.paper, border: `1px solid ${C.line}`, color: C.ink2 }}>
+              <span className="w-2 h-2 rounded-full shrink-0" style={{ background: recFile.saved ? C.green : "#ff3b30" }} />
+              <span className="flex-1 min-w-0">
+                <b style={{ color: C.ink }}>Bản ghi {clock(recFile.seconds)}</b> · {fileSize(recFile.size)}
+                {recFile.saved ? " · đã tải về" : " · chưa tải về"}
+              </span>
+              <button onClick={() => downloadRecording()} className="flex items-center gap-1.5 font-semibold px-3 py-1.5 rounded-full hover:opacity-90" style={{ background: C.ink, color: C.paper }}>
+                <Download size={13} /> Tải về
+              </button>
+              <button onClick={discardRecording} className="px-2 py-1.5 rounded-full hover:opacity-70" style={{ color: C.mute }}>
+                Bỏ
+              </button>
+            </div>
+          )}
           {isHost && noMic && status === "live" && !minimized && (
             <div className="mx-4 mb-3 flex items-center gap-2 text-xs px-3 py-2 rounded-lg" style={{ ...font, background: `${alpha(C.mustard, "1c")}`, color: C.ink2 }}>
               <MicOff size={14} color={C.mustardDeep} className="shrink-0" />
