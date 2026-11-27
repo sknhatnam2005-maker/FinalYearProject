@@ -8,6 +8,7 @@ import RoleBadge from "./RoleBadge";
 import SubjectTag from "./SubjectTag";
 import { VisibilityIcon } from "./VisibilityPicker";
 import { translate, translate as tr } from "../i18n";
+import { goToPerson } from "../nav";
 
 // STUN công khai của Google để hai máy khác mạng tìm được đường kết nối trực tiếp
 const ICE_SERVERS = [{ urls: "stun:stun.l.google.com:19302" }];
@@ -841,11 +842,13 @@ export default function LiveRoom({ stream: initialInfo, isHost, mediaStream, noM
             </div>
           )}
           <div className={`p-4 items-start gap-3 ${minimized ? "hidden" : "flex"}`}>
-            <Avatar label={host.name || "?"} size={40} color={host.avatarColor && host.avatarColor !== DEFAULT_AVATAR_COLOR ? host.avatarColor : C.mustard} src={host.avatarUrl} />
+            <button type="button" onClick={() => goToPerson(host)} className="shrink-0 hover:opacity-80">
+              <Avatar label={host.name || "?"} size={40} color={host.avatarColor && host.avatarColor !== DEFAULT_AVATAR_COLOR ? host.avatarColor : C.mustard} src={host.avatarUrl} />
+            </button>
             <div className="min-w-0">
               <div className="font-semibold leading-snug" style={{ fontFamily: "'Fraunces', serif", color: C.ink }}>{info.title}</div>
               <div className="flex items-center gap-1.5 flex-wrap text-xs mt-0.5" style={{ ...font, color: C.mute }}>
-                {host.name} <RoleBadge role={host.role} /> · <VisibilityIcon value={info.visibility} />
+                <button type="button" onClick={() => goToPerson(host)} className="hover:underline">{host.name}</button> <RoleBadge role={host.role} /> · <VisibilityIcon value={info.visibility} />
                 {info.subject && <SubjectTag name={info.subject} />}
               </div>
             </div>

@@ -14,6 +14,7 @@ import { RichText, MarkupTools, MarkupPreview } from "./Markup";
 import { AskAIButton } from "./Assistant";
 
 import { translate } from "../i18n";
+import { goToPerson } from "../nav";
 const font = { fontFamily: "'Inter', sans-serif" };
 const mono = { fontFamily: "'IBM Plex Mono', monospace" };
 const serif = { fontFamily: "'Fraunces', serif", color: C.ink };
@@ -278,8 +279,10 @@ function NoteEntry({ entry, toc, currentUser, postProps, onChanged, onRemoved })
       ) : (
         <button onClick={() => setExpanded(true)} className="w-full text-left px-4 py-3 hover:opacity-90 block">
           <div className="flex items-center gap-2 mb-1 min-w-0">
-            <Avatar label={author.name || "?"} size={20} color={author.avatarColor} src={author.avatarUrl} />
-            <span className="text-xs font-semibold truncate" style={{ ...font, color: C.ink }}>{author.name || translate("Người dùng")}</span>
+            <span role="link" tabIndex={0} onClick={(e) => { e.stopPropagation(); goToPerson(author); }} onKeyDown={(e) => { if (e.key === "Enter") { e.stopPropagation(); goToPerson(author); } }} className="flex items-center gap-2 min-w-0 cursor-pointer hover:underline">
+              <Avatar label={author.name || "?"} size={20} color={author.avatarColor} src={author.avatarUrl} />
+              <span className="text-xs font-semibold truncate" style={{ ...font, color: C.ink }}>{author.name || translate("Người dùng")}</span>
+            </span>
             {entry.type === "question" && <span className="text-[10px] font-semibold px-1.5 rounded" style={{ ...font, background: alpha(C.mustard, "22"), color: C.mustardDeep }}>{translate("Câu hỏi")}</span>}
             <span className="text-[11px]" style={{ ...mono, color: C.mute }}>· {timeAgo(entry.createdAt)}</span>
             <span className="ml-auto flex items-center gap-0.5 text-[11px] shrink-0" style={{ ...font, color: C.green }}><ExternalLink size={11} /> {translate("Mở bài")}</span>

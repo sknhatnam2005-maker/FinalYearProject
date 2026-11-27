@@ -3,6 +3,7 @@ import { X, Search, Loader2, Check, Users, Pencil, UserPlus, LogOut, Crown, Came
 import { C, alpha, BRAND } from "../constants";
 import { api, resizeImage } from "../api";
 import { translate, useT } from "../i18n";
+import { goToPerson } from "../nav";
 import Avatar from "./Avatar";
 
 // Nhóm chat trong trang Tin nhắn: ảnh nhóm, chọn thành viên, tạo nhóm, thông tin nhóm.
@@ -362,10 +363,12 @@ export function GroupInfoModal({ groupId, currentUserId, onClose, onChanged, onL
           const me = String(u._id) === String(currentUserId);
           return (
             <div key={u._id} className="flex items-center gap-3 px-4 py-2 group">
-              <Avatar label={u.name} size={36} color={u.avatarColor || C.mustard} src={u.avatarUrl} />
+              <button type="button" onClick={() => goToPerson(u)} className="shrink-0 hover:opacity-80">
+                <Avatar label={u.name} size={36} color={u.avatarColor || C.mustard} src={u.avatarUrl} />
+              </button>
               <div className="flex-1 min-w-0">
                 <div className="text-sm font-semibold truncate flex items-center gap-1.5" style={{ ...font, color: C.ink }}>
-                  {u.name}
+                  <button type="button" onClick={() => goToPerson(u)} className="hover:underline truncate">{u.name}</button>
                   {me && <span className="text-xs font-normal" style={{ color: C.mute }}>({t("bạn")})</span>}
                 </div>
                 <div className="text-xs truncate flex items-center gap-1" style={{ ...mono, color: owner ? C.mustard : C.mute }}>

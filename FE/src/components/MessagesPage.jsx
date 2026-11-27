@@ -9,6 +9,7 @@ import { useCall } from "./CallManager";
 import { ReactionButton, ReactionSummary, myReaction, toggleReactionLocal } from "./Reactions";
 import { RichText } from "./Markup";
 import { useT, translate, translateSystem } from "../i18n";
+import { goToPerson } from "../nav";
 import { usePresence, WithPresence, PRESENCE, lastActiveText } from "./Presence";
 import ChatMenu from "./ChatMenu";
 import { OnlineFriendsStrip } from "./OnlineFriends";
@@ -580,13 +581,17 @@ export default function MessagesPage({ currentUser, initialPerson, onUnreadChang
               {selected.isGroup ? (
                 <GroupAvatar members={selected.members} src={selected.avatarUrl} size={36} />
               ) : (
-                <WithPresence status={selectedPresence?.status} size={36}>
-                  <Avatar label={selected.name} size={36} color={selected.avatarColor || C.mustard} src={selected.avatarUrl} />
-                </WithPresence>
+                <button type="button" onClick={() => goToPerson(selected)} className="shrink-0 hover:opacity-80" title={t("Xem trang cá nhân")}>
+                  <WithPresence status={selectedPresence?.status} size={36}>
+                    <Avatar label={selected.name} size={36} color={selected.avatarColor || C.mustard} src={selected.avatarUrl} />
+                  </WithPresence>
+                </button>
               )}
               <div className="min-w-0 flex-1">
                 <div className="text-sm font-semibold truncate" style={{ ...font, color: C.ink }}>
-                  {selected.name}
+                  {selected.isGroup ? selected.name : (
+                    <button type="button" onClick={() => goToPerson(selected)} className="hover:underline truncate max-w-full text-left">{selected.name}</button>
+                  )}
                 </div>
                 <div className="text-xs truncate" style={{ color: C.mute, fontFamily: "'IBM Plex Mono', monospace" }}>
                   {selected.isGroup ? (
@@ -681,12 +686,16 @@ export default function MessagesPage({ currentUser, initialPerson, onUnreadChang
                         <div className={`group/msg flex items-end gap-2 ${mine ? "justify-end" : "justify-start"} ${sameAsPrev ? "mt-0.5" : "mt-3"} ${m.reactions?.length ? "mb-2" : ""}`}>
                           {showSender && (
                             <div className="w-7 shrink-0 mb-5">
-                              {lastInGroup && <Avatar label={sender.name || "?"} size={28} color={sender.avatarColor || C.mustard} src={sender.avatarUrl} />}
+                              {lastInGroup && (
+                                <button type="button" onClick={() => goToPerson(sender)} className="hover:opacity-80">
+                                  <Avatar label={sender.name || "?"} size={28} color={sender.avatarColor || C.mustard} src={sender.avatarUrl} />
+                                </button>
+                              )}
                             </div>
                           )}
                           <div className={`max-w-[75%] flex flex-col ${mine ? "items-end" : "items-start"}`}>
                             {showSender && !sameAsPrev && (
-                              <span className="text-[11px] mb-0.5 px-1" style={{ ...font, color: C.mute }}>{sender.name || t("Thành viên cũ")}</span>
+                              <button type="button" onClick={() => goToPerson(sender)} className="text-[11px] mb-0.5 px-1 hover:underline" style={{ ...font, color: C.mute }}>{sender.name || t("Thành viên cũ")}</button>
                             )}
                             {m.media && (
                               <div className={m.content ? "mb-0.5" : ""} style={{ opacity: m.pending ? 0.6 : 1, outline: m.failed && !m.content ? `1px solid ${C.coral}` : "none", borderRadius: 12 }}>

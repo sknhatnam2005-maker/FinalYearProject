@@ -872,6 +872,8 @@ export const EN = {
   "Không mở được camera, bên kia chỉ nghe tiếng.": "Couldn't open the camera; the other person can only hear you.",
   "Đang chia sẻ màn hình": "Sharing screen",
   "Thoại": "Voice",
+  "Trang chủ": "Home",
+  "Xem trang cá nhân": "View profile",
   "Cuộc gọi video": "Video call",
   "Cuộc gọi thoại": "Voice call",
   "Đang chia sẻ màn hình · ": "Sharing screen · ",

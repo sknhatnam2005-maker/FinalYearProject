@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
   Languages,
   Home,
@@ -57,6 +57,7 @@ import MessagesPage from "./components/MessagesPage";
 import UserSearch from "./components/UserSearch";
 import CompleteProfileModal from "./components/CompleteProfileModal";
 import { translate, useLang } from "./i18n";
+import { OPEN_PERSON_EVENT } from "./nav";
 import { AssistantProvider, AssistantWidget, AssistantHeaderButton, postContext } from "./components/Assistant";
 
 const MODERATION_NOTIFS = ["content_removed", "content_restored", "report_resolved"];
@@ -224,8 +225,30 @@ export default function GocHoc() {
   };
 
   const openPerson = (person) => {
+    if (!person) return;
+    const id = person._id || person.id;
+    if (sharedPostId) closeSharedPost();
+    window.scrollTo({ top: 0 });
+    // Bấm vào chính mình → trang hồ sơ của mình
+    if (id && currentUser && String(id) === String(currentUser.id || currentUser._id)) {
+      setView("profile");
+      return;
+    }
     setActivePerson(person);
     setView("person");
+  };
+  const openPersonRef = useRef(openPerson);
+  openPersonRef.current = openPerson;
+  useEffect(() => {
+    const onOpen = (e) => openPersonRef.current(e.detail);
+    window.addEventListener(OPEN_PERSON_EVENT, onOpen);
+    return () => window.removeEventListener(OPEN_PERSON_EVENT, onOpen);
+  }, []);
+
+  const goHome = () => {
+    if (sharedPostId) closeSharedPost();
+    openNav("feed");
+    window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   const openMessages = (person) => {
@@ -523,7 +546,7 @@ export default function GocHoc() {
         className="sticky top-0 z-20 flex items-center gap-4 px-5 py-3"
         style={{ background: C.paper, borderBottom: `1px solid ${C.line}` }}
       >
-        <div className="flex items-center gap-2 shrink-0">
+        <button type="button" onClick={goHome} title={translate("Trang chủ")} className="flex items-center gap-2 shrink-0 hover:opacity-80">
           <div className="w-8 h-8 rounded-lg flex items-center justify-center" style={{ background: C.ink }}>
             <BookOpen size={17} color={C.paper} />
           </div>
@@ -533,7 +556,7 @@ export default function GocHoc() {
           >
             {translate("Góc Học")}
           </span>
-        </div>
+        </button>
 
         <UserSearch
           query={query}

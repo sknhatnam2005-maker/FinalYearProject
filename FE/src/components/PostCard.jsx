@@ -17,6 +17,7 @@ import { ReportDialog, ModerationNotice } from "./ReportDialog";
 import MakeCardDialog from "./MakeCardDialog";
 import { PostQuizzes } from "./QuizPage";
 import { AskAIMenu, postContext } from "./Assistant";
+import { goToPerson } from "../nav";
 
 export function postLink(postId) {
   return `${window.location.origin}${window.location.pathname}?post=${postId}`;
@@ -41,7 +42,7 @@ export default function PostCard({ post, currentUser, onToggleLike, onOpenTopic,
   const s = { color: subjectColor(post.subject) };
   const author = post.authorId || {};
   const isOwner = currentUser && (author._id === currentUser.id || author.id === currentUser.id);
-  const canOpenAuthor = !!onOpenAuthor && !!author._id && !isOwner;
+  const canOpenAuthor = !!author._id;
   const isQuestion = post.type === "question";
   const [acceptedId, setAcceptedId] = useState(post.acceptedCommentId || null);
 
@@ -50,7 +51,7 @@ export default function PostCard({ post, currentUser, onToggleLike, onOpenTopic,
     setAcceptedId(acceptedCommentId);
     onAcceptedChange?.(post._id, acceptedCommentId);
   };
-  const openAuthor = () => canOpenAuthor && onOpenAuthor(author);
+  const openAuthor = () => canOpenAuthor && (isOwner || !onOpenAuthor ? goToPerson : onOpenAuthor)(author);
 
   const [menuOpen, setMenuOpen] = useState(false);
   const [reporting, setReporting] = useState(false);

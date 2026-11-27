@@ -12,6 +12,7 @@ import { RepChip } from "./Reputation";
 import MakeCardDialog from "./MakeCardDialog";
 import { RichText, MarkupTools, MarkupPreview } from "./Markup";
 import { AskAIButton, postContext } from "./Assistant";
+import { goToPerson } from "../nav";
 
 const HIDDEN = ["hidden", "removed"]; // bình luận bị ẩn / gỡ thì không trả lời được
 
@@ -301,7 +302,9 @@ export default function CommentSection({
                   )}
                 </div>
               )}
-              <Avatar label={author.name || "?"} size={isReply ? 24 : 30} color={author.avatarColor || C.mute} src={author.avatarUrl} />
+              <button type="button" onClick={() => goToPerson(author)} className="shrink-0 self-start hover:opacity-80">
+                <Avatar label={author.name || "?"} size={isReply ? 24 : 30} color={author.avatarColor || C.mute} src={author.avatarUrl} />
+              </button>
               <div className="flex-1 min-w-0">
                 {isEditing ? (
                   <div>
@@ -342,7 +345,7 @@ export default function CommentSection({
                       </div>
                     )}
                     <div className="text-[13px] font-semibold flex items-center gap-1.5" style={{ color: C.ink, fontFamily: "'Inter', sans-serif" }}>
-                      {author.name || tt("Người dùng")} <RoleBadge role={author.role} />
+                      <button type="button" onClick={() => goToPerson(author)} className="hover:underline">{author.name || tt("Người dùng")}</button> <RoleBadge role={author.role} />
                       {answerStyle && <RepChip points={c.authorRep} subject={subject} />}
                     </div>
                     {c.content && (
