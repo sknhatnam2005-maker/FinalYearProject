@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useRef } from "react";
-import { Phone, PhoneOff, Video, VideoOff, Mic, MicOff, Loader2, X } from "lucide-react";
+import { Phone, PhoneOff, Video, VideoOff, Mic, MicOff, Loader2, X, Minimize2, Maximize2 } from "lucide-react";
 import { C, BRAND } from "../constants";
 import { api } from "../api";
 import Avatar from "./Avatar";
@@ -119,6 +119,63 @@ function RoundButton({ onClick, title, bg, children, disabled, size = 52 }) {
 }
 
 // ---------- Cửa sổ cuộc gọi ----------
+
+// ---------- Thu nhỏ cửa sổ gọi ----------
+// Thẻ nổi góc dưới phải, chừa chỗ nút Trợ lý AI (giống cửa sổ live thu nhỏ); điện thoại thì nằm trên thanh menu dưới
+const MINI_BOX = "fixed z-[60] right-3 md:right-[88px] bottom-20 md:bottom-4 w-[min(320px,calc(100vw-24px))] rounded-2xl overflow-hidden flex flex-col";
+const MINI_SHADOW = "0 12px 32px rgba(0,0,0,0.45)";
+
+function MinimizeButton({ onClick }) {
+  return (
+    <button
+      onClick={onClick}
+      title="Thu nhỏ (vẫn tiếp tục gọi)"
+      className="absolute top-4 right-4 z-20 flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-full hover:opacity-85"
+      style={{ ...font, background: "rgba(0,0,0,0.45)", color: "#fff" }}
+    >
+      <Minimize2 size={15} /> Thu nhỏ
+    </button>
+  );
+}
+
+const MiniBtn = ({ onClick, title, bg = "rgba(255,255,255,0.15)", children, disabled }) => (
+  <button onClick={onClick} disabled={disabled} title={title} className="w-9 h-9 shrink-0 rounded-full flex items-center justify-center hover:opacity-85 disabled:opacity-40" style={{ background: bg, color: "#fff" }}>
+    {children}
+  </button>
+);
+
+// Hàng điều khiển của cửa sổ thu nhỏ: ảnh · tên · trạng thái · mic · camera · phóng to · kết thúc
+function MiniBar({ avatar, title, subtitle, ended, muted, onMic, camOff, onCam, onExpand, onHangUp, hangUpTitle = "Kết thúc" }) {
+  return (
+    <div className="flex items-center gap-2 px-2.5 py-2">
+      {avatar}
+      <button onClick={onExpand} className="flex-1 min-w-0 text-left" title="Mở lại toàn màn hình">
+        <div className="text-sm font-semibold truncate" style={{ ...font, color: "#fff" }}>{title}</div>
+        <div className="text-[11px] truncate" style={{ ...mono, color: "rgba(255,255,255,0.7)" }}>{ended || subtitle}</div>
+      </button>
+      {!ended && (
+        <>
+          <MiniBtn onClick={onMic} disabled={!onMic} title={muted ? "Bật micro" : "Tắt micro"} bg={muted ? C.coral : undefined}>
+            {muted ? <MicOff size={16} /> : <Mic size={16} />}
+          </MiniBtn>
+          {camOff !== null && (
+            <MiniBtn onClick={onCam} disabled={!onCam} title={camOff ? "Bật camera" : "Tắt camera"} bg={camOff ? C.coral : undefined}>
+              {camOff ? <VideoOff size={16} /> : <Video size={16} />}
+            </MiniBtn>
+          )}
+        </>
+      )}
+      <MiniBtn onClick={onExpand} title="Phóng to">
+        <Maximize2 size={15} />
+      </MiniBtn>
+      {!ended && (
+        <MiniBtn onClick={onHangUp} title={hangUpTitle} bg="#E5484D">
+          <PhoneOff size={16} />
+        </MiniBtn>
+      )}
+    </div>
+  );
+}
 
 function CallWindow({ call, onClose }) {
   const isVideo = call.type === "video";
@@ -331,8 +388,42 @@ function CallWindow({ call, onClose }) {
   const showRemoteVideo = isVideo && connected && remoteVideo && !ended;
   const warnings = [call.noMic && "Máy bạn không có micro nên bên kia sẽ không nghe thấy bạn.", call.noCam && "Không mở được camera, bên kia chỉ nghe tiếng."].filter(Boolean);
 
+  // Thu nhỏ: cửa sổ gọi thành thẻ nổi ở góc để đọc chat / dùng app. Chỉ đổi class, không gỡ thẻ
+  // <video>/<audio> nên hình và tiếng không bị ngắt.
+  const [mini, setMini] = useState(false);
+  if (mini) {
+    return (
+      <div className={MINI_BOX} style={{ background: "#141B2D", boxShadow: MINI_SHADOW }}>
+        {isVideo && (
+          <video
+            ref={remoteVideoEl}
+            autoPlay
+            playsInline
+            className={showRemoteVideo ? "w-full aspect-video object-cover bg-black" : "hidden"}
+          />
+        )}
+        {!isVideo && <audio ref={remoteAudioEl} autoPlay />}
+        {/* Giữ luồng camera của mình (ẩn) để bật lại toàn màn hình không phải gắn lại */}
+        {isVideo && !call.noCam && <video ref={localVideoEl} autoPlay playsInline muted className="hidden" />}
+        <MiniBar
+          avatar={<Avatar label={peer.name || "?"} size={34} color={peer.avatarColor || C.mustard} src={peer.avatarUrl} />}
+          title={peer.name}
+          subtitle={`${isVideo ? "Video" : "Thoại"} · ${statusText}`}
+          ended={ended}
+          muted={muted || call.noMic}
+          onMic={call.noMic ? null : toggleMic}
+          camOff={isVideo ? camOff || call.noCam : null}
+          onCam={isVideo && !call.noCam ? toggleCam : null}
+          onExpand={() => setMini(false)}
+          onHangUp={hangUp}
+        />
+      </div>
+    );
+  }
+
   return (
     <div className="fixed inset-0 z-[60] flex flex-col" style={{ background: "#141B2D" }}>
+      <MinimizeButton onClick={() => setMini(true)} />
       {/* Hình bên kia (video) */}
       {isVideo && (
         <video ref={remoteVideoEl} autoPlay playsInline className="absolute inset-0 w-full h-full object-contain" style={{ opacity: showRemoteVideo ? 1 : 0 }} />
@@ -406,7 +497,7 @@ function CallWindow({ call, onClose }) {
 const newSession = () => Math.random().toString(36).slice(2, 14);
 
 // Ô của một người trong lưới gọi nhóm: hình nếu có, không thì ảnh đại diện
-function Tile({ user, stream, showVideo, isMe, muted, status }) {
+function Tile({ user, stream, showVideo, isMe, muted, status, compact = false }) {
   const ref = useRef(null);
   useEffect(() => {
     if (ref.current && stream && ref.current.srcObject !== stream) ref.current.srcObject = stream;
@@ -423,11 +514,14 @@ function Tile({ user, stream, showVideo, isMe, muted, status }) {
           style={{ opacity: showVideo ? 1 : 0, transform: isMe ? "scaleX(-1)" : "none" }}
         />
       )}
-      {!showVideo && <Avatar label={user?.name || "?"} size={72} color={user?.avatarColor || C.mustard} src={user?.avatarUrl} />}
-      <div className="absolute left-2 bottom-2 flex items-center gap-1 text-xs px-2 py-1 rounded-lg" style={{ ...font, background: "rgba(0,0,0,0.5)", color: "#fff" }}>
-        {muted && <MicOff size={12} />}
+      {!showVideo && <Avatar label={user?.name || "?"} size={compact ? 30 : 72} color={user?.avatarColor || C.mustard} src={user?.avatarUrl} />}
+      <div
+        className={`absolute flex items-center gap-1 rounded-lg max-w-[calc(100%-8px)] truncate ${compact ? "left-1 bottom-1 text-[10px] px-1.5 py-0.5" : "left-2 bottom-2 text-xs px-2 py-1"}`}
+        style={{ ...font, background: "rgba(0,0,0,0.5)", color: "#fff" }}
+      >
+        {muted && <MicOff size={compact ? 10 : 12} />}
         {isMe ? "Bạn" : user?.name}
-        {status && <span style={{ color: "rgba(255,255,255,0.65)" }}>· {status}</span>}
+        {status && !compact && <span style={{ color: "rgba(255,255,255,0.65)" }}>· {status}</span>}
       </div>
     </div>
   );
@@ -613,6 +707,57 @@ function GroupCallWindow({ call, currentUserId, onClose }) {
   const count = others.length + 1;
   const cols = count <= 1 ? 1 : count <= 4 ? 2 : 3;
   const warnings = [call.noMic && "Máy bạn không có micro nên mọi người sẽ không nghe thấy bạn.", call.noCam && "Không mở được camera."].filter(Boolean);
+  const subtitle = `${isVideo ? "Gọi video nhóm" : "Gọi nhóm"} · ${count} người · ${elapsed}`;
+
+  // Lưới ô người tham gia (dùng cho cả toàn màn hình lẫn thu nhỏ)
+  const tiles = (compact) => (
+    <>
+      <Tile user={meUser} isMe compact={compact} stream={isVideo && !call.noCam ? call.stream : null} showVideo={isVideo && !call.noCam && !camOff} muted={muted || call.noMic} />
+      {others.map((p) => {
+        const peer = peers.current.get(p.user._id);
+        return (
+          <React.Fragment key={p.user._id}>
+            <Tile
+              user={p.user}
+              compact={compact}
+              stream={isVideo ? peer?.stream : null}
+              showVideo={isVideo && !!peer?.connected && !!peer?.hasVideo}
+              status={peer?.connected ? "" : "đang kết nối…"}
+            />
+            {!isVideo && peer && <RemoteAudio stream={peer.stream} />}
+          </React.Fragment>
+        );
+      })}
+    </>
+  );
+
+  // Thu nhỏ thành thẻ nổi ở góc (cuộc gọi vẫn tiếp tục): gọi video thì còn lưới hình nhỏ
+  const [mini, setMini] = useState(false);
+  if (mini) {
+    return (
+      <div className={MINI_BOX} style={{ background: "#141B2D", boxShadow: MINI_SHADOW }}>
+        <div
+          className={isVideo ? "grid gap-1 p-1 h-40" : "hidden"}
+          style={{ gridTemplateColumns: `repeat(${Math.min(cols, 3)}, minmax(0, 1fr))`, gridAutoRows: "1fr" }}
+        >
+          {tiles(true)}
+        </div>
+        <MiniBar
+          avatar={null}
+          title={call.group?.name || "Cuộc gọi nhóm"}
+          subtitle={subtitle}
+          ended={ended}
+          muted={muted || call.noMic}
+          onMic={call.noMic ? null : toggleMic}
+          camOff={isVideo ? camOff || call.noCam : null}
+          onCam={isVideo && !call.noCam ? toggleCam : null}
+          onExpand={() => setMini(false)}
+          onHangUp={leave}
+          hangUpTitle="Rời cuộc gọi"
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="fixed inset-0 z-[60] flex flex-col" style={{ background: "#141B2D" }}>
@@ -622,27 +767,21 @@ function GroupCallWindow({ call, currentUserId, onClose }) {
             {call.group?.name || "Cuộc gọi nhóm"}
           </div>
           <div className="text-xs" style={{ ...mono, color: "rgba(255,255,255,0.7)" }}>
-            {ended || `${isVideo ? "Gọi video nhóm" : "Gọi nhóm"} · ${count} người · ${elapsed}`}
+            {ended || subtitle}
           </div>
         </div>
+        <button
+          onClick={() => setMini(true)}
+          title="Thu nhỏ (vẫn tiếp tục gọi)"
+          className="flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-full hover:opacity-85"
+          style={{ ...font, background: "rgba(255,255,255,0.12)", color: "#fff" }}
+        >
+          <Minimize2 size={15} /> Thu nhỏ
+        </button>
       </div>
 
       <div className="flex-1 min-h-0 px-4 grid gap-3" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gridAutoRows: "1fr" }}>
-        <Tile user={meUser} isMe stream={isVideo && !call.noCam ? call.stream : null} showVideo={isVideo && !call.noCam && !camOff} muted={muted || call.noMic} />
-        {others.map((p) => {
-          const peer = peers.current.get(p.user._id);
-          return (
-            <React.Fragment key={p.user._id}>
-              <Tile
-                user={p.user}
-                stream={isVideo ? peer?.stream : null}
-                showVideo={isVideo && !!peer?.connected && !!peer?.hasVideo}
-                status={peer?.connected ? "" : "đang kết nối…"}
-              />
-              {!isVideo && peer && <RemoteAudio stream={peer.stream} />}
-            </React.Fragment>
-          );
-        })}
+        {tiles(false)}
         {others.length === 0 && !ended && (
           <div className="rounded-2xl flex items-center justify-center text-sm text-center px-6" style={{ ...font, color: "rgba(255,255,255,0.6)", border: "1px dashed rgba(255,255,255,0.2)" }}>
             Đang chờ mọi người tham gia…
