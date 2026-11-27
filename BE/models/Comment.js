@@ -7,6 +7,9 @@ const commentSchema = new mongoose.Schema(
   {
     postId: { type: mongoose.Schema.Types.ObjectId, ref: "Post", required: true },
     authorId: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
+    // Phản hồi: bình luận gốc (chỉ 1 cấp, trả lời một phản hồi thì vẫn gắn vào bình luận gốc) + người được nhắc
+    parentId: { type: mongoose.Schema.Types.ObjectId, ref: "Comment", default: null, index: true },
+    replyToUserId: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
     content: { type: String, default: "" }, // có thể trống nếu bình luận chỉ có ảnh/GIF
     media: { type: mediaSchema, default: null },
     edited: { type: Boolean, default: false },

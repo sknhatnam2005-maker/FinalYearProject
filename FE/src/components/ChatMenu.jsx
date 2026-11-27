@@ -1,6 +1,6 @@
 import React, { useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { MailOpen, Mail, Bell, BellOff, Phone, Video, Archive, ArchiveRestore, Trash2 } from "lucide-react";
+import { MailOpen, Mail, Bell, BellOff, Phone, Video, Archive, ArchiveRestore, Trash2, ShieldAlert, ShieldCheck } from "lucide-react";
 import { C } from "../constants";
 import { useT } from "../i18n";
 
@@ -58,10 +58,16 @@ export default function ChatMenu({ anchor, conv, onClose, onAction, inCall, show
           </>
         )}
         <Divider />
-        {conv.archived ? (
-          <Item icon={ArchiveRestore} label={t("Bỏ lưu trữ đoạn chat")} action="unarchive" />
+        {!conv.spam &&
+          (conv.archived ? (
+            <Item icon={ArchiveRestore} label={t("Bỏ lưu trữ đoạn chat")} action="unarchive" />
+          ) : (
+            <Item icon={Archive} label={t("Lưu trữ đoạn chat")} action="archive" />
+          ))}
+        {conv.spam ? (
+          <Item icon={ShieldCheck} label={t("Không phải spam")} action="unspam" />
         ) : (
-          <Item icon={Archive} label={t("Lưu trữ đoạn chat")} action="archive" />
+          <Item icon={ShieldAlert} label={t("Chuyển vào spam")} action="spam" />
         )}
         <Item icon={Trash2} label={t("Xoá đoạn chat")} action="delete" danger />
       </div>

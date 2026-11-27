@@ -106,8 +106,9 @@ export const api = {
   reactComment: (commentId, emoji) => request(`/comments/${commentId}/react`, { method: "POST", body: JSON.stringify({ emoji }) }),
   reactMessage: (messageId, emoji) => request(`/messages/${messageId}/react`, { method: "POST", body: JSON.stringify({ emoji }) }),
   deleteComment: (commentId) => request(`/comments/${commentId}`, { method: "DELETE" }),
-  addComment: (postId, content, media) =>
-    request(`/posts/${postId}/comments`, { method: "POST", body: JSON.stringify({ content, media }) }),
+  // parentId: trả lời bình luận / phản hồi đó
+  addComment: (postId, content, media, parentId) =>
+    request(`/posts/${postId}/comments`, { method: "POST", body: JSON.stringify({ content, media, ...(parentId && { parentId }) }) }),
   searchGifs: (q = "", offset = 0) =>
     request(`/gifs?${new URLSearchParams({ ...(q && { q }), ...(offset && { offset }) })}`),
 
@@ -160,7 +161,9 @@ export const api = {
   endLive: (id) => request(`/live/${id}/end`, { method: "POST" }),
   pollLive: (id, body) => request(`/live/${id}/poll`, { method: "POST", body: JSON.stringify(body) }),
   sendLiveSignal: (id, body) => request(`/live/${id}/signal`, { method: "POST", body: JSON.stringify(body) }),
-  sendLiveChat: (id, text) => request(`/live/${id}/chat`, { method: "POST", body: JSON.stringify({ text }) }),
+  sendLiveChat: (id, text, replyTo) => request(`/live/${id}/chat`, { method: "POST", body: JSON.stringify({ text, ...(replyTo && { replyTo }) }) }),
+  // body: { action: delete_message | mute | unmute | ban | unban | add_mod | remove_mod, userId?, messageId?, purge? }
+  moderateLive: (id, body) => request(`/live/${id}/moderate`, { method: "POST", body: JSON.stringify(body) }),
 
   // targetType: "post" | "comment"; reason: xem REPORT_REASONS trong ReportDialog
   report: (targetType, targetId, reason, note) =>

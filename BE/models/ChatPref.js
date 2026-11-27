@@ -11,6 +11,7 @@ const chatPrefSchema = new mongoose.Schema(
     // Lưu trữ: ẩn khỏi danh sách chính cho tới khi có tin mới hơn archivedAt (giống Messenger)
     archivedAt: { type: Date, default: null },
     markedUnread: { type: Boolean, default: false }, // tự bỏ khi mở lại đoạn chat
+    spam: { type: Boolean, default: false }, // chuyển vào Spam: nằm riêng một mục, có tin mới cũng không quay lại, không tính chưa đọc
     clearedAt: { type: Date, default: null }, // "Xoá đoạn chat": chỉ ẩn với mình các tin trước thời điểm này
   },
   { timestamps: true }

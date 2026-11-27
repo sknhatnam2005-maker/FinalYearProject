@@ -99,6 +99,7 @@ export async function findSimilarQuestions({ content, subject, visible }) {
   const ids = scored.map((x) => x.p._id);
   const answers = await Comment.find({
     ...notHidden,
+    parentId: null,
     postId: { $in: ids },
     $or: [{ _id: { $in: scored.map((x) => x.p.acceptedCommentId).filter(Boolean) } }, { score: { $gte: 1 } }],
   })

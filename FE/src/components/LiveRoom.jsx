@@ -1,5 +1,6 @@
-import React, { useState, useEffect, useRef } from "react";
-import { Mic, MicOff, Video, VideoOff, MonitorUp, Camera, PhoneOff, Eye, Send, Loader2, Volume2, ArrowLeft, RotateCw, Maximize, Minimize, Maximize2, X } from "lucide-react";
+import React, { useState, useEffect, useRef, useLayoutEffect } from "react";
+import { createPortal } from "react-dom";
+import { Mic, MicOff, Video, VideoOff, MonitorUp, Camera, PhoneOff, Eye, Send, Loader2, Volume2, ArrowLeft, RotateCw, Maximize, Minimize, Maximize2, X, Reply, Trash2, Shield, ShieldCheck, ShieldOff, MessageSquareOff, MessageSquare, Ban, CornerDownRight } from "lucide-react";
 import { C, alpha, DEFAULT_AVATAR_COLOR } from "../constants";
 import { api } from "../api";
 import Avatar from "./Avatar";
@@ -26,6 +27,89 @@ function useElapsed(since) {
   return hh ? `${hh}:${mm}:${ss}` : `${mm}:${ss}`;
 }
 
+// Menu khi bấm vào một tin nhắn trong chat (vẽ bằng portal để không bị khung chat cuộn cắt mất)
+function MessageMenu({ anchor, items, onClose }) {
+  const box = useRef(null);
+  const [pos, setPos] = useState(null);
+  const W = 230;
+  useLayoutEffect(() => {
+    const r = anchor.getBoundingClientRect();
+    const h = box.current?.offsetHeight || 200;
+    const top = r.bottom + 4 + h > window.innerHeight - 8 ? Math.max(8, r.top - 4 - h) : r.bottom + 4;
+    setPos({ top, left: Math.min(Math.max(8, r.left), window.innerWidth - W - 8) });
+  }, [anchor]);
+  return createPortal(
+    <>
+      <div className="fixed inset-0 z-[60]" onClick={onClose} />
+      <div
+        ref={box}
+        role="menu"
+        className="fixed z-[61] rounded-xl p-1"
+        style={{ width: W, top: pos?.top ?? -9999, left: pos?.left ?? -9999, background: C.card, border: `1px solid ${C.line}`, boxShadow: "0 12px 32px rgba(28,37,65,0.18)" }}
+      >
+        {items.map((it, i) =>
+          it === "-" ? (
+            <div key={i} className="my-1 mx-2" style={{ borderTop: `1px solid ${C.line}` }} />
+          ) : (
+            <button
+              key={it.label}
+              onClick={() => {
+                onClose();
+                it.onClick();
+              }}
+              className="w-full flex items-center gap-2.5 px-3 py-2 text-left text-sm rounded-lg hover:brightness-95"
+              style={{ ...font, background: C.card, color: it.danger ? C.coral : C.ink }}
+            >
+              <it.icon size={15} /> {it.label}
+            </button>
+          )
+        )}
+      </div>
+    </>,
+    document.body
+  );
+}
+
+// Danh sách kiểm duyệt viên / bị cấm bình luận / bị chặn, kèm nút gỡ
+function ModPanel({ isHost, moderators, muted, banned, onAction, onClose }) {
+  const Section = ({ title, list, empty, action, label, show = true }) =>
+    show && (
+      <div>
+        <div className="text-[10.5px] font-semibold uppercase tracking-wide mb-1" style={{ ...mono, color: C.mute }}>
+          {title} ({list.length})
+        </div>
+        {list.length ? (
+          list.map((p) => (
+            <div key={p.userId} className="flex items-center gap-2 py-1">
+              <span className="flex-1 min-w-0 truncate text-sm" style={{ ...font, color: C.ink }}>{p.name}</span>
+              <button onClick={() => onAction(action, p)} className="text-[11px] font-semibold px-2 py-0.5 rounded-full hover:opacity-80" style={{ ...font, background: C.paper, color: C.ink2, border: `1px solid ${C.line}` }}>
+                {label}
+              </button>
+            </div>
+          ))
+        ) : (
+          <div className="text-xs py-1" style={{ ...font, color: C.mute }}>{empty}</div>
+        )}
+      </div>
+    );
+  return (
+    <div className="absolute inset-0 z-10 flex flex-col" style={{ background: C.card }}>
+      <div className="px-4 py-2.5 flex items-center gap-2 text-sm font-semibold" style={{ ...font, color: C.ink, borderBottom: `1px solid ${C.line}` }}>
+        <Shield size={15} /> <span className="flex-1">Kiểm duyệt</span>
+        <button onClick={onClose} className="p-1 rounded-full hover:opacity-70" title="Đóng"><X size={16} /></button>
+      </div>
+      <div className="flex-1 overflow-y-auto px-4 py-3 space-y-4">
+        <div className="text-xs leading-relaxed" style={{ ...font, color: C.mute }}>
+          Bấm vào một tin nhắn trong khung chat để xoá tin, cấm bình luận hoặc chặn người gửi{isHost ? ", hay đặt họ làm kiểm duyệt viên" : ""}.
+        </div>
+        <Section title="Kiểm duyệt viên" list={moderators} empty="Chưa có ai." action="remove_mod" label="Gỡ quyền" show={isHost || moderators.length > 0} />
+        <Section title="Bị cấm bình luận" list={muted} empty="Không có ai." action="unmute" label="Bỏ cấm" />
+        <Section title="Bị chặn khỏi live" list={banned} empty="Không có ai." action="unban" label="Bỏ chặn" />
+      </div>
+    </div>
+  );
+}
+
 /**
  * Phòng livestream.
  * - Người phát (isHost): giữ một RTCPeerConnection cho mỗi người xem. Khi có tín hiệu "join"
@@ -42,6 +126,17 @@ export default function LiveRoom({ stream: initialInfo, isHost, mediaStream, noM
   const [chat, setChat] = useState([]);
   const [draft, setDraft] = useState("");
   const [error, setError] = useState("");
+  // Kiểm duyệt: vai trò của mình, danh sách do BE gửi về mỗi lần poll
+  const [myRole, setMyRole] = useState(isHost ? "host" : "viewer"); // host | mod | viewer
+  const [iAmMuted, setIAmMuted] = useState(false);
+  const [moderators, setModerators] = useState([]);
+  const [mutedList, setMutedList] = useState([]);
+  const [bannedList, setBannedList] = useState([]);
+  const [replyTo, setReplyTo] = useState(null); // tin đang trả lời
+  const [msgMenu, setMsgMenu] = useState(null); // { anchor, msg }
+  const [showModPanel, setShowModPanel] = useState(false);
+  const chatInputRef = useRef(null);
+  const canModerate = myRole === "host" || myRole === "mod";
 
   // Người phát
   const [micOn, setMicOn] = useState(true);
@@ -266,6 +361,17 @@ export default function LiveRoom({ stream: initialInfo, isHost, mediaStream, noM
           });
           cursors.current.chatAfter = res.chat[res.chat.length - 1].createdAt;
         }
+        if (res.removed?.length) {
+          const gone = new Set(res.removed);
+          setChat((c) => (c.some((m) => gone.has(m._id)) ? c.filter((m) => !gone.has(m._id)) : c));
+        }
+        if (res.me) {
+          setMyRole(res.me.role);
+          setIAmMuted(res.me.muted);
+        }
+        setModerators(res.moderators || []);
+        setMutedList(res.muted || []);
+        setBannedList(res.banned || []);
         setViewerCount(res.viewerCount);
         // Người xem rời đi mà không kịp báo (đóng tab) → đóng kết nối thừa
         if (isHost && res.viewers) {
@@ -278,6 +384,11 @@ export default function LiveRoom({ stream: initialInfo, isHost, mediaStream, noM
       } catch (err) {
         if (err.status === 404) {
           setStatus("ended");
+          return;
+        }
+        if (err.data?.code === "LIVE_BANNED") {
+          pcRef.current?.close();
+          setStatus("banned");
           return;
         }
       }
@@ -299,6 +410,7 @@ export default function LiveRoom({ stream: initialInfo, isHost, mediaStream, noM
           if (!active) return;
           setError(err.message);
           if (err.status === 410) setStatus("ended");
+          if (err.data?.code === "LIVE_BANNED") setStatus("banned");
           return;
         }
       }
@@ -343,12 +455,89 @@ export default function LiveRoom({ stream: initialInfo, isHost, mediaStream, noM
     const text = draft.trim();
     if (!text) return;
     setDraft("");
+    const reply = replyTo;
+    setReplyTo(null);
     try {
-      const msg = await api.sendLiveChat(info._id, text);
+      const msg = await api.sendLiveChat(info._id, text, reply?._id);
       setChat((c) => (c.some((m) => m._id === msg._id) ? c : [...c, msg]));
     } catch (err) {
       setError(err.message);
+      if (err.data?.code === "LIVE_MUTED") setIAmMuted(true);
     }
+  };
+
+  const moderate = async (action, target, extra = {}) => {
+    setError("");
+    try {
+      await api.moderateLive(info._id, { action, userId: target.userId, ...extra });
+      if (action === "delete_message") setChat((c) => c.filter((m) => m._id !== extra.messageId));
+      if (action === "ban" && extra.purge) setChat((c) => c.filter((m) => String(m.userId) !== String(target.userId)));
+      // Cập nhật ngay, lần poll sau BE gửi danh sách chuẩn
+      const person = { userId: String(target.userId), name: target.name };
+      const without = (list) => list.filter((p) => p.userId !== person.userId);
+      if (action === "add_mod") setModerators((l) => [...without(l), person]);
+      if (action === "remove_mod") setModerators(without);
+      if (action === "mute") setMutedList((l) => [...without(l), person]);
+      if (action === "unmute") setMutedList(without);
+      if (action === "ban") setBannedList((l) => [...without(l), person]);
+      if (action === "unban") setBannedList(without);
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
+  const isModUser = (id) => moderators.some((p) => p.userId === String(id));
+  const isMutedUser = (id) => mutedList.some((p) => p.userId === String(id));
+
+  // Các mục trong menu khi bấm vào một tin nhắn
+  const menuItems = (m) => {
+    const uid = String(m.userId);
+    const mine = uid === String(currentUser?.id);
+    const target = { userId: uid, name: m.name };
+    const items = [];
+    if (!mine && status === "live" && !iAmMuted)
+      items.push({
+        icon: Reply,
+        label: `Trả lời @${m.name}`,
+        onClick: () => {
+          setReplyTo(m);
+          setTimeout(() => chatInputRef.current?.focus(), 0);
+        },
+      });
+    // Kiểm duyệt viên không xử lý được chủ live / kiểm duyệt viên khác
+    const canActOn = !mine && uid !== hostId && (myRole === "host" || (myRole === "mod" && !isModUser(uid)));
+    if (mine || canActOn) {
+      if (items.length) items.push("-");
+      items.push({ icon: Trash2, label: "Xoá tin nhắn", onClick: () => moderate("delete_message", target, { messageId: m._id }) });
+    }
+    if (canActOn) {
+      items.push(
+        isMutedUser(uid)
+          ? { icon: MessageSquare, label: "Bỏ cấm bình luận", onClick: () => moderate("unmute", target) }
+          : { icon: MessageSquareOff, label: "Cấm bình luận", onClick: () => moderate("mute", target) }
+      );
+      items.push({
+        icon: Ban,
+        label: "Chặn khỏi buổi live",
+        danger: true,
+        onClick: () => {
+          if (!confirm(`Chặn ${m.name} khỏi buổi live? Họ sẽ không xem và không bình luận được nữa, các tin của họ cũng bị xoá.`)) return;
+          moderate("ban", target, { purge: true });
+        },
+      });
+      if (myRole === "host") {
+        items.push("-");
+        items.push(
+          isModUser(uid)
+            ? { icon: ShieldOff, label: "Gỡ quyền kiểm duyệt", onClick: () => moderate("remove_mod", target) }
+            : { icon: ShieldCheck, label: "Đặt làm kiểm duyệt viên", onClick: () => moderate("add_mod", target) }
+        );
+      }
+    }
+    if (myRole === "mod" && mine) {
+      items.push({ icon: ShieldOff, label: "Thôi làm kiểm duyệt viên", onClick: () => moderate("remove_mod", target) });
+    }
+    return items;
   };
 
   // Xem toàn màn hình (khung video kèm các nút điều khiển)
@@ -453,9 +642,9 @@ export default function LiveRoom({ stream: initialInfo, isHost, mediaStream, noM
                 <Volume2 size={14} /> Bấm để bật tiếng
               </button>
             )}
-            {status === "ended" && (
-              <div className="absolute inset-0 flex items-center justify-center text-sm" style={{ ...font, color: "#fff", background: "rgba(0,0,0,0.6)" }}>
-                Buổi phát trực tiếp đã kết thúc.
+            {(status === "ended" || status === "banned") && (
+              <div className="absolute inset-0 flex items-center justify-center text-sm text-center px-6" style={{ ...font, color: "#fff", background: "rgba(0,0,0,0.75)" }}>
+                {status === "banned" ? "Bạn đã bị chặn khỏi buổi phát trực tiếp này." : "Buổi phát trực tiếp đã kết thúc."}
               </div>
             )}
 
@@ -507,36 +696,90 @@ export default function LiveRoom({ stream: initialInfo, isHost, mediaStream, noM
         {/* Chat */}
         <div className={`lg:w-80 shrink-0 relative h-80 lg:h-auto ${minimized ? "hidden" : ""}`} style={{ borderLeft: `1px solid ${C.line}`, borderTop: `1px solid ${C.line}` }}>
         <div className="flex flex-col h-full lg:absolute lg:inset-0">
-          <div className="px-4 py-2.5 text-sm font-semibold" style={{ ...font, color: C.ink, borderBottom: `1px solid ${C.line}` }}>
-            Trò chuyện trực tiếp
+          <div className="px-4 py-2.5 flex items-center gap-2 text-sm font-semibold" style={{ ...font, color: C.ink, borderBottom: `1px solid ${C.line}` }}>
+            <span className="flex-1">Trò chuyện trực tiếp</span>
+            {myRole === "mod" && (
+              <span className="flex items-center gap-1 text-[10.5px] font-semibold px-1.5 py-0.5 rounded" style={{ background: alpha(C.green, "1c"), color: C.greenDeep }}>
+                <ShieldCheck size={11} /> Kiểm duyệt viên
+              </span>
+            )}
+            {canModerate && (
+              <button onClick={() => setShowModPanel(true)} className="p-1.5 rounded-full hover:bg-black/5 relative" title="Kiểm duyệt" style={{ color: C.ink2 }}>
+                <Shield size={16} />
+                {mutedList.length + bannedList.length > 0 && <span className="absolute top-0.5 right-0.5 w-1.5 h-1.5 rounded-full" style={{ background: C.coral }} />}
+              </button>
+            )}
           </div>
-          <div ref={chatRef} className="flex-1 overflow-y-auto px-4 py-2 space-y-2">
+          {showModPanel && canModerate && (
+            <ModPanel
+              isHost={myRole === "host"}
+              moderators={moderators}
+              muted={mutedList}
+              banned={bannedList}
+              onAction={(action, p) => moderate(action, p)}
+              onClose={() => setShowModPanel(false)}
+            />
+          )}
+          <div ref={chatRef} className="flex-1 overflow-y-auto px-2 py-2 space-y-0.5">
             {chat.length ? (
-              chat.map((m) => (
-                <div key={m._id} className="text-sm leading-snug break-words" style={font}>
-                  <span className="font-semibold" style={{ color: String(m.userId) === hostId ? C.coral : C.ink }}>
-                    {m.name}
-                  </span>{" "}
-                  <RoleBadge role={m.role} /> <span style={{ color: C.ink2 }}>{m.text}</span>
-                </div>
-              ))
+              chat.map((m) => {
+                const uid = String(m.userId);
+                const fromHost = uid === hostId;
+                const fromMod = !fromHost && isModUser(uid);
+                const mentionsMe = m.replyTo && String(m.replyTo.userId) === String(currentUser?.id);
+                return (
+                  <button
+                    key={m._id}
+                    type="button"
+                    onClick={(e) => status === "live" && menuItems(m).length > 0 && setMsgMenu({ anchor: e.currentTarget, msg: m })}
+                    className="w-full text-left text-sm leading-snug break-words px-2 py-1 rounded-lg hover:bg-black/5"
+                    style={{ ...font, background: mentionsMe ? alpha(C.mustard, "1f") : undefined }}
+                    title={status === "live" ? "Bấm để trả lời hoặc quản lý tin nhắn" : undefined}
+                  >
+                    {m.replyTo && (
+                      <span className="flex items-center gap-1 text-[11px] truncate mb-0.5" style={{ color: C.mute }}>
+                        <CornerDownRight size={11} className="shrink-0" /> {m.replyTo.name}: {m.replyTo.text}
+                      </span>
+                    )}
+                    <span className="font-semibold" style={{ color: fromHost ? C.coral : fromMod ? C.greenDeep : C.ink }}>
+                      {m.name}
+                    </span>{" "}
+                    {fromHost && <span className="text-[10px] font-bold px-1 py-px rounded" style={{ background: C.coral, color: "#fff" }}>Chủ live</span>}
+                    {fromMod && <ShieldCheck size={12} className="inline -mt-0.5" color={C.greenDeep} aria-label="Kiểm duyệt viên" />}{" "}
+                    <RoleBadge role={m.role} />{" "}
+                    {m.replyTo && <span className="font-semibold" style={{ color: C.greenDeep }}>@{m.replyTo.name} </span>}
+                    <span style={{ color: C.ink2 }}>{m.text}</span>
+                  </button>
+                );
+              })
             ) : (
               <div className="text-xs text-center mt-6" style={{ ...font, color: C.mute }}>Chưa có tin nhắn nào. Hãy chào mọi người!</div>
             )}
           </div>
-          <form onSubmit={sendChat} className="p-2 flex items-center gap-2" style={{ borderTop: `1px solid ${C.line}` }}>
+          {replyTo && (
+            <div className="px-3 pt-2 flex items-center gap-2 text-xs" style={{ ...font, color: C.ink2, borderTop: `1px solid ${C.line}` }}>
+              <Reply size={13} className="shrink-0" />
+              <span className="flex-1 min-w-0 truncate">
+                Trả lời <b style={{ color: C.greenDeep }}>@{replyTo.name}</b>: {replyTo.text}
+              </span>
+              <button onClick={() => setReplyTo(null)} className="p-0.5 hover:opacity-70" title="Huỷ trả lời"><X size={14} /></button>
+            </div>
+          )}
+          <form onSubmit={sendChat} className="p-2 flex items-center gap-2" style={replyTo ? undefined : { borderTop: `1px solid ${C.line}` }}>
             <input
+              ref={chatInputRef}
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
+              onKeyDown={(e) => e.key === "Escape" && setReplyTo(null)}
               maxLength={300}
-              disabled={status !== "live"}
-              placeholder={status === "live" ? "Nhắn gì đó..." : "Buổi live đã kết thúc"}
+              disabled={status !== "live" || iAmMuted}
+              placeholder={status === "banned" ? "Bạn đã bị chặn" : status !== "live" ? "Buổi live đã kết thúc" : iAmMuted ? "Bạn đã bị cấm bình luận trong buổi live này" : replyTo ? `Trả lời @${replyTo.name}...` : "Nhắn gì đó..."}
               className="flex-1 px-3 py-2 rounded-full text-sm outline-none disabled:opacity-60"
               style={{ ...font, background: C.paper, color: C.ink }}
             />
             <button
               type="submit"
-              disabled={!draft.trim() || status !== "live"}
+              disabled={!draft.trim() || status !== "live" || iAmMuted}
               className="w-9 h-9 rounded-full flex items-center justify-center disabled:opacity-40"
               style={{ background: C.ink, color: C.paper }}
             >
@@ -546,6 +789,7 @@ export default function LiveRoom({ stream: initialInfo, isHost, mediaStream, noM
         </div>
         </div>
       </div>
+      {msgMenu && <MessageMenu anchor={msgMenu.anchor} items={menuItems(msgMenu.msg)} onClose={() => setMsgMenu(null)} />}
     </div>
   );
 }

@@ -11,6 +11,9 @@ import { findProfanity, profanityMessage, maskProfanity } from "./profanity.js";
 const HOST_TIMEOUT_MS = 30_000; // người phát không poll 30s → buổi live tự kết thúc
 const VIEWER_TIMEOUT_MS = 15_000; // người xem không poll 15s → không tính là đang xem
 const MAX_CHAT = 300;
+const MAX_REMOVED = 500;
+const has = (list, userId) => list.some((p) => String(p.userId) === String(userId));
+const people = (list) => list.map((p) => ({ userId: String(p.userId), name: p.name }));
 
 const HOST_FIELDS = "name handle avatarColor avatarUrl role";
 const isLive = (s) => s.status === "live" && Date.now() - s.hostLastSeen.getTime() < HOST_TIMEOUT_MS;
@@ -56,10 +59,16 @@ export function registerLiveRoutes(app, { requireAuth, optionalAuth, canView, vi
       res.status(404).json({ message: "Buổi phát trực tiếp không tồn tại hoặc bạn không có quyền xem" });
       return null;
     }
+    if (req.userId && has(stream.banned, req.userId)) {
+      res.status(403).json({ message: "Bạn đã bị chặn khỏi buổi phát trực tiếp này", code: "LIVE_BANNED" });
+      return null;
+    }
     return stream;
   }
 
   const isHost = (stream, userId) => String(stream.hostId) === String(userId);
+  const isMod = (stream, userId) => has(stream.moderators, userId);
+  const canModerate = (stream, userId) => isHost(stream, userId) || isMod(stream, userId);
 
   // Bắt đầu phát. Mỗi người chỉ có 1 buổi đang phát; buổi cũ (nếu còn) bị kết thúc.
   app.post("/api/live", requireAuth, async (req, res) => {
@@ -94,7 +103,8 @@ export function registerLiveRoutes(app, { requireAuth, optionalAuth, canView, vi
   // Các buổi đang phát mà người dùng được xem
   app.get("/api/live", optionalAuth, async (req, res) => {
     await endStaleStreams();
-    const streams = await Livestream.find({ $and: [{ status: "live" }, await visibleFilter(req.userId, "hostId")] })
+    const notBanned = req.userId ? [{ "banned.userId": { $ne: new mongoose.Types.ObjectId(req.userId) } }] : [];
+    const streams = await Livestream.find({ $and: [{ status: "live" }, await visibleFilter(req.userId, "hostId"), ...notBanned] })
       .populate("hostId", HOST_FIELDS)
       .sort({ createdAt: -1 })
       .limit(30);
@@ -185,6 +195,7 @@ export function registerLiveRoutes(app, { requireAuth, optionalAuth, canView, vi
 
     const chat = chatAfter ? stream.chat.filter((m) => m.createdAt > new Date(chatAfter)) : stream.chat.slice(-50);
     const fresh = await Livestream.findById(stream._id);
+    const mod = canModerate(fresh, req.userId);
 
     res.json({
       status: isLive(fresh) ? "live" : "ended",
@@ -193,6 +204,12 @@ export function registerLiveRoutes(app, { requireAuth, optionalAuth, canView, vi
       viewers: host ? activeViewers(fresh).map((v) => String(v.userId)) : undefined,
       signals: signals.map((s) => ({ _id: s._id, from: String(s.from), type: s.type, data: s.data })),
       chat,
+      removed: fresh.removedChat.slice(-200).map(String), // FE gỡ các tin này khỏi khung chat
+      moderators: people(fresh.moderators),
+      me: { role: host ? "host" : isMod(fresh, req.userId) ? "mod" : "viewer", muted: has(fresh.muted, req.userId) },
+      // Chỉ chủ live / kiểm duyệt viên thấy danh sách bị cấm, bị chặn (để gỡ)
+      muted: mod ? people(fresh.muted) : undefined,
+      banned: mod ? people(fresh.banned) : undefined,
     });
   });
 
@@ -200,13 +217,98 @@ export function registerLiveRoutes(app, { requireAuth, optionalAuth, canView, vi
     const stream = await loadStream(req, res);
     if (!stream) return;
     if (!isLive(stream)) return res.status(410).json({ message: "Buổi phát trực tiếp đã kết thúc" });
+    if (has(stream.muted, req.userId)) return res.status(403).json({ message: "Bạn đã bị cấm bình luận trong buổi live này", code: "LIVE_MUTED" });
     const text = maskProfanity((req.body.text || "").trim().slice(0, 300));
     if (!text) return res.status(400).json({ message: "Tin nhắn trống" });
 
     const me = await User.findById(req.userId).select("name role");
     const msg = { _id: new mongoose.Types.ObjectId(), userId: me._id, name: me.name, role: me.role, text, createdAt: new Date() };
+    // Trả lời một tin trong buổi này: lưu "@tên" + trích đoạn ngắn
+    if (req.body.replyTo) {
+      const target = stream.chat.find((m) => String(m._id) === String(req.body.replyTo));
+      if (target) msg.replyTo = { messageId: target._id, userId: target.userId, name: target.name, text: target.text.slice(0, 80) };
+    }
     await Livestream.updateOne({ _id: stream._id }, { $push: { chat: { $each: [msg], $slice: -MAX_CHAT } } });
     res.status(201).json(msg);
+  });
+
+  // Kiểm duyệt: body { action, userId?, messageId?, purge? }
+  // - delete_message: người viết tự xoá, hoặc chủ live / kiểm duyệt viên
+  // - mute / unmute (cấm bình luận), ban / unban (chặn khỏi buổi live; purge = xoá luôn tin của người đó)
+  // - add_mod / remove_mod: chỉ chủ live (kiểm duyệt viên được tự rời vai trò)
+  // Kiểm duyệt viên không xử lý được chủ live hay kiểm duyệt viên khác.
+  app.post("/api/live/:id/moderate", requireAuth, async (req, res) => {
+    const stream = await loadStream(req, res);
+    if (!stream) return;
+    const { action, messageId, purge } = req.body;
+    const me = req.userId;
+    const host = isHost(stream, me);
+    const removeMessages = (ids) => ({
+      $pull: { chat: { _id: { $in: ids } } },
+      $push: { removedChat: { $each: ids, $slice: -MAX_REMOVED } },
+    });
+
+    if (action === "delete_message") {
+      const msg = mongoose.isValidObjectId(messageId) && stream.chat.find((m) => String(m._id) === String(messageId));
+      if (!msg) return res.status(404).json({ message: "Tin nhắn không còn nữa" });
+      const own = String(msg.userId) === me;
+      const allowed = own || host || (isMod(stream, me) && !isHost(stream, msg.userId) && !isMod(stream, msg.userId));
+      if (!allowed) return res.status(403).json({ message: "Bạn không có quyền xoá tin nhắn này" });
+      await Livestream.updateOne({ _id: stream._id }, removeMessages([msg._id]));
+      return res.json({ ok: true, removed: [String(msg._id)] });
+    }
+
+    const userId = req.body.userId;
+    if (!mongoose.isValidObjectId(userId)) return res.status(400).json({ message: "Người dùng không hợp lệ" });
+    const target = new mongoose.Types.ObjectId(userId);
+
+    if (action === "remove_mod" && userId === me && isMod(stream, me)) {
+      await Livestream.updateOne({ _id: stream._id }, { $pull: { moderators: { userId: target } } });
+      return res.json({ ok: true });
+    }
+    if (!canModerate(stream, me)) return res.status(403).json({ message: "Chỉ chủ live hoặc kiểm duyệt viên mới làm được việc này" });
+    if (isHost(stream, userId)) return res.status(400).json({ message: "Không thể áp dụng với chủ live" });
+    if (!host && (["add_mod", "remove_mod"].includes(action) || isMod(stream, userId))) {
+      return res.status(403).json({ message: "Chỉ chủ live mới làm được việc này" });
+    }
+
+    const user = await User.findById(target).select("name");
+    if (!user) return res.status(404).json({ message: "Không tìm thấy người dùng" });
+    const person = { userId: target, name: user.name, at: new Date() };
+
+    switch (action) {
+      case "add_mod":
+        if (has(stream.banned, userId)) return res.status(400).json({ message: "Người này đang bị chặn" });
+        if (!has(stream.moderators, userId)) await Livestream.updateOne({ _id: stream._id }, { $push: { moderators: person }, $pull: { muted: { userId: target } } });
+        break;
+      case "remove_mod":
+        await Livestream.updateOne({ _id: stream._id }, { $pull: { moderators: { userId: target } } });
+        break;
+      case "mute":
+        if (!has(stream.muted, userId)) await Livestream.updateOne({ _id: stream._id }, { $push: { muted: person } });
+        break;
+      case "unmute":
+        await Livestream.updateOne({ _id: stream._id }, { $pull: { muted: { userId: target } } });
+        break;
+      case "ban": {
+        const update = { $pull: { viewers: { userId: target }, moderators: { userId: target }, muted: { userId: target } } };
+        if (!has(stream.banned, userId)) update.$push = { banned: person };
+        await Livestream.updateOne({ _id: stream._id }, update);
+        if (purge) {
+          const ids = stream.chat.filter((m) => String(m.userId) === userId).map((m) => m._id);
+          if (ids.length) await Livestream.updateOne({ _id: stream._id }, removeMessages(ids));
+        }
+        // Báo người phát ngắt kết nối video tới người này ngay
+        await LiveSignal.create({ streamId: stream._id, from: target, to: stream.hostId, type: "leave" });
+        break;
+      }
+      case "unban":
+        await Livestream.updateOne({ _id: stream._id }, { $pull: { banned: { userId: target } } });
+        break;
+      default:
+        return res.status(400).json({ message: "Thao tác không hợp lệ" });
+    }
+    res.json({ ok: true });
   });
 
   app.post("/api/live/:id/end", requireAuth, async (req, res) => {

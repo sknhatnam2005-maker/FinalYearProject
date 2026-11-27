@@ -488,7 +488,7 @@ app.post("/api/posts/:id/accept/:commentId", requireAuth, async (req, res) => {
     return res.status(403).json({ message: "Chỉ người đặt câu hỏi mới được chọn câu trả lời hay nhất" });
   }
 
-  const comment = await Comment.findOne({ _id: req.params.commentId, postId: post._id }).catch(() => null);
+  const comment = await Comment.findOne({ _id: req.params.commentId, postId: post._id, parentId: null }).catch(() => null);
   if (!comment) return res.status(404).json({ message: "Không tìm thấy câu trả lời" });
 
   // Bấm lại vào câu đang được chọn = bỏ chọn
@@ -825,6 +825,7 @@ app.get("/api/posts/:id/comments", optionalAuth, async (req, res) => {
   const hiddenFilter = { "moderation.status": { $nin: HIDDEN_STATUSES } };
   const comments = await Comment.find({ postId: req.params.id, ...(req.userId ? { $or: [hiddenFilter, { authorId: req.userId }] } : hiddenFilter) })
     .populate("authorId", "name handle avatarColor avatarUrl role")
+    .populate("replyToUserId", "name handle")
     .sort({ createdAt: 1 })
     .lean();
   // Bài câu hỏi: câu trả lời điểm bình chọn cao lên trước (câu được chấp nhận FE tự ghim lên đầu)
@@ -845,15 +846,44 @@ app.post("/api/posts/:id/comments", requireAuth, async (req, res) => {
   if (rejectProfanity(res, content)) return;
 
   if (!(await findVisiblePost(req.userId, req.params.id))) return res.status(404).json({ message: NOT_FOUND_POST });
+
+  // Phản hồi: parentId là bình luận đang trả lời. Trả lời một phản hồi → gắn vào bình luận gốc, nhắc người viết phản hồi đó
+  let parent = null;
+  let replyToUserId = null;
+  if (req.body.parentId) {
+    const target = mongoose.isValidObjectId(req.body.parentId) && (await Comment.findOne({ _id: req.body.parentId, postId: req.params.id }));
+    if (!target || HIDDEN_STATUSES.includes(target.moderation?.status)) return res.status(404).json({ message: "Bình luận bạn trả lời không còn nữa" });
+    parent = target.parentId ? await Comment.findById(target.parentId) : target;
+    if (!parent) return res.status(404).json({ message: "Bình luận bạn trả lời không còn nữa" });
+    replyToUserId = target.authorId;
+  }
+
   const post = await Post.findByIdAndUpdate(req.params.id, { $inc: { commentCount: 1 } });
   if (!post) return res.status(404).json({ message: "Không tìm thấy bài viết" });
 
-  const comment = await Comment.create({ postId: post._id, authorId: req.userId, content, media });
+  const comment = await Comment.create({ postId: post._id, authorId: req.userId, content, media, parentId: parent?._id || null, replyToUserId });
   const preview = content ? (content.length > 60 ? `${content.slice(0, 60)}…` : content) : mediaLabel(media);
-  const verb = post.type === "question" ? "đã trả lời câu hỏi của bạn" : "đã bình luận";
-  await notify({ userId: post.authorId, actorId: req.userId, postId: post._id, commentId: comment._id, type: "comment", text: `${verb}: "${preview}"` });
+  const base = { actorId: req.userId, postId: post._id, commentId: comment._id, type: "comment" };
+  if (parent) {
+    // Báo người được trả lời; người viết bình luận gốc (nếu khác) và chủ bài cũng biết có phản hồi mới
+    const told = new Set([String(req.userId)]);
+    const tell = async (userId, text) => {
+      if (!userId || told.has(String(userId))) return;
+      told.add(String(userId));
+      await notify({ ...base, userId, text });
+    };
+    await tell(replyToUserId, `đã trả lời bình luận của bạn: "${preview}"`);
+    await tell(parent.authorId, `đã phản hồi trong bình luận của bạn: "${preview}"`);
+    await tell(post.authorId, `đã phản hồi một bình luận trong bài của bạn: "${preview}"`);
+  } else {
+    const verb = post.type === "question" ? "đã trả lời câu hỏi của bạn" : "đã bình luận";
+    await notify({ ...base, userId: post.authorId, text: `${verb}: "${preview}"` });
+  }
 
-  await comment.populate("authorId", "name handle avatarColor avatarUrl role");
+  await comment.populate([
+    { path: "authorId", select: "name handle avatarColor avatarUrl role" },
+    { path: "replyToUserId", select: "name handle" },
+  ]);
   res.status(201).json(comment);
 });
 
@@ -873,7 +903,10 @@ app.put("/api/comments/:id", requireAuth, async (req, res) => {
   comment.content = content;
   comment.edited = true;
   await comment.save();
-  await comment.populate("authorId", "name handle avatarColor avatarUrl role");
+  await comment.populate([
+    { path: "authorId", select: "name handle avatarColor avatarUrl role" },
+    { path: "replyToUserId", select: "name handle" },
+  ]);
   res.json(comment);
 });
 
@@ -898,16 +931,22 @@ app.delete("/api/comments/:id", requireAuth, async (req, res) => {
     comment.authorId.toString() === req.userId || (post && post.authorId.toString() === req.userId);
   if (!canDelete) return res.status(403).json({ message: "Bạn không có quyền xóa bình luận này" });
 
-  await Promise.all([comment.deleteOne(), CommentVote.deleteMany({ commentId: comment._id })]);
+  // Xoá bình luận gốc thì xoá luôn các phản hồi của nó
+  const replies = comment.parentId ? [] : await Comment.find({ parentId: comment._id }).select("media");
+  await Promise.all([
+    comment.deleteOne(),
+    CommentVote.deleteMany({ commentId: comment._id }),
+    replies.length && Comment.deleteMany({ _id: { $in: replies.map((r) => r._id) } }),
+  ]);
   if (post?.type === "question") await refreshReputation([{ userId: comment.authorId, subject: post.subject }]);
-  if (comment.media?.fileId) uploads().delete(comment.media.fileId).catch(() => {});
+  for (const c of [comment, ...replies]) if (c.media?.fileId) uploads().delete(c.media.fileId).catch(() => {});
   if (post) {
     // Xoá đúng câu trả lời hay nhất thì câu hỏi quay về trạng thái chưa giải quyết
-    const update = { $inc: { commentCount: -1 } };
+    const update = { $inc: { commentCount: -(1 + replies.length) } };
     if (post.acceptedCommentId?.equals(comment._id)) update.$set = { acceptedCommentId: null };
     await Post.updateOne({ _id: post._id }, update);
   }
-  res.json({ success: true });
+  res.json({ success: true, deleted: 1 + replies.length });
 });
 
 // ---------- Users ----------

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import { translate as tt } from "../i18n";
-import { Send, Loader2, Trash2, Pencil, CheckCircle2, Flag, ChevronUp, ChevronDown, Layers } from "lucide-react";
+import { Send, Loader2, Trash2, Pencil, CheckCircle2, Flag, ChevronUp, ChevronDown, Layers, Reply, CornerDownRight } from "lucide-react";
 import { C, alpha } from "../constants";
 import { api, timeAgo } from "../api";
 import Avatar from "./Avatar";
@@ -12,6 +12,8 @@ import { RepChip } from "./Reputation";
 import MakeCardDialog from "./MakeCardDialog";
 import { RichText, MarkupTools, MarkupPreview } from "./Markup";
 import { AskAIButton, postContext } from "./Assistant";
+
+const HIDDEN = ["hidden", "removed"]; // bình luận bị ẩn / gỡ thì không trả lời được
 
 // Cách sắp xếp câu trả lời (chỉ bài câu hỏi). Bình luận thường luôn theo thời gian
 const SORTS = [
@@ -57,6 +59,7 @@ export default function CommentSection({
   postOwnerId,
   currentUser,
   onCountChange,
+  onLoaded, // (số bình luận thật vừa tải) — sửa số đếm cũ trên thẻ bài viết khi có người bình luận sau lúc tải trang
   isQuestion = false,
   subject = "",
   acceptedId = null,
@@ -71,6 +74,12 @@ export default function CommentSection({
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
+  // Trả lời bình luận: { rootId, target } — target là bình luận / phản hồi đang được trả lời
+  const [replying, setReplying] = useState(null);
+  const [replyDraft, setReplyDraft] = useState("");
+  const [replySending, setReplySending] = useState(false);
+  const [expanded, setExpanded] = useState(() => new Set()); // bình luận gốc đang mở hết phản hồi
+  const expand = (rootId) => setExpanded((set) => new Set(set).add(rootId));
 
   // Thứ tự hiển thị (danh sách id) chỉ tính lại khi tải hoặc đổi cách sắp xếp —
   // bình chọn đổi điểm ngay nhưng không làm câu trả lời nhảy chỗ dưới con trỏ (giống StackOverflow)
@@ -86,6 +95,7 @@ export default function CommentSection({
       .getComments(postId)
       .then((list) => {
         setComments(list);
+        onLoaded?.(list.length);
         setOrder(list.map((c) => c._id)); // BE đã sắp: câu hỏi theo điểm, bài thường theo thời gian
       })
       .catch((err) => setError(err.message))
@@ -96,13 +106,15 @@ export default function CommentSection({
   const [flashId, setFlashId] = useState(null);
   useEffect(() => {
     if (!highlightId || loading) return;
+    const target = comments.find((c) => c._id === highlightId);
+    if (target?.parentId && !expanded.has(target.parentId)) return expand(target.parentId); // chạy lại sau khi mở luồng
     const el = document.getElementById(`comment-${highlightId}`);
     if (!el) return;
     el.scrollIntoView({ behavior: "smooth", block: "center" });
     setFlashId(highlightId);
     const t = setTimeout(() => setFlashId(null), 3500);
     return () => clearTimeout(t);
-  }, [highlightId, loading]);
+  }, [highlightId, loading, expanded]);
 
   const inputRef = useRef(null);
   const attachment = useMediaAttachment(setError);
@@ -126,6 +138,32 @@ export default function CommentSection({
       setError(err.message);
     } finally {
       setSending(false);
+    }
+  };
+
+  const startReply = (root, target) => {
+    setReplying({ rootId: root._id, target });
+    setReplyDraft("");
+    expand(root._id);
+    setError("");
+  };
+
+  const submitReply = async () => {
+    const content = replyDraft.trim();
+    if (!content || !replying || replySending) return;
+    setReplySending(true);
+    setError("");
+    try {
+      const comment = await api.addComment(postId, content, null, replying.target._id);
+      setComments((cs) => [...cs, comment]);
+      expand(comment.parentId);
+      setReplying(null);
+      setReplyDraft("");
+      onCountChange(1);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setReplySending(false);
     }
   };
 
@@ -183,12 +221,20 @@ export default function CommentSection({
     }
   };
 
-  const remove = async (id) => {
-    if (!confirm(tt(isQuestion ? "Xóa câu trả lời này?" : "Xóa bình luận này?"))) return;
+  const remove = async (target) => {
+    const id = target._id;
+    const replyCount = target.parentId ? 0 : comments.filter((c) => c.parentId === id).length;
+    const question = target.parentId
+      ? "Xóa phản hồi này?"
+      : replyCount
+        ? (isQuestion ? "Xóa câu trả lời này cùng {n} phản hồi?" : "Xóa bình luận này cùng {n} phản hồi?")
+        : (isQuestion ? "Xóa câu trả lời này?" : "Xóa bình luận này?");
+    if (!confirm(tt(question, { n: replyCount }))) return;
     try {
-      await api.deleteComment(id);
-      setComments((cs) => cs.filter((c) => c._id !== id));
-      onCountChange(-1);
+      const { deleted = 1 + replyCount } = await api.deleteComment(id);
+      setComments((cs) => cs.filter((c) => c._id !== id && c.parentId !== id));
+      onCountChange(-deleted);
+      if (replying && (replying.target._id === id || replying.rootId === id)) setReplying(null);
       if (id === acceptedId) onAcceptedRemoved?.();
     } catch (err) {
       setError(err.message);
@@ -212,43 +258,25 @@ export default function CommentSection({
   // Câu trả lời hay nhất luôn được ghim lên đầu, phần còn lại theo thứ tự đã chốt (order)
   const byId = new Map(comments.map((c) => [c._id, c]));
   const ordered = [...order.map((id) => byId.get(id)).filter(Boolean), ...comments.filter((c) => !order.includes(c._id))];
+  const roots = ordered.filter((c) => !c.parentId);
   const sorted = isQuestion && acceptedId
-    ? [...ordered.filter((c) => c._id === acceptedId), ...ordered.filter((c) => c._id !== acceptedId)]
-    : ordered;
+    ? [...roots.filter((c) => c._id === acceptedId), ...roots.filter((c) => c._id !== acceptedId)]
+    : roots;
+  const repliesOf = new Map();
+  for (const c of comments) if (c.parentId) repliesOf.set(c.parentId, [...(repliesOf.get(c.parentId) || []), c]);
+  repliesOf.forEach((list) => list.sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt)));
+  const COLLAPSE_AFTER = 2; // nhiều hơn chừng này phản hồi thì thu gọn thành "Xem n phản hồi"
 
-  return (
-    <div className="mt-3 pt-3 space-y-3" style={{ borderTop: `1px dashed ${C.line}` }}>
-      {onAccept && !acceptedId && comments.length > 0 && (
-        <div className="text-xs px-3 py-2 rounded-lg flex items-center gap-1.5" style={{ background: `${alpha(C.green, "14")}`, color: C.greenDeep, fontFamily: "'Inter', sans-serif" }}>
-          <CheckCircle2 size={14} /> {tt("Câu trả lời nào giúp được bạn? Bấm dấu ✓ bên cạnh để chọn câu trả lời hay nhất.")}
-        </div>
-      )}
-      {isQuestion && !loading && comments.length > 1 && (
-        <div className="flex items-center gap-1 text-[11px]" style={{ fontFamily: "'Inter', sans-serif" }}>
-          <span style={{ color: C.mute }} className="mr-1">{tt("Sắp xếp:")}</span>
-          {SORTS.map((s) => (
-            <button
-              key={s.key}
-              onClick={() => changeSort(s.key)}
-              className="px-2 py-0.5 rounded-full font-semibold"
-              style={{ background: sortKey === s.key ? C.ink : "transparent", color: sortKey === s.key ? C.paper : C.ink2 }}
-            >
-              {tt(s.label)}
-            </button>
-          ))}
-        </div>
-      )}
-      {loading ? (
-        <div className="flex justify-center py-2">
-          <Loader2 className="animate-spin" color={C.mute} size={18} />
-        </div>
-      ) : (
-        sorted.map((c) => {
+  // Một bình luận / phản hồi. root = bình luận gốc của luồng (phản hồi gắn vào đó)
+  const renderComment = (c, root) => {
           const author = c.authorId || {};
           const isAuthor = author._id === currentUser.id;
           const canDelete = isAuthor || postOwnerId === currentUser.id;
           const isEditing = editingId === c._id;
-          const isAccepted = isQuestion && c._id === acceptedId;
+          const isReply = !!c.parentId;
+          const isAccepted = isQuestion && !isReply && c._id === acceptedId;
+          const answerStyle = isQuestion && !isReply; // câu trả lời: bình chọn ▲▼ thay cho "Thích"
+          const replyTo = isReply && c.replyToUserId?._id !== author._id ? c.replyToUserId : null;
           return (
             <div
               key={c._id}
@@ -256,7 +284,7 @@ export default function CommentSection({
               className="flex items-start gap-2 group rounded-xl transition-shadow duration-700"
               style={flashId === c._id ? { boxShadow: `0 0 0 3px ${alpha(C.mustard, "80")}`, background: alpha(C.mustard, "14") } : undefined}
             >
-              {isQuestion && (
+              {answerStyle && (
                 <div className="w-8 shrink-0 flex flex-col items-center gap-1">
                   <VoteControl score={c.score} myVote={c.myVote} disabled={isAuthor} onVote={(v) => vote(c, v)} />
                   {onAccept ? (
@@ -273,7 +301,7 @@ export default function CommentSection({
                   )}
                 </div>
               )}
-              <Avatar label={author.name || "?"} size={30} color={author.avatarColor || C.mute} src={author.avatarUrl} />
+              <Avatar label={author.name || "?"} size={isReply ? 24 : 30} color={author.avatarColor || C.mute} src={author.avatarUrl} />
               <div className="flex-1 min-w-0">
                 {isEditing ? (
                   <div>
@@ -315,10 +343,15 @@ export default function CommentSection({
                     )}
                     <div className="text-[13px] font-semibold flex items-center gap-1.5" style={{ color: C.ink, fontFamily: "'Inter', sans-serif" }}>
                       {author.name || tt("Người dùng")} <RoleBadge role={author.role} />
-                      {isQuestion && <RepChip points={c.authorRep} subject={subject} />}
+                      {answerStyle && <RepChip points={c.authorRep} subject={subject} />}
                     </div>
                     {c.content && (
                       <div className="text-sm whitespace-pre-line break-words" style={{ color: C.ink2, fontFamily: "'Inter', sans-serif" }}>
+                        {replyTo && (
+                          <span className="font-semibold mr-1" style={{ color: C.greenDeep }}>
+                            @{replyTo.name}
+                          </span>
+                        )}
                         <RichText text={c.content} hashtags={false} />
                       </div>
                     )}
@@ -331,26 +364,26 @@ export default function CommentSection({
                 )}
                 {isAuthor && c.moderation && (
                   <div className="mt-1">
-                    <ModerationNotice moderation={c.moderation} kind={isQuestion ? "câu trả lời" : "bình luận"} compact />
+                    <ModerationNotice moderation={c.moderation} kind={answerStyle ? "câu trả lời" : "bình luận"} compact />
                   </div>
                 )}
                 {!isEditing && (
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-0.5 ml-3 text-[11px]" style={{ color: C.mute, fontFamily: "'IBM Plex Mono', monospace" }}>
                   {timeAgo(c.createdAt)}
                   {c.edited && <span>· {tt("đã chỉnh sửa")}</span>}
-                  {/* Câu trả lời dùng bình chọn ▲▼ ở cột trái thay cho "Thích" */}
-                  {!isQuestion && (
-                    <>
-                      <ReactionButton current={myReaction(c.reactions, currentUser.id)} onPick={(e) => react(c, e)} size={13} label="Thích" className="font-semibold" />
-                      <ReactionSummary reactions={c.reactions} userId={currentUser.id} names={names} onPick={(e) => react(c, e)} />
-                    </>
+                  {/* Cảm xúc cho mọi bình luận; câu trả lời có thêm bình chọn ▲▼ ở cột trái */}
+                  <ReactionButton current={myReaction(c.reactions, currentUser.id)} onPick={(e) => react(c, e)} size={13} label="Thích" className="font-semibold" />
+                  <ReactionSummary reactions={c.reactions} userId={currentUser.id} names={names} onPick={(e) => react(c, e)} />                  {!HIDDEN.includes(c.moderation?.status) && (
+                    <button onClick={() => startReply(root, c)} className="flex items-center gap-1 font-semibold hover:opacity-70" style={{ color: C.ink2 }}>
+                      <Reply size={11} /> {tt("Trả lời")}
+                    </button>
                   )}
                   {isAuthor && (
                     <button onClick={() => startEdit(c)} className="flex items-center gap-1 hover:opacity-70 sm:opacity-0 sm:group-hover:opacity-100" style={{ color: C.ink2 }}>
                       <Pencil size={11} /> {tt("Sửa")}
                     </button>
                   )}
-                  {post && c.content && (
+                  {post && c.content && !isReply && (
                     <button
                       onClick={() => setCardFrom(c)}
                       title={tt("Tạo thẻ ôn tập: mặt trước là câu hỏi, mặt sau là câu trả lời này")}
@@ -377,13 +410,115 @@ export default function CommentSection({
                     </button>
                   )}
                   {canDelete && (
-                    <button onClick={() => remove(c._id)} className="flex items-center gap-1 hover:opacity-70 sm:opacity-0 sm:group-hover:opacity-100" style={{ color: C.coral }}>
+                    <button onClick={() => remove(c)} className="flex items-center gap-1 hover:opacity-70 sm:opacity-0 sm:group-hover:opacity-100" style={{ color: C.coral }}>
                       <Trash2 size={11} /> {tt("Xóa")}
                     </button>
                   )}
                 </div>
                 )}
               </div>
+            </div>
+          );
+  };
+
+  // Ô trả lời ngay dưới luồng của bình luận gốc
+  const renderReplyBox = (root) => (
+    <div className="flex items-start gap-2">
+      <Avatar label={currentUser.name} size={24} color={C.ink} src={currentUser.avatarUrl} />
+      <div className="flex-1 min-w-0">
+        <div className="flex items-end rounded-[18px] pl-3 pr-1 py-0.5" style={{ background: C.paper, border: `1px solid ${C.line}` }}>
+          <textarea
+            rows={1}
+            value={replyDraft}
+            onChange={(e) => setReplyDraft(e.target.value)}
+            onInput={(e) => {
+              e.target.style.height = "auto";
+              e.target.style.height = `${Math.min(e.target.scrollHeight, 160)}px`;
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                submitReply();
+              }
+              if (e.key === "Escape") setReplying(null);
+            }}
+            maxLength={1000}
+            autoFocus
+            placeholder={tt("Trả lời {name}...", { name: replying.target.authorId?.name || tt("Người dùng") })}
+            className="flex-1 min-w-0 bg-transparent outline-none text-sm resize-none py-1.5 self-center"
+            style={{ color: C.ink, fontFamily: "'Inter', sans-serif", maxHeight: 160 }}
+          />
+          <button
+            onClick={submitReply}
+            disabled={!replyDraft.trim() || replySending}
+            className="w-7 h-7 rounded-full flex items-center justify-center disabled:opacity-40"
+            style={{ background: C.ink, color: C.paper }}
+            title={tt("Gửi")}
+          >
+            {replySending ? <Loader2 size={12} className="animate-spin" /> : <Send size={12} />}
+          </button>
+        </div>
+        <div className="flex gap-3 ml-3 mt-0.5 text-[11px]" style={{ color: C.mute, fontFamily: "'IBM Plex Mono', monospace" }}>
+          <button onClick={() => setReplying(null)} className="hover:opacity-70">{tt("Huỷ")}</button>
+          <span>{tt("Enter để gửi · Esc để huỷ")}</span>
+        </div>
+      </div>
+    </div>
+  );
+
+  // Phản hồi thụt vào thẳng cột nội dung (câu trả lời có thêm cột bình chọn bên trái)
+  const answerIndent = isQuestion ? "ml-[76px]" : "ml-10";
+
+  return (
+    <div className="mt-3 pt-3 space-y-3" style={{ borderTop: `1px dashed ${C.line}` }}>
+      {onAccept && !acceptedId && sorted.length > 0 && (
+        <div className="text-xs px-3 py-2 rounded-lg flex items-center gap-1.5" style={{ background: `${alpha(C.green, "14")}`, color: C.greenDeep, fontFamily: "'Inter', sans-serif" }}>
+          <CheckCircle2 size={14} /> {tt("Câu trả lời nào giúp được bạn? Bấm dấu ✓ bên cạnh để chọn câu trả lời hay nhất.")}
+        </div>
+      )}
+      {isQuestion && !loading && sorted.length > 1 && (
+        <div className="flex items-center gap-1 text-[11px]" style={{ fontFamily: "'Inter', sans-serif" }}>
+          <span style={{ color: C.mute }} className="mr-1">{tt("Sắp xếp:")}</span>
+          {SORTS.map((s) => (
+            <button
+              key={s.key}
+              onClick={() => changeSort(s.key)}
+              className="px-2 py-0.5 rounded-full font-semibold"
+              style={{ background: sortKey === s.key ? C.ink : "transparent", color: sortKey === s.key ? C.paper : C.ink2 }}
+            >
+              {tt(s.label)}
+            </button>
+          ))}
+        </div>
+      )}
+      {loading ? (
+        <div className="flex justify-center py-2">
+          <Loader2 className="animate-spin" color={C.mute} size={18} />
+        </div>
+      ) : (
+        sorted.map((root) => {
+          const replies = repliesOf.get(root._id) || [];
+          const collapsed = replies.length > COLLAPSE_AFTER && !expanded.has(root._id);
+          const boxOpen = replying?.rootId === root._id;
+          return (
+            <div key={root._id} className="space-y-2">
+              {renderComment(root, root)}
+              {(replies.length > 0 || boxOpen) && (
+                <div className={`space-y-2 ${answerIndent} pl-3`} style={{ borderLeft: `2px solid ${C.line}` }}>
+                  {collapsed ? (
+                    <button
+                      onClick={() => expand(root._id)}
+                      className="flex items-center gap-1.5 text-xs font-semibold hover:opacity-70"
+                      style={{ color: C.ink2, fontFamily: "'Inter', sans-serif" }}
+                    >
+                      <CornerDownRight size={13} /> {tt("Xem {n} phản hồi", { n: replies.length })}
+                    </button>
+                  ) : (
+                    replies.map((r) => renderComment(r, root))
+                  )}
+                  {boxOpen && renderReplyBox(root)}
+                </div>
+              )}
             </div>
           );
         })

@@ -28,7 +28,7 @@ export function registerVoteRoutes(app, { requireAuth, findVisiblePost }) {
     const comment = await Comment.findById(req.params.id);
     const post = comment && (await findVisiblePost(req.userId, comment.postId));
     if (!post) return res.status(404).json({ message: NOT_FOUND });
-    if (post.type !== "question") return res.status(400).json({ message: "Chỉ bình chọn được câu trả lời trong bài hỏi đáp" });
+    if (post.type !== "question" || comment.parentId) return res.status(400).json({ message: "Chỉ bình chọn được câu trả lời trong bài hỏi đáp" });
     if (comment.authorId.equals(req.userId)) return res.status(400).json({ message: "Bạn không thể bình chọn câu trả lời của chính mình" });
 
     // Đổi phiếu một cách nguyên tử rồi cộng phần chênh lệch vào điểm, bấm nhanh nhiều lần vẫn đúng tổng

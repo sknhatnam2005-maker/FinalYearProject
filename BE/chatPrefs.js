@@ -32,11 +32,12 @@ export function applyPrefs(conversations, prefs) {
     .map((c) => {
       const kind = c.group ? "group" : "user";
       const p = prefs.get(keyOf(kind, (c.group || c.user)._id));
-      if (!p) return { ...c, muted: false, archived: false, markedUnread: false };
+      if (!p) return { ...c, muted: false, archived: false, markedUnread: false, spam: false };
       if (p.clearedAt && new Date(c.lastAt) <= p.clearedAt) return null;
       return {
         ...c,
         muted: !!p.muted,
+        spam: !!p.spam,
         archived: !!p.archivedAt && new Date(c.lastAt) <= p.archivedAt,
         markedUnread: !!p.markedUnread && !c.unread,
       };
@@ -46,7 +47,7 @@ export function applyPrefs(conversations, prefs) {
 
 // Số đoạn chat có tin chưa đọc cho badge: bỏ đoạn đã tắt thông báo, đoạn tự đánh dấu chưa đọc tính là 1
 export const unreadBadgeCount = (conversations) =>
-  conversations.reduce((n, c) => n + (c.muted ? 0 : c.unread || (c.markedUnread ? 1 : 0)), 0);
+  conversations.reduce((n, c) => n + (c.muted || c.spam ? 0 : c.unread || (c.markedUnread ? 1 : 0)), 0);
 
 // Đánh dấu đã đọc thật sự (tin riêng: isRead, nhóm: lastRead)
 async function markRead(userId, kind, targetId) {
@@ -79,13 +80,17 @@ export function registerChatPrefRoutes(app, { requireAuth, friendIdsOf }) {
     const set = {};
     if (typeof req.body.muted === "boolean") set.muted = req.body.muted;
     if (typeof req.body.archived === "boolean") set.archivedAt = req.body.archived ? new Date() : null;
+    if (typeof req.body.spam === "boolean") {
+      set.spam = req.body.spam;
+      if (req.body.spam) set.archivedAt = null; // spam và lưu trữ là hai mục riêng
+    }
     if (typeof req.body.unread === "boolean") {
       set.markedUnread = req.body.unread;
       if (!req.body.unread) await markRead(t.userId, t.kind, t.targetId);
     }
     if (!Object.keys(set).length) return res.status(400).json({ message: "Không có thay đổi nào" });
     const p = await ChatPref.findOneAndUpdate(t, { $set: set }, { upsert: true, new: true }).lean();
-    res.json({ muted: p.muted, archived: !!p.archivedAt, markedUnread: p.markedUnread });
+    res.json({ muted: p.muted, archived: !!p.archivedAt, markedUnread: p.markedUnread, spam: p.spam });
   });
 
   // Xoá đoạn chat: chỉ ẩn với mình (người kia vẫn còn tin nhắn), có tin mới thì đoạn chat hiện lại

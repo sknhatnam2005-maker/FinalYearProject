@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { useT } from "../i18n";
 import { Heart, MessageSquare, Share2, MoreHorizontal, Pencil, Trash2, Check, X, Link2, Send, HelpCircle, CheckCircle2, Flag, Layers, Sparkles, Lightbulb, AlignLeft } from "lucide-react";
 import { C, alpha } from "../constants";
@@ -74,6 +74,7 @@ export default function PostCard({ post, currentUser, onToggleLike, onOpenTopic,
   const [saving, setSaving] = useState(false);
   const [showComments, setShowComments] = useState(defaultShowComments);
   const [commentCount, setCommentCount] = useState(post.commentCount ?? 0);
+  useEffect(() => setCommentCount(post.commentCount ?? 0), [post.commentCount]); // bảng tin tải lại → lấy số mới
   const [shareOpen, setShareOpen] = useState(false);
   const [copied, setCopied] = useState(false);
 
@@ -383,6 +384,7 @@ export default function PostCard({ post, currentUser, onToggleLike, onOpenTopic,
             postOwnerId={author._id || author.id}
             currentUser={currentUser}
             onCountChange={(delta) => setCommentCount((n) => n + delta)}
+            onLoaded={setCommentCount}
             isQuestion={isQuestion}
             subject={post.subject}
             acceptedId={acceptedId}

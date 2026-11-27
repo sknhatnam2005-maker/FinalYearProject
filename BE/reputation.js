@@ -19,7 +19,7 @@ const AUTHOR_PUBLIC = "name handle avatarColor avatarUrl role";
 // Gom điểm theo (người trả lời, môn) cho các bình luận khớp commentMatch, có thể lọc thêm theo môn
 function aggregateRows(commentMatch = {}, subject = null) {
   return Comment.aggregate([
-    { $match: { ...commentMatch, "moderation.status": { $nin: HIDDEN_STATUSES } } },
+    { $match: { ...commentMatch, parentId: null, "moderation.status": { $nin: HIDDEN_STATUSES } } },
     {
       $lookup: {
         from: "posts",

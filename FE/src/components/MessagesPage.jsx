@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useLayoutEffect } from "react";
-import { Send, Search, ArrowLeft, Loader2, MessageCircle, RotateCw, UsersRound, Info, Phone, Video, MoreHorizontal, BellOff, Archive } from "lucide-react";
+import { Send, Search, ArrowLeft, Loader2, MessageCircle, RotateCw, UsersRound, Info, Phone, Video, MoreHorizontal, BellOff } from "lucide-react";
 import { C, alpha } from "../constants";
 import { api } from "../api";
 import Avatar from "./Avatar";
@@ -72,7 +72,7 @@ export default function MessagesPage({ currentUser, initialPerson, onUnreadChang
   const [creatingGroup, setCreatingGroup] = useState(false);
   const [showGroupInfo, setShowGroupInfo] = useState(false);
   const [menu, setMenu] = useState(null); // { anchor, conv, showCalls } — menu ⋯ của một đoạn chat
-  const [showArchived, setShowArchived] = useState(false);
+  const [folder, setFolder] = useState("inbox"); // inbox | archived | spam
 
   const [query, setQuery] = useState("");
   const [results, setResults] = useState([]);
@@ -362,11 +362,13 @@ export default function MessagesPage({ currentUser, initialPerson, onUnreadChang
       unmute: [{ muted: false }, { muted: false }],
       archive: [{ archived: true }, { archived: true }],
       unarchive: [{ archived: false }, { archived: false }],
+      spam: [{ spam: true }, { spam: true, archived: false }],
+      unspam: [{ spam: false }, { spam: false }],
     }[action];
     if (action === "delete") setConversations((cs) => cs.filter((c) => targetOf(c)._id !== target._id));
     else patchConv(target._id, prefs[1]);
     // Đánh dấu chưa đọc / lưu trữ / xoá đoạn đang mở → đóng lại (để khung chat đang mở không tự đánh dấu đã đọc)
-    if (isOpen && ["unread", "archive", "delete"].includes(action)) setSelected(null);
+    if (isOpen && ["unread", "archive", "spam", "delete"].includes(action)) setSelected(null);
     try {
       if (action === "delete") await api.deleteChat(kind, target._id);
       else await api.setChatPrefs(kind, target._id, prefs[0]);
@@ -384,10 +386,13 @@ export default function MessagesPage({ currentUser, initialPerson, onUnreadChang
 
   // ---------- Render ----------
 
-  const archivedCount = conversations.filter((c) => c.archived).length;
+  // Mỗi đoạn chat thuộc đúng một mục: Spam > Lưu trữ > Đoạn chat
+  const folderOf = (c) => (c.spam ? "spam" : c.archived ? "archived" : "inbox");
+  const folderCount = (key) => conversations.filter((c) => folderOf(c) === key).length;
+  const folderUnread = (key) => conversations.some((c) => folderOf(c) === key && (c.unread > 0 || c.markedUnread));
   const listItems = query.trim()
     ? results.map((u) => ({ user: u }))
-    : conversations.filter((c) => !!c.archived === showArchived);
+    : conversations.filter((c) => folderOf(c) === folder);
   const selectedConv = selected && conversations.find((c) => targetOf(c)._id === selected._id);
   // Trạng thái trực tuyến của những người đang hiện (nhóm thì không có)
   const presence = usePresence([...listItems.map((i) => !i.group && i.user?._id), !selected?.isGroup && selected?._id]);
@@ -428,19 +433,42 @@ export default function MessagesPage({ currentUser, initialPerson, onUnreadChang
             />
             {searching && <Loader2 size={14} className="animate-spin" color={C.mute} />}
           </div>
-          {!query.trim() && (showArchived || archivedCount > 0) && (
-            <button
-              onClick={() => setShowArchived((v) => !v)}
-              className="flex items-center gap-1.5 text-xs font-semibold hover:opacity-70"
-              style={{ ...font, color: C.ink2 }}
-            >
-              {showArchived ? <ArrowLeft size={14} /> : <Archive size={14} />}
-              {showArchived ? t("Quay lại đoạn chat") : t("Đoạn chat đã lưu trữ ({n})", { n: archivedCount })}
-            </button>
+          {!query.trim() && (
+            <div className="flex gap-1" role="tablist">
+              {[
+                ["inbox", t("Đoạn chat")],
+                ["archived", t("Lưu trữ")],
+                ["spam", t("Spam")],
+              ].map(([key, label]) => {
+                const active = folder === key;
+                const n = key === "inbox" ? 0 : folderCount(key);
+                return (
+                  <button
+                    key={key}
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => setFolder(key)}
+                    className="relative text-xs font-semibold px-2.5 py-1 rounded-full hover:opacity-80"
+                    style={{ ...font, background: active ? C.ink : "transparent", color: active ? C.paper : C.ink2 }}
+                  >
+                    {label}
+                    {n > 0 && <span style={{ opacity: 0.7 }}> {n}</span>}
+                    {!active && key === "archived" && folderUnread(key) && (
+                      <span className="absolute top-0.5 right-0.5 w-1.5 h-1.5 rounded-full" style={{ background: C.coral }} />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          {!query.trim() && folder === "spam" && (
+            <div className="text-[11px] leading-snug" style={{ ...font, color: C.mute }}>
+              {t("Đoạn chat trong Spam không báo tin mới và không quay lại danh sách chính khi có tin nhắn.")}
+            </div>
           )}
         </div>
 
-        {!query.trim() && !showArchived && <OnlineFriendsStrip onOpen={openChat} />}
+        {!query.trim() && folder === "inbox" && <OnlineFriendsStrip onOpen={openChat} />}
 
         <div className="flex-1 overflow-y-auto">
           {listLoading && !query ? (
@@ -523,9 +551,11 @@ export default function MessagesPage({ currentUser, initialPerson, onUnreadChang
             <div className="px-4 py-8 text-center text-sm" style={{ ...font, color: C.mute }}>
               {query.trim()
                 ? searching ? t("Đang tìm...") : t("Không tìm thấy người dùng nào.")
-                : showArchived
+                : folder === "archived"
                   ? t("Không có đoạn chat nào được lưu trữ.")
-                  : t("Chưa có cuộc trò chuyện nào. Tìm một người ở ô phía trên hoặc bấm Tạo nhóm để bắt đầu.")}
+                  : folder === "spam"
+                    ? t("Không có đoạn chat nào trong Spam.")
+                    : t("Chưa có cuộc trò chuyện nào. Tìm một người ở ô phía trên hoặc bấm Tạo nhóm để bắt đầu.")}
             </div>
           )}
         </div>
