@@ -32,7 +32,8 @@ import { registerBookmarkRoutes, backfillBookmarkSubjects, keepNotesOfDeletedPos
 import { registerSearchRoutes, backfillPostSearch } from "./search.js";
 import { parsePoll, registerPollRoutes } from "./polls.js";
 import ChatGroup from "./models/ChatGroup.js";
-import { registerChatGroupRoutes, groupConversations, groupUnreadCount } from "./chatGroups.js";
+import { registerChatGroupRoutes, groupConversations } from "./chatGroups.js";
+import { registerChatPrefRoutes, prefsOf, applyPrefs, unreadBadgeCount, clearedAtOf, clearMarkedUnread } from "./chatPrefs.js";
 import { registerCallRoutes } from "./calls.js";
 import { registerGroupCallRoutes } from "./groupCalls.js";
 import { registerFocusRoutes } from "./focus.js";
@@ -1196,9 +1197,9 @@ app.get("/api/users/:id/following", async (req, res) => {
 
 const USER_PUBLIC = "name handle avatarColor avatarUrl role";
 
-// Danh sách hội thoại: tin nhắn mới nhất + số tin chưa đọc với từng người
-app.get("/api/conversations", requireAuth, async (req, res) => {
-  const me = new mongoose.Types.ObjectId(req.userId);
+// Danh sách hội thoại: tin nhắn mới nhất + số tin chưa đọc với từng người, kèm tuỳ chọn riêng (tắt thông báo, lưu trữ…)
+async function listConversations(userId) {
+  const me = new mongoose.Types.ObjectId(userId);
   const rows = await Message.aggregate([
     { $match: { groupId: null, $or: [{ senderId: me }, { receiverId: me }] } },
     { $sort: { createdAt: -1 } },
@@ -1226,19 +1227,26 @@ app.get("/api/conversations", requireAuth, async (req, res) => {
     .map((r) => ({
       user: byId[r._id.toString()],
       lastMessage: r.lastMessage || mediaLabel(r.lastMedia && { kind: r.lastMedia }),
-      lastFromMe: r.lastSenderId.toString() === req.userId,
+      lastFromMe: r.lastSenderId.toString() === userId,
       lastAt: r.lastAt,
       unread: r.unread,
     }));
   // Gộp hội thoại riêng và nhóm, mới nhất lên đầu
-  const groups = await groupConversations(req.userId);
-  res.json([...direct, ...groups].sort((a, b) => new Date(b.lastAt) - new Date(a.lastAt)));
+  const groups = await groupConversations(userId);
+  const all = [...direct, ...groups].sort((a, b) => new Date(b.lastAt) - new Date(a.lastAt));
+  return applyPrefs(all, await prefsOf(userId));
+}
+
+app.get("/api/conversations", requireAuth, async (req, res) => {
+  res.json(await listConversations(req.userId));
 });
 
+// Badge trên menu: tổng tin chưa đọc, không tính đoạn chat đã tắt thông báo
 app.get("/api/conversations/unread-count", requireAuth, async (req, res) => {
-  const count = await Message.countDocuments({ receiverId: req.userId, isRead: { $ne: true } });
-  res.json({ count: count + (await groupUnreadCount(req.userId)) });
+  res.json({ count: unreadBadgeCount(await listConversations(req.userId)) });
 });
+
+registerChatPrefRoutes(app, { requireAuth, friendIdsOf });
 
 // Tin nhắn với một người. ?after=<ISO> chỉ lấy tin mới (dùng khi polling),
 // ?before=<ISO> lấy trang cũ hơn. Đồng thời đánh dấu tin của họ gửi mình là đã đọc.
@@ -1255,11 +1263,15 @@ app.get("/api/messages/:otherUserId", requireAuth, async (req, res) => {
   const limit = 30;
   let messages;
   let hasMore = false;
+  // Đã "xoá đoạn chat" → chỉ thấy tin sau lúc xoá
+  const cleared = await clearedAtOf(req.userId, "user", otherUserId);
+  if (cleared) filter.createdAt = { $gt: cleared };
 
   if (req.query.after) {
-    messages = await Message.find({ ...filter, createdAt: { $gt: new Date(req.query.after) } }).sort({ createdAt: 1 });
+    const after = new Date(req.query.after);
+    messages = await Message.find({ ...filter, createdAt: { $gt: cleared && cleared > after ? cleared : after } }).sort({ createdAt: 1 });
   } else {
-    if (req.query.before) filter.createdAt = { $lt: new Date(req.query.before) };
+    if (req.query.before) filter.createdAt = { ...filter.createdAt, $lt: new Date(req.query.before) };
     messages = await Message.find(filter).sort({ createdAt: -1 }).limit(limit + 1);
     hasMore = messages.length > limit;
     messages = messages.slice(0, limit).reverse();
@@ -1269,6 +1281,7 @@ app.get("/api/messages/:otherUserId", requireAuth, async (req, res) => {
     { senderId: otherUserId, receiverId: req.userId, isRead: { $ne: true } },
     { isRead: true }
   );
+  await clearMarkedUnread(req.userId, "user", otherUserId);
   // ?reactedAfter=<ISO>: tin (cũ) vừa được thả / gỡ cảm xúc từ lần poll trước
   const reacted = req.query.reactedAfter
     ? await Message.find({ $or: filter.$or, reactedAt: { $gt: new Date(req.query.reactedAfter) } }).select("reactions")

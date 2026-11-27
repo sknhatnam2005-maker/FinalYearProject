@@ -911,6 +911,7 @@ export default function GocHoc() {
             currentUserId={currentUser.id}
             onViewPerson={openPerson}
             onOpenTag={openTag}
+            onMessage={openMessages}
           />
         </aside>
         )}

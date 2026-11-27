@@ -4,6 +4,7 @@ import Message from "./models/Message.js";
 import User from "./models/User.js";
 import { parseMedia, mediaLabel } from "./media.js";
 import { findProfanity, profanityMessage, maskProfanity } from "./profanity.js";
+import { clearedAtOf, clearMarkedUnread } from "./chatPrefs.js";
 
 // Nhóm chat: mọi thành viên đều đổi tên / thêm người được; trưởng nhóm (người tạo) mới mời người khác ra.
 // Trưởng nhóm rời nhóm thì quyền chuyển cho thành viên vào sớm nhất; nhóm hết người thì bị xoá.
@@ -76,21 +77,6 @@ export async function groupConversations(userId) {
       };
     })
   );
-}
-
-export async function groupUnreadCount(userId) {
-  const groups = await ChatGroup.find({ memberIds: userId }).select("lastRead");
-  const counts = await Promise.all(
-    groups.map((g) =>
-      Message.countDocuments({
-        groupId: g._id,
-        createdAt: { $gt: g.lastRead.get(String(userId)) || new Date(0) },
-        senderId: { $ne: userId },
-        system: { $ne: true },
-      })
-    )
-  );
-  return counts.reduce((a, b) => a + b, 0);
 }
 
 export function registerChatGroupRoutes(app, { requireAuth, friendIdsOf }) {
@@ -233,19 +219,23 @@ export function registerChatGroupRoutes(app, { requireAuth, friendIdsOf }) {
     const group = await loadGroup(req, res);
     if (!group) return;
     const filter = { groupId: group._id };
+    const cleared = await clearedAtOf(req.userId, "group", group._id); // đã "xoá đoạn chat" → chỉ thấy tin sau lúc xoá
+    if (cleared) filter.createdAt = { $gt: cleared };
     let messages;
     let hasMore = false;
     if (req.query.after) {
-      messages = await Message.find({ ...filter, createdAt: { $gt: new Date(req.query.after) } })
+      const after = new Date(req.query.after);
+      messages = await Message.find({ ...filter, createdAt: { $gt: cleared && cleared > after ? cleared : after } })
         .sort({ createdAt: 1 })
         .populate("senderId", USER_PUBLIC);
     } else {
-      if (req.query.before) filter.createdAt = { $lt: new Date(req.query.before) };
+      if (req.query.before) filter.createdAt = { ...filter.createdAt, $lt: new Date(req.query.before) };
       messages = await Message.find(filter).sort({ createdAt: -1 }).limit(PAGE + 1).populate("senderId", USER_PUBLIC);
       hasMore = messages.length > PAGE;
       messages = messages.slice(0, PAGE).reverse();
     }
     await ChatGroup.updateOne({ _id: group._id }, { $set: { [`lastRead.${req.userId}`]: new Date() } });
+    await clearMarkedUnread(req.userId, "group", group._id);
     const reacted = req.query.reactedAfter
       ? await Message.find({ groupId: group._id, reactedAt: { $gt: new Date(req.query.reactedAfter) } }).select("reactions")
       : [];

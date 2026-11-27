@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useLayoutEffect } from "react";
-import { Send, Search, ArrowLeft, Loader2, MessageCircle, RotateCw, UsersRound, Info, Phone, Video } from "lucide-react";
+import { Send, Search, ArrowLeft, Loader2, MessageCircle, RotateCw, UsersRound, Info, Phone, Video, MoreHorizontal, BellOff, Archive } from "lucide-react";
 import { C, alpha } from "../constants";
 import { api } from "../api";
 import Avatar from "./Avatar";
@@ -10,6 +10,8 @@ import { ReactionButton, ReactionSummary, myReaction, toggleReactionLocal } from
 import { RichText } from "./Markup";
 import { useT, translate } from "../i18n";
 import { usePresence, WithPresence, PRESENCE, lastActiveText } from "./Presence";
+import ChatMenu from "./ChatMenu";
+import { OnlineFriendsStrip } from "./OnlineFriends";
 import { MediaTools, MediaPreview, MediaView, useMediaAttachment, mediaPayload, insertAtCursor } from "./MediaPicker";
 
 const LIST_POLL_MS = 5000;
@@ -69,6 +71,8 @@ export default function MessagesPage({ currentUser, initialPerson, onUnreadChang
   const [groupCall, setGroupCall] = useState(null); // cuộc gọi đang diễn ra trong nhóm đang mở
   const [creatingGroup, setCreatingGroup] = useState(false);
   const [showGroupInfo, setShowGroupInfo] = useState(false);
+  const [menu, setMenu] = useState(null); // { anchor, conv, showCalls } — menu ⋯ của một đoạn chat
+  const [showArchived, setShowArchived] = useState(false);
 
   const [query, setQuery] = useState("");
   const [results, setResults] = useState([]);
@@ -163,7 +167,7 @@ export default function MessagesPage({ currentUser, initialPerson, onUnreadChang
         setMessages(messages);
         setHasMore(hasMore);
         // Server vừa đánh dấu đã đọc → cập nhật badge và danh sách
-        setConversations((cs) => cs.map((c) => (targetOf(c)._id === selected._id ? { ...c, unread: 0 } : c)));
+        setConversations((cs) => cs.map((c) => (targetOf(c)._id === selected._id ? { ...c, unread: 0, markedUnread: false } : c)));
         onUnreadChange?.();
       })
       .catch(() => {})
@@ -337,11 +341,54 @@ export default function MessagesPage({ currentUser, initialPerson, onUnreadChang
     onUnreadChange?.();
   };
 
+  // ---------- Menu đoạn chat (đánh dấu chưa đọc, tắt thông báo, gọi, lưu trữ, xoá) ----------
+
+  const patchConv = (id, patch) => setConversations((cs) => cs.map((c) => (targetOf(c)._id === id ? { ...c, ...patch } : c)));
+
+  const chatAction = async (conv, action) => {
+    const target = targetOf(conv);
+    const kind = target.isGroup ? "group" : "user";
+    const isOpen = selected?._id === target._id;
+    if (action === "audio" || action === "video") {
+      return target.isGroup ? startGroupCall(isOpen ? selected : normalizeGroup(target), action) : startCall(target, action);
+    }
+    if (action === "delete" && !window.confirm(t("Xoá đoạn chat với {name}? Tin nhắn chỉ bị xoá ở phía bạn, người kia vẫn còn.", { name: target.name }))) return;
+
+    const before = conversations;
+    const prefs = {
+      read: [{ unread: false }, { unread: 0, markedUnread: false }],
+      unread: [{ unread: true }, { markedUnread: true }],
+      mute: [{ muted: true }, { muted: true }],
+      unmute: [{ muted: false }, { muted: false }],
+      archive: [{ archived: true }, { archived: true }],
+      unarchive: [{ archived: false }, { archived: false }],
+    }[action];
+    if (action === "delete") setConversations((cs) => cs.filter((c) => targetOf(c)._id !== target._id));
+    else patchConv(target._id, prefs[1]);
+    // Đánh dấu chưa đọc / lưu trữ / xoá đoạn đang mở → đóng lại (để khung chat đang mở không tự đánh dấu đã đọc)
+    if (isOpen && ["unread", "archive", "delete"].includes(action)) setSelected(null);
+    try {
+      if (action === "delete") await api.deleteChat(kind, target._id);
+      else await api.setChatPrefs(kind, target._id, prefs[0]);
+      onUnreadChange?.();
+    } catch (err) {
+      setConversations(before);
+      window.alert(err.message);
+    }
+  };
+
+  const openMenu = (e, conv, showCalls = true) => {
+    e.stopPropagation();
+    setMenu({ anchor: e.currentTarget, conv, showCalls });
+  };
+
   // ---------- Render ----------
 
+  const archivedCount = conversations.filter((c) => c.archived).length;
   const listItems = query.trim()
     ? results.map((u) => ({ user: u }))
-    : conversations;
+    : conversations.filter((c) => !!c.archived === showArchived);
+  const selectedConv = selected && conversations.find((c) => targetOf(c)._id === selected._id);
   // Trạng thái trực tuyến của những người đang hiện (nhóm thì không có)
   const presence = usePresence([...listItems.map((i) => !i.group && i.user?._id), !selected?.isGroup && selected?._id]);
   const selectedPresence = selected && !selected.isGroup ? presence[String(selected._id)] : null;
@@ -381,7 +428,19 @@ export default function MessagesPage({ currentUser, initialPerson, onUnreadChang
             />
             {searching && <Loader2 size={14} className="animate-spin" color={C.mute} />}
           </div>
+          {!query.trim() && (showArchived || archivedCount > 0) && (
+            <button
+              onClick={() => setShowArchived((v) => !v)}
+              className="flex items-center gap-1.5 text-xs font-semibold hover:opacity-70"
+              style={{ ...font, color: C.ink2 }}
+            >
+              {showArchived ? <ArrowLeft size={14} /> : <Archive size={14} />}
+              {showArchived ? t("Quay lại đoạn chat") : t("Đoạn chat đã lưu trữ ({n})", { n: archivedCount })}
+            </button>
+          )}
         </div>
+
+        {!query.trim() && !showArchived && <OnlineFriendsStrip onOpen={openChat} />}
 
         <div className="flex-1 overflow-y-auto">
           {listLoading && !query ? (
@@ -390,14 +449,28 @@ export default function MessagesPage({ currentUser, initialPerson, onUnreadChang
             </div>
           ) : listItems.length ? (
             listItems.map((item) => {
-              const { lastMessage, lastFromMe, lastAt, unread } = item;
+              const { lastMessage, lastFromMe, lastAt, unread, muted, markedUnread } = item;
               const target = targetOf(item);
               const isActive = selected?._id === target._id;
+              const bold = unread > 0 || markedUnread;
+              const inList = lastAt !== undefined; // kết quả tìm kiếm chưa có đoạn chat → không có menu
               return (
-                <button
+                <div
                   key={target._id}
+                  role="button"
+                  tabIndex={0}
                   onClick={() => openChat(target)}
-                  className="w-full flex items-center gap-3 px-4 py-3 text-left hover:brightness-95"
+                  onKeyDown={(e) => {
+                    if (e.target !== e.currentTarget || (e.key !== "Enter" && e.key !== " ")) return;
+                    e.preventDefault();
+                    openChat(target);
+                  }}
+                  onContextMenu={(e) => {
+                    if (!inList) return;
+                    e.preventDefault();
+                    openMenu(e, item);
+                  }}
+                  className="group/row relative w-full flex items-center gap-3 px-4 py-3 text-left cursor-pointer hover:brightness-95 outline-none focus-visible:brightness-95"
                   style={{ background: isActive ? C.highlight : C.card }}
                 >
                   {target.isGroup ? (
@@ -409,34 +482,50 @@ export default function MessagesPage({ currentUser, initialPerson, onUnreadChang
                   )}
                   <div className="flex-1 min-w-0">
                     <div className="flex items-baseline justify-between gap-2">
-                      <span className={`text-sm truncate ${unread ? "font-bold" : "font-semibold"}`} style={{ ...font, color: C.ink }}>
-                        {target.name}
+                      <span className={`text-sm flex items-center gap-1 min-w-0 ${bold ? "font-bold" : "font-semibold"}`} style={{ ...font, color: C.ink }}>
+                        <span className="truncate">{target.name}</span>
+                        {muted && <BellOff size={12} className="shrink-0" style={{ color: C.mute }} aria-label={t("Đã tắt thông báo")} />}
                       </span>
                       {lastAt && (
-                        <span className="text-[11px] shrink-0" style={{ color: unread ? C.coral : C.mute, fontFamily: "'IBM Plex Mono', monospace" }}>
+                        <span className={`text-[11px] shrink-0 ${inList ? "sm:group-hover/row:invisible" : ""}`} style={{ color: bold && !muted ? C.coral : C.mute, fontFamily: "'IBM Plex Mono', monospace" }}>
                           {formatListTime(lastAt)}
                         </span>
                       )}
                     </div>
                     <div className="flex items-center gap-2">
-                      <span className={`text-xs truncate flex-1 ${unread ? "font-semibold" : ""}`} style={{ ...font, color: unread ? C.ink2 : C.mute }}>
+                      <span className={`text-xs truncate flex-1 ${bold ? "font-semibold" : ""}`} style={{ ...font, color: bold ? C.ink2 : C.mute }}>
                         {lastMessage !== undefined ? `${lastFromMe ? t("Bạn: ") : ""}${lastMessage}` : `@${target.handle}`}
                       </span>
-                      {unread > 0 && (
-                        <span className="min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-semibold flex items-center justify-center" style={{ background: C.coral, color: "#fff" }}>
+                      {unread > 0 ? (
+                        <span className="min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-semibold flex items-center justify-center" style={{ background: muted ? C.mute : C.coral, color: "#fff" }}>
                           {unread > 9 ? "9+" : unread}
                         </span>
+                      ) : (
+                        markedUnread && <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: muted ? C.mute : C.coral }} title={t("Chưa đọc")} />
                       )}
                     </div>
                   </div>
-                </button>
+                  {inList && (
+                    <button
+                      onClick={(e) => openMenu(e, item)}
+                      className="absolute right-3 top-2 p-1.5 rounded-full sm:opacity-0 sm:group-hover/row:opacity-100 focus:opacity-100 hover:brightness-95"
+                      style={{ background: C.paper, color: C.ink2, border: `1px solid ${C.line}` }}
+                      title={t("Tuỳ chọn")}
+                      aria-label={t("Tuỳ chọn")}
+                    >
+                      <MoreHorizontal size={15} />
+                    </button>
+                  )}
+                </div>
               );
             })
           ) : (
             <div className="px-4 py-8 text-center text-sm" style={{ ...font, color: C.mute }}>
               {query.trim()
                 ? searching ? t("Đang tìm...") : t("Không tìm thấy người dùng nào.")
-                : t("Chưa có cuộc trò chuyện nào. Tìm một người ở ô phía trên hoặc bấm Tạo nhóm để bắt đầu.")}
+                : showArchived
+                  ? t("Không có đoạn chat nào được lưu trữ.")
+                  : t("Chưa có cuộc trò chuyện nào. Tìm một người ở ô phía trên hoặc bấm Tạo nhóm để bắt đầu.")}
             </div>
           )}
         </div>
@@ -494,6 +583,11 @@ export default function MessagesPage({ currentUser, initialPerson, onUnreadChang
               {selected.isGroup && (
                 <button onClick={() => setShowGroupInfo(true)} className="p-2 rounded-full hover:bg-black/5" style={{ color: C.ink2 }} title={t("Thông tin nhóm")}>
                   <Info size={18} />
+                </button>
+              )}
+              {selectedConv && (
+                <button onClick={(e) => openMenu(e, selectedConv, false)} className="p-2 rounded-full hover:bg-black/5" style={{ color: C.ink2 }} title={t("Tuỳ chọn")}>
+                  <MoreHorizontal size={19} />
                 </button>
               )}
             </div>
@@ -667,6 +761,16 @@ export default function MessagesPage({ currentUser, initialPerson, onUnreadChang
           </>
         )}
       </div>
+      {menu && (
+        <ChatMenu
+          anchor={menu.anchor}
+          conv={conversations.find((c) => targetOf(c)._id === targetOf(menu.conv)._id) || menu.conv}
+          showCalls={menu.showCalls}
+          inCall={inCall}
+          onClose={() => setMenu(null)}
+          onAction={(action) => chatAction(menu.conv, action)}
+        />
+      )}
       {creatingGroup && <CreateGroupModal onClose={() => setCreatingGroup(false)} onCreated={onGroupCreated} />}
       {showGroupInfo && selected?.isGroup && (
         <GroupInfoModal

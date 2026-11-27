@@ -4,6 +4,7 @@ import { C, DEFAULT_AVATAR_COLOR } from "../constants";
 import { api } from "../api";
 import Avatar from "./Avatar";
 import SectionLabel from "./SectionLabel";
+import { OnlineFriendsList } from "./OnlineFriends";
 import FriendButton from "./FriendButton";
 import { useT } from "../i18n";
 
@@ -93,7 +94,7 @@ function TrendingTags({ onOpenTag }) {
   );
 }
 
-export default function RightSidebar({ currentUserId, onViewPerson, onOpenTag }) {
+export default function RightSidebar({ currentUserId, onViewPerson, onOpenTag, onMessage }) {
   const t = useT();
   const [requests, setRequests] = useState([]);
   const [suggestions, setSuggestions] = useState([]);
@@ -126,6 +127,8 @@ export default function RightSidebar({ currentUserId, onViewPerson, onOpenTag })
 
   return (
     <div className="space-y-5">
+      {onMessage && <OnlineFriendsList onMessage={onMessage} />}
+
       <TrendingTags onOpenTag={onOpenTag} />
 
       {requests.length > 0 && (

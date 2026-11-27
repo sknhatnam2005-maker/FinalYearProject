@@ -115,6 +115,10 @@ export const api = {
 
   getConversations: () => request("/conversations"),
   getUnreadMessageCount: () => request("/conversations/unread-count"),
+  // kind: "user" | "group"; prefs: { muted?, archived?, unread? }
+  setChatPrefs: (kind, id, prefs) => request(`/conversations/${kind}/${id}/prefs`, { method: "PUT", body: JSON.stringify(prefs) }),
+  deleteChat: (kind, id) => request(`/conversations/${kind}/${id}`, { method: "DELETE" }),
+  getOnlineFriends: () => request("/friends/online"),
   getMessages: (otherUserId, { before, after, reactedAfter } = {}) => {
     const qs = new URLSearchParams({ ...(before && { before }), ...(after && { after }), ...(reactedAfter && { reactedAfter }) }).toString();
     return request(`/messages/${otherUserId}${qs ? `?${qs}` : ""}`);

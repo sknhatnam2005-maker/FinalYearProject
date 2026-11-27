@@ -8,7 +8,7 @@ import User from "./models/User.js";
 //   (kèm lần hoạt động cuối, trừ khi người đó chọn ẩn).
 
 export const PRESENCE = ["active", "idle", "busy", "inactive"];
-const ONLINE_MS = 150 * 1000; // FE gửi nhịp 60 giây/lần → lỡ 1 nhịp vẫn coi là còn online
+export const ONLINE_MS = 150 * 1000; // FE gửi nhịp 60 giây/lần → lỡ 1 nhịp vẫn coi là còn online
 const MAX_IDS = 100;
 
 export function effectivePresence(user, now = Date.now()) {
