@@ -9,12 +9,13 @@ import SubjectTag from "./SubjectTag";
 import { MediaView } from "./MediaPicker";
 import { REPORT_REASONS, reasonLabel } from "./ReportDialog";
 
+import { translate } from "../i18n";
 const font = { fontFamily: "'Inter', sans-serif" };
 const mono = { fontFamily: "'IBM Plex Mono', monospace" };
 
 const TABS = [
-  { key: "pending", label: "Chờ xử lý" },
-  { key: "closed", label: "Đã xử lý" },
+  { key: "pending", label: translate("Chờ xử lý") },
+  { key: "closed", label: translate("Đã xử lý") },
 ];
 
 function Chip({ color, children }) {
@@ -46,10 +47,10 @@ function CaseCard({ item, closed, onOpenPerson, onDone }) {
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const status = target?.moderation?.status;
-  const kind = targetType === "post" ? "Bài viết" : "Bình luận";
+  const kind = targetType === "post" ? translate("Bài viết") : translate("Bình luận");
 
   const act = async (action) => {
-    if (action === "remove" && !window.confirm(`Gỡ ${kind.toLowerCase()} này? Tác giả sẽ nhận thông báo kèm lý do.`)) return;
+    if (action === "remove" && !window.confirm(translate("Gỡ {v} này? Tác giả sẽ nhận thông báo kèm lý do.", { v: kind.toLowerCase() }))) return;
     setBusy(action);
     setError("");
     try {
@@ -67,13 +68,13 @@ function CaseCard({ item, closed, onOpenPerson, onDone }) {
     <div className="rounded-2xl p-5 space-y-3" style={{ background: C.card, border: `1px solid ${C.line}` }}>
       <div className="flex flex-wrap items-center gap-1.5">
         <Chip color={C.ink2}>{kind}</Chip>
-        <Chip color={C.coral}>{item.count} báo cáo</Chip>
+        <Chip color={C.coral}>{item.count} {translate("báo cáo")}</Chip>
         {Object.entries(item.reasonCounts).map(([r, n]) => (
           <Chip key={r} color={C.mustard}>{reasonLabel(r)}{n > 1 && ` ×${n}`}</Chip>
         ))}
-        {status === "hidden" && <Chip color={C.coral}><EyeOff size={11} /> Đang tạm ẩn</Chip>}
-        {closed && status === "removed" && <Chip color={C.coral}><Trash2 size={11} /> Đã gỡ</Chip>}
-        {closed && status === "kept" && <Chip color={C.green}><ShieldCheck size={11} /> Giữ lại</Chip>}
+        {status === "hidden" && <Chip color={C.coral}><EyeOff size={11} /> {translate("Đang tạm ẩn")}</Chip>}
+        {closed && status === "removed" && <Chip color={C.coral}><Trash2 size={11} /> {translate("Đã gỡ")}</Chip>}
+        {closed && status === "kept" && <Chip color={C.green}><ShieldCheck size={11} /> {translate("Giữ lại")}</Chip>}
         <span className="ml-auto text-[11px]" style={{ ...mono, color: C.mute }}>{timeAgo(closed ? item.resolvedAt : item.lastAt)}</span>
       </div>
 
@@ -98,25 +99,25 @@ function CaseCard({ item, closed, onOpenPerson, onDone }) {
           )}
           {item.post && (
             <div className="text-xs pt-2" style={{ ...font, color: C.mute, borderTop: `1px dashed ${C.line}` }}>
-              Trong bài của <b style={{ color: C.ink2 }}>{item.post.authorId?.name}</b>: “{item.post.content.slice(0, 120)}{item.post.content.length > 120 ? "…" : ""}”
+              {translate("Trong bài của")} <b style={{ color: C.ink2 }}>{item.post.authorId?.name}</b>: “{item.post.content.slice(0, 120)}{item.post.content.length > 120 ? "…" : ""}”
             </div>
           )}
         </div>
       ) : (
         <div className="rounded-xl p-3.5 text-sm" style={{ ...font, background: C.paper, color: C.mute }}>
-          Nội dung đã bị tác giả xoá.
+          {translate("Nội dung đã bị tác giả xoá.")}
         </div>
       )}
 
       <div>
         <button onClick={() => setShowReports((v) => !v)} className="flex items-center gap-1 text-xs font-semibold hover:opacity-70" style={{ ...font, color: C.ink2 }}>
-          {showReports ? <ChevronUp size={14} /> : <ChevronDown size={14} />} Chi tiết {item.reports.length} báo cáo
+          {showReports ? <ChevronUp size={14} /> : <ChevronDown size={14} />} {translate("Chi tiết")} {item.reports.length} {translate("báo cáo")}
         </button>
         {showReports && (
           <div className="mt-2 space-y-1.5">
             {item.reports.map((r, i) => (
               <div key={i} className="text-xs flex gap-2" style={{ ...font, color: C.ink2 }}>
-                <span className="font-semibold shrink-0">{r.reporter?.name || "Người dùng"}</span>
+                <span className="font-semibold shrink-0">{r.reporter?.name || translate("Người dùng")}</span>
                 <span className="min-w-0">
                   <span style={{ color: C.mustard }}>{reasonLabel(r.reason)}</span>
                   {r.note && <> — “{r.note}”</>}
@@ -130,8 +131,8 @@ function CaseCard({ item, closed, onOpenPerson, onDone }) {
 
       {closed && (
         <div className="text-xs" style={{ ...font, color: C.mute }}>
-          Xử lý bởi <b style={{ color: C.ink2 }}>{item.resolvedBy?.name || "?"}</b>
-          {item.moderatorNote && <> · Ghi chú: “{item.moderatorNote}”</>}
+          {translate("Xử lý bởi")} <b style={{ color: C.ink2 }}>{item.resolvedBy?.name || "?"}</b>
+          {item.moderatorNote && <> {translate("· Ghi chú: “")}{item.moderatorNote}”</>}
         </div>
       )}
 
@@ -153,7 +154,7 @@ function CaseCard({ item, closed, onOpenPerson, onDone }) {
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
                 maxLength={500}
-                placeholder="Ghi chú gửi tác giả (không bắt buộc)"
+                placeholder={translate("Ghi chú gửi tác giả (không bắt buộc)")}
                 className="flex-1 min-w-0 px-3 py-2 rounded-xl text-sm outline-none"
                 style={{ ...font, background: C.paper, border: `1px solid ${C.line}`, color: C.ink }}
               />
@@ -163,20 +164,20 @@ function CaseCard({ item, closed, onOpenPerson, onDone }) {
             {closed ? (
               status === "removed" ? (
                 <button onClick={() => act("keep")} disabled={!!busy} className={btn} style={{ ...font, color: C.ink, border: `1px solid ${C.line}` }}>
-                  {busy ? <Loader2 size={14} className="animate-spin" /> : <RotateCcw size={14} />} Khôi phục
+                  {busy ? <Loader2 size={14} className="animate-spin" /> : <RotateCcw size={14} />} {translate("Khôi phục")}
                 </button>
               ) : (
                 <button onClick={() => act("remove")} disabled={!!busy} className={btn} style={{ ...font, background: C.coral, color: "#fff" }}>
-                  {busy ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />} Gỡ nội dung
+                  {busy ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />} {translate("Gỡ nội dung")}
                 </button>
               )
             ) : (
               <>
                 <button onClick={() => act("keep")} disabled={!!busy} className={btn} style={{ ...font, color: C.greenDeep, border: `1px solid ${alpha(C.green, "66")}` }}>
-                  {busy === "keep" ? <Loader2 size={14} className="animate-spin" /> : <ShieldCheck size={14} />} Không vi phạm, giữ lại
+                  {busy === "keep" ? <Loader2 size={14} className="animate-spin" /> : <ShieldCheck size={14} />} {translate("Không vi phạm, giữ lại")}
                 </button>
                 <button onClick={() => act("remove")} disabled={!!busy} className={btn} style={{ ...font, background: C.coral, color: "#fff" }}>
-                  {busy === "remove" ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />} Gỡ nội dung
+                  {busy === "remove" ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />} {translate("Gỡ nội dung")}
                 </button>
               </>
             )}
@@ -186,7 +187,7 @@ function CaseCard({ item, closed, onOpenPerson, onDone }) {
       {!target && !closed && (
         <div className="flex justify-end">
           <button onClick={() => act("keep")} disabled={!!busy} className={btn} style={{ ...font, color: C.ink, border: `1px solid ${C.line}` }}>
-            {busy && <Loader2 size={14} className="animate-spin" />} Đóng báo cáo
+            {busy && <Loader2 size={14} className="animate-spin" />} {translate("Đóng báo cáo")}
           </button>
         </div>
       )}
@@ -231,10 +232,10 @@ export default function ModerationPage({ onOpenPerson, onCountChange }) {
       <div className="rounded-2xl p-5" style={{ background: C.card, border: `1px solid ${C.line}` }}>
         <div className="flex items-center gap-2 mb-1">
           <ShieldAlert size={20} color={C.coral} />
-          <div className="text-xl" style={{ fontFamily: "'Fraunces', serif", color: C.ink, fontWeight: 700 }}>Kiểm duyệt</div>
+          <div className="text-xl" style={{ fontFamily: "'Fraunces', serif", color: C.ink, fontWeight: 700 }}>{translate("Kiểm duyệt")}</div>
         </div>
         <p className="text-sm" style={{ ...font, color: C.mute }}>
-          Bài viết và bình luận bị cộng đồng báo cáo. Nội dung có từ 3 báo cáo trở lên đã được tạm ẩn. Gỡ nội dung chỉ ẩn khỏi người khác, có thể khôi phục ở mục Đã xử lý.
+          {translate("Bài viết và bình luận bị cộng đồng báo cáo. Nội dung có từ 3 báo cáo trở lên đã được tạm ẩn. Gỡ nội dung chỉ ẩn khỏi người khác, có thể khôi phục ở mục Đã xử lý.")}
         </p>
       </div>
 
@@ -270,8 +271,8 @@ export default function ModerationPage({ onOpenPerson, onCountChange }) {
       ) : (
         <EmptyState
           icon={ShieldCheck}
-          title={tab === "pending" ? "Không có báo cáo nào" : "Chưa xử lý báo cáo nào"}
-          body={tab === "pending" ? "Cộng đồng đang rất văn minh 🎉" : "Các báo cáo đã gỡ / giữ lại sẽ hiện ở đây."}
+          title={tab === "pending" ? translate("Không có báo cáo nào") : translate("Chưa xử lý báo cáo nào")}
+          body={tab === "pending" ? translate("Cộng đồng đang rất văn minh 🎉") : translate("Các báo cáo đã gỡ / giữ lại sẽ hiện ở đây.")}
         />
       )}
     </div>

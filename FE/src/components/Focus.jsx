@@ -2,7 +2,7 @@ import React, { createContext, useContext, useState, useEffect, useCallback, use
 import { Timer, Coffee } from "lucide-react";
 import { C, alpha } from "../constants";
 import { api } from "../api";
-import { translate as tr } from "../i18n";
+import { translate, translate as tr } from "../i18n";
 
 // Đồng hồ Pomodoro dùng chung cả app: sang trang khác vẫn chạy (hiện chip nhỏ ở góc),
 // tải lại trang cũng không mất vì trạng thái được lưu trong localStorage.
@@ -13,8 +13,8 @@ const SETTINGS_KEY = "gochoc_focus_settings";
 const TIMER_KEY = "gochoc_focus_timer";
 
 export const MODES = {
-  focus: { label: "Hẹn giờ", color: C.coral, icon: Timer },
-  short: { label: "Nghỉ ngắn", color: C.green, icon: Coffee },
+  focus: { label: translate("Hẹn giờ"), color: C.coral, icon: Timer },
+  short: { label: translate("Nghỉ ngắn"), color: C.green, icon: Coffee },
 };
 
 export const DEFAULT_SETTINGS = { focus: 25, short: 5, autoStartBreaks: true };
@@ -77,7 +77,7 @@ function chime() {
 function desktopNotify(body) {
   if (typeof Notification === "undefined" || Notification.permission !== "granted" || document.visibilityState === "visible") return;
   try {
-    new Notification("Góc Học · Pomodoro", { body });
+    new Notification(translate("Góc Học · Pomodoro"), { body });
   } catch {
     // một số trình duyệt di động không cho tạo Notification trực tiếp
   }
@@ -278,7 +278,7 @@ export function FocusMini({ onOpen }) {
         {formatClock(remaining)}
       </span>
       <span className="text-[11px]" style={{ color: C.mute, fontFamily: "'Inter', sans-serif" }}>
-        {tr(timer.status === "paused" ? "Tạm dừng" : mode.label)}
+        {tr(timer.status === "paused" ? translate("Tạm dừng") : mode.label)}
       </span>
     </button>
   );

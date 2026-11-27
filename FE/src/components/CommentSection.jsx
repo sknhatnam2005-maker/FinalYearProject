@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
-import { translate as tt } from "../i18n";
+import { translate, translate as tt } from "../i18n";
 import { Send, Loader2, Trash2, Pencil, CheckCircle2, Flag, ChevronUp, ChevronDown, Layers, Reply, CornerDownRight } from "lucide-react";
 import { C, alpha } from "../constants";
 import { api, timeAgo } from "../api";
@@ -17,9 +17,9 @@ const HIDDEN = ["hidden", "removed"]; // bình luận bị ẩn / gỡ thì khô
 
 // Cách sắp xếp câu trả lời (chỉ bài câu hỏi). Bình luận thường luôn theo thời gian
 const SORTS = [
-  { key: "top", label: "Bình chọn cao", compare: (a, b) => (b.score || 0) - (a.score || 0) || new Date(a.createdAt) - new Date(b.createdAt) },
-  { key: "new", label: "Mới nhất", compare: (a, b) => new Date(b.createdAt) - new Date(a.createdAt) },
-  { key: "old", label: "Cũ nhất", compare: (a, b) => new Date(a.createdAt) - new Date(b.createdAt) },
+  { key: "top", label: translate("Bình chọn cao"), compare: (a, b) => (b.score || 0) - (a.score || 0) || new Date(a.createdAt) - new Date(b.createdAt) },
+  { key: "new", label: translate("Mới nhất"), compare: (a, b) => new Date(b.createdAt) - new Date(a.createdAt) },
+  { key: "old", label: translate("Cũ nhất"), compare: (a, b) => new Date(a.createdAt) - new Date(b.createdAt) },
 ];
 
 // ▲ điểm ▼ kiểu StackOverflow. disabled = câu trả lời của chính mình
@@ -31,7 +31,7 @@ function VoteControl({ score = 0, myVote = 0, disabled, onVote }) {
       <button
         onClick={() => onVote(active ? 0 : value)}
         disabled={disabled}
-        title={tt(disabled ? "Không thể bình chọn câu trả lời của chính mình" : active ? "Bỏ bình chọn" : title)}
+        title={tt(disabled ? translate("Không thể bình chọn câu trả lời của chính mình") : active ? translate("Bỏ bình chọn") : title)}
         className="w-7 h-6 flex items-center justify-center rounded-md hover:opacity-70 disabled:opacity-30 disabled:cursor-not-allowed"
         style={{ color, background: active ? alpha(color, "1a") : "transparent" }}
       >
@@ -41,14 +41,14 @@ function VoteControl({ score = 0, myVote = 0, disabled, onVote }) {
   };
   return (
     <div className="flex flex-col items-center">
-      {arrow(1, ChevronUp, "Câu trả lời hữu ích")}
+      {arrow(1, ChevronUp, translate("Câu trả lời hữu ích"))}
       <span
         className="text-sm font-semibold tabular-nums leading-5"
         style={{ fontFamily: "'IBM Plex Mono', monospace", color: myVote > 0 ? C.green : myVote < 0 ? C.coral : score < 0 ? C.mute : C.ink }}
       >
         {score}
       </span>
-      {arrow(-1, ChevronDown, "Câu trả lời chưa đúng / không hữu ích")}
+      {arrow(-1, ChevronDown, translate("Câu trả lời chưa đúng / không hữu ích"))}
     </div>
   );
 }
@@ -225,10 +225,10 @@ export default function CommentSection({
     const id = target._id;
     const replyCount = target.parentId ? 0 : comments.filter((c) => c.parentId === id).length;
     const question = target.parentId
-      ? "Xóa phản hồi này?"
+      ? translate("Xóa phản hồi này?")
       : replyCount
-        ? (isQuestion ? "Xóa câu trả lời này cùng {n} phản hồi?" : "Xóa bình luận này cùng {n} phản hồi?")
-        : (isQuestion ? "Xóa câu trả lời này?" : "Xóa bình luận này?");
+        ? (isQuestion ? translate("Xóa câu trả lời này cùng {n} phản hồi?") : translate("Xóa bình luận này cùng {n} phản hồi?"))
+        : (isQuestion ? translate("Xóa câu trả lời này?") : translate("Xóa bình luận này?"));
     if (!confirm(tt(question, { n: replyCount }))) return;
     try {
       const { deleted = 1 + replyCount } = await api.deleteComment(id);
@@ -291,7 +291,7 @@ export default function CommentSection({
                     <button
                       onClick={() => accept(c._id)}
                       disabled={accepting}
-                      title={tt(isAccepted ? "Bỏ chọn câu trả lời hay nhất" : "Chọn là câu trả lời hay nhất")}
+                      title={tt(isAccepted ? translate("Bỏ chọn câu trả lời hay nhất") : translate("Chọn là câu trả lời hay nhất"))}
                       className={`hover:scale-110 transition-transform ${isAccepted ? "" : "opacity-40 hover:opacity-100"}`}
                     >
                       <CheckCircle2 size={22} color={isAccepted ? "#fff" : C.green} fill={isAccepted ? C.green : "none"} />
@@ -323,7 +323,7 @@ export default function CommentSection({
                     />
                     <div className="flex items-center gap-3 text-[11px] ml-1" style={{ fontFamily: "'IBM Plex Mono', monospace" }}>
                       <button onClick={saveEdit} disabled={(!editDraft.trim() && !c.media) || savingEdit} className="font-semibold hover:opacity-70 disabled:opacity-40" style={{ color: C.green }}>
-                        {tt(savingEdit ? "Đang lưu..." : "Lưu")}
+                        {tt(savingEdit ? translate("Đang lưu...") : translate("Lưu"))}
                       </button>
                       <button onClick={() => setEditingId(null)} className="hover:opacity-70" style={{ color: C.mute }}>
                         {tt("Huỷ")}
@@ -364,7 +364,7 @@ export default function CommentSection({
                 )}
                 {isAuthor && c.moderation && (
                   <div className="mt-1">
-                    <ModerationNotice moderation={c.moderation} kind={answerStyle ? "câu trả lời" : "bình luận"} compact />
+                    <ModerationNotice moderation={c.moderation} kind={answerStyle ? translate("câu trả lời") : translate("bình luận")} compact />
                   </div>
                 )}
                 {!isEditing && (
@@ -372,7 +372,7 @@ export default function CommentSection({
                   {timeAgo(c.createdAt)}
                   {c.edited && <span>· {tt("đã chỉnh sửa")}</span>}
                   {/* Cảm xúc cho mọi bình luận; câu trả lời có thêm bình chọn ▲▼ ở cột trái */}
-                  <ReactionButton current={myReaction(c.reactions, currentUser.id)} onPick={(e) => react(c, e)} size={13} label="Thích" className="font-semibold" />
+                  <ReactionButton current={myReaction(c.reactions, currentUser.id)} onPick={(e) => react(c, e)} size={13} label={translate("Thích")} className="font-semibold" />
                   <ReactionSummary reactions={c.reactions} userId={currentUser.id} names={names} onPick={(e) => react(c, e)} />                  {!HIDDEN.includes(c.moderation?.status) && (
                     <button onClick={() => startReply(root, c)} className="flex items-center gap-1 font-semibold hover:opacity-70" style={{ color: C.ink2 }}>
                       <Reply size={11} /> {tt("Trả lời")}
@@ -398,7 +398,7 @@ export default function CommentSection({
                       variant="link"
                       size={11}
                       className="sm:opacity-0 sm:group-hover:opacity-100"
-                      prompt={tt(isQuestion ? "Giải thích câu trả lời này cho câu hỏi, chỉ ra điểm đúng / chưa rõ" : "Giải thích bình luận này trong ngữ cảnh bài viết")}
+                      prompt={tt(isQuestion ? translate("Giải thích câu trả lời này cho câu hỏi, chỉ ra điểm đúng / chưa rõ") : translate("Giải thích bình luận này trong ngữ cảnh bài viết"))}
                       context={{ post: postContext(post), comment: { id: c._id, author: author.name, content: c.content } }}
                     >
                       {tt("Hỏi AI")}
@@ -558,7 +558,7 @@ export default function CommentSection({
             onPaste={attachment.onPaste}
             maxLength={1000}
             autoFocus
-            placeholder={tt(isQuestion ? "Viết câu trả lời của bạn..." : "Viết bình luận...")}
+            placeholder={tt(isQuestion ? translate("Viết câu trả lời của bạn...") : translate("Viết bình luận..."))}
             className="flex-1 min-w-0 bg-transparent outline-none text-sm resize-none py-1.5 self-center"
             style={{ color: C.ink, fontFamily: "'Inter', sans-serif", maxHeight: 240 }}
           />

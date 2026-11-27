@@ -1,21 +1,21 @@
 import React from "react";
 import { User, Settings, LogOut, Sun, Moon, Monitor } from "lucide-react";
 import { C } from "../constants";
-import { useT, LanguageToggle } from "../i18n";
+import { translate, useT, LanguageToggle } from "../i18n";
 import { PresenceMenuSection } from "./Presence";
 
 const THEMES = [
-  { key: "light", label: "Sáng", icon: Sun },
-  { key: "dark", label: "Tối", icon: Moon },
-  { key: "system", label: "Hệ thống", icon: Monitor },
+  { key: "light", label: translate("Sáng"), icon: Sun },
+  { key: "dark", label: translate("Tối"), icon: Moon },
+  { key: "system", label: translate("Hệ thống"), icon: Monitor },
 ];
 
 export default function ProfileMenu({ onClose, onViewProfile, onOpenSettings, onLogout, theme, onThemeChange }) {
   const tr = useT();
   const items = [
-    { icon: User, label: "Trang cá nhân", onClick: onViewProfile },
-    { icon: Settings, label: "Cài đặt", onClick: onOpenSettings },
-    { icon: LogOut, label: "Đăng xuất", onClick: onLogout },
+    { icon: User, label: translate("Trang cá nhân"), onClick: onViewProfile },
+    { icon: Settings, label: translate("Cài đặt"), onClick: onOpenSettings },
+    { icon: LogOut, label: translate("Đăng xuất"), onClick: onLogout },
   ];
   return (
     <>

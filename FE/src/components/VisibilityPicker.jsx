@@ -1,12 +1,12 @@
 import React, { useState } from "react";
-import { translate as tt } from "../i18n";
+import { translate, translate as tt } from "../i18n";
 import { Globe, Users, Lock, ChevronDown, Check } from "lucide-react";
 import { C } from "../constants";
 
 export const VISIBILITY = {
-  public: { label: "Công khai", desc: "Mọi người đều xem được", icon: Globe },
-  friends: { label: "Bạn bè", desc: "Chỉ bạn bè của bạn", icon: Users },
-  private: { label: "Chỉ mình tôi", desc: "Không ai khác xem được", icon: Lock },
+  public: { label: translate("Công khai"), desc: translate("Mọi người đều xem được"), icon: Globe },
+  friends: { label: translate("Bạn bè"), desc: translate("Chỉ bạn bè của bạn"), icon: Users },
+  private: { label: translate("Chỉ mình tôi"), desc: translate("Không ai khác xem được"), icon: Lock },
 };
 
 const KEY = "gochoc_last_visibility";

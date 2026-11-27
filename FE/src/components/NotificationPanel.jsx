@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { Heart, MessageSquare, UserPlus, UserCheck, Bell, CheckCheck, CheckCircle2, Radio, ShieldAlert, ShieldCheck, Layers, ListChecks } from "lucide-react";
 import { C, alpha } from "../constants";
-import { useT } from "../i18n";
+import { translate, useT } from "../i18n";
 
 const TYPE_STYLE = {
   like: { icon: Heart, color: C.coral },
@@ -48,8 +48,8 @@ export default function NotificationPanel({ notifications, onClose, onMarkRead, 
           </div>
           <div className="flex gap-1 mt-2">
             {[
-              { key: "all", label: "Tất cả" },
-              { key: "unread", label: "Chưa đọc", count: unreadCount },
+              { key: "all", label: translate("Tất cả") },
+              { key: "unread", label: translate("Chưa đọc"), count: unreadCount },
             ].map((t) => (
               <button
                 key={t.key}

@@ -13,15 +13,16 @@ import { useSaved, ChapterSelect } from "./Saved";
 import { RichText, MarkupTools, MarkupPreview } from "./Markup";
 import { AskAIButton } from "./Assistant";
 
+import { translate } from "../i18n";
 const font = { fontFamily: "'Inter', sans-serif" };
 const mono = { fontFamily: "'IBM Plex Mono', monospace" };
 const serif = { fontFamily: "'Fraunces', serif", color: C.ink };
 
 const TYPES = [
-  { key: "", label: "Tất cả", count: "all" },
-  { key: "notes", label: "Có ghi chú", count: "notes" },
-  { key: "documents", label: "Tài liệu", count: "documents" },
-  { key: "questions", label: "Câu hỏi", count: "questions" },
+  { key: "", label: translate("Tất cả"), count: "all" },
+  { key: "notes", label: translate("Có ghi chú"), count: "notes" },
+  { key: "documents", label: translate("Tài liệu"), count: "documents" },
+  { key: "questions", label: translate("Câu hỏi"), count: "questions" },
 ];
 
 // ---------- Mục lục: môn → chương ----------
@@ -55,7 +56,7 @@ function Toc({ toc, sel, onSelect, onChanged }) {
     onSelect({ subject, chapter: ch._id });
   });
   const remove = (ch, subject) => {
-    if (!window.confirm(`Xoá chương "${ch.name}"? ${ch.count ? `${ch.count} mục trong chương sẽ chuyển về "Chưa xếp chương".` : ""}`)) return;
+    if (!window.confirm(translate("Xoá chương \"{name}\"? {v}", { name: ch.name, v: ch.count ? translate("{count} mục trong chương sẽ chuyển về \"Chưa xếp chương\".", { count: ch.count }) : "" }))) return;
     act(async () => {
       await api.deleteChapter(ch._id);
       if (sel.chapter === ch._id) onSelect({ subject });
@@ -68,7 +69,7 @@ function Toc({ toc, sel, onSelect, onChanged }) {
   return (
     <nav className="rounded-2xl p-2 space-y-0.5 text-sm" style={{ background: C.card, border: `1px solid ${C.line}` }}>
       <button onClick={() => onSelect({})} className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-left" style={row(!sel.subject)}>
-        <NotebookPen size={14} /> <span className="flex-1 font-semibold">Toàn bộ sổ tay</span>
+        <NotebookPen size={14} /> <span className="flex-1 font-semibold">{translate("Toàn bộ sổ tay")}</span>
         <span className="text-[11px] opacity-70" style={mono}>{toc.total}</span>
       </button>
       {toc.subjects.map((s) => {
@@ -77,7 +78,7 @@ function Toc({ toc, sel, onSelect, onChanged }) {
         return (
           <div key={s.subject}>
             <div className="flex items-center rounded-lg" style={row(activeSubject)}>
-              <button onClick={() => toggle(s.subject)} className="p-1.5 opacity-70 hover:opacity-100" title={isOpen ? "Thu gọn" : "Mở các chương"}>
+              <button onClick={() => toggle(s.subject)} className="p-1.5 opacity-70 hover:opacity-100" title={isOpen ? translate("Thu gọn") : translate("Mở các chương")}>
                 {isOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
               </button>
               <button
@@ -120,17 +121,17 @@ function Toc({ toc, sel, onSelect, onChanged }) {
                       </button>
                       {/* Sửa / sắp xếp / xoá chương: hiện khi rê chuột */}
                       <span className="hidden group-hover:flex items-center pr-1 opacity-80">
-                        <button onClick={() => act(() => api.updateChapter(ch._id, { move: "up" }))} disabled={i === 0} className="p-0.5 disabled:opacity-30" title="Lên"><ChevronUp size={12} /></button>
-                        <button onClick={() => act(() => api.updateChapter(ch._id, { move: "down" }))} disabled={i === s.chapters.length - 1} className="p-0.5 disabled:opacity-30" title="Xuống"><ChevronDown size={12} /></button>
-                        <button onClick={() => setRenaming({ id: ch._id, name: ch.name })} className="p-0.5" title="Đổi tên"><Pencil size={11} /></button>
-                        <button onClick={() => remove(ch, s.subject)} className="p-0.5" title="Xoá chương"><Trash2 size={11} /></button>
+                        <button onClick={() => act(() => api.updateChapter(ch._id, { move: "up" }))} disabled={i === 0} className="p-0.5 disabled:opacity-30" title={translate("Lên")}><ChevronUp size={12} /></button>
+                        <button onClick={() => act(() => api.updateChapter(ch._id, { move: "down" }))} disabled={i === s.chapters.length - 1} className="p-0.5 disabled:opacity-30" title={translate("Xuống")}><ChevronDown size={12} /></button>
+                        <button onClick={() => setRenaming({ id: ch._id, name: ch.name })} className="p-0.5" title={translate("Đổi tên")}><Pencil size={11} /></button>
+                        <button onClick={() => remove(ch, s.subject)} className="p-0.5" title={translate("Xoá chương")}><Trash2 size={11} /></button>
                       </span>
                     </div>
                   );
                 })}
                 {s.unsorted > 0 && (
                   <button onClick={() => onSelect({ subject: s.subject, chapter: "none" })} className="w-full flex items-center gap-1.5 px-2 py-1 rounded-lg text-left text-[13px] italic" style={row(sel.subject === s.subject && sel.chapter === "none")}>
-                    <span className="flex-1 truncate">Chưa xếp chương</span>
+                    <span className="flex-1 truncate">{translate("Chưa xếp chương")}</span>
                     <span className="text-[11px] opacity-70 not-italic" style={mono}>{s.unsorted}</span>
                   </button>
                 )}
@@ -142,7 +143,7 @@ function Toc({ toc, sel, onSelect, onChanged }) {
                       onChange={(e) => setName(e.target.value)}
                       onKeyDown={(e) => (e.key === "Enter" && name.trim() ? add(s.subject) : e.key === "Escape" && setAdding(null))}
                       maxLength={80}
-                      placeholder="Tên chương"
+                      placeholder={translate("Tên chương")}
                       className="flex-1 min-w-0 px-2 py-1 rounded-md text-xs outline-none"
                       style={inputStyle}
                     />
@@ -150,7 +151,7 @@ function Toc({ toc, sel, onSelect, onChanged }) {
                   </div>
                 ) : (
                   <button onClick={() => setAdding(s.subject)} className="flex items-center gap-1 px-2 py-1 text-xs hover:opacity-70" style={{ ...font, color: C.mute }}>
-                    <Plus size={12} /> Thêm chương
+                    <Plus size={12} /> {translate("Thêm chương")}
                   </button>
                 )}
               </div>
@@ -192,7 +193,7 @@ function NoteEntry({ entry, toc, currentUser, postProps, onChanged, onRemoved })
     }
   };
   const remove = async () => {
-    if (nb.note && !window.confirm("Bỏ mục này khỏi sổ tay? Ghi chú của bạn cũng sẽ bị xoá.")) return;
+    if (nb.note && !window.confirm(translate("Bỏ mục này khỏi sổ tay? Ghi chú của bạn cũng sẽ bị xoá."))) return;
     await removeEntry(entry._id);
     onRemoved(entry._id);
   };
@@ -223,12 +224,12 @@ function NoteEntry({ entry, toc, currentUser, postProps, onChanged, onRemoved })
               }}
             />
           ) : (
-            <button onClick={() => setMoving(true)} className="flex items-center gap-1 text-[11px] min-w-0 hover:opacity-70" style={{ ...mono, color: C.mustardDeep }} title="Chuyển sang chương khác">
-              <FolderOpen size={11} className="shrink-0" /> <span className="truncate">{chapterName || "Chưa xếp chương"}</span>
+            <button onClick={() => setMoving(true)} className="flex items-center gap-1 text-[11px] min-w-0 hover:opacity-70" style={{ ...mono, color: C.mustardDeep }} title={translate("Chuyển sang chương khác")}>
+              <FolderOpen size={11} className="shrink-0" /> <span className="truncate">{chapterName || translate("Chưa xếp chương")}</span>
             </button>
           )}
-          <span className="ml-auto text-[11px] shrink-0" style={{ ...mono, color: C.mute }}>lưu {timeAgo(entry.savedAt)}</span>
-          <button onClick={remove} className="p-0.5 hover:opacity-70 shrink-0" style={{ color: C.mute }} title="Bỏ khỏi sổ tay"><Trash2 size={13} /></button>
+          <span className="ml-auto text-[11px] shrink-0" style={{ ...mono, color: C.mute }}>{translate("lưu")} {timeAgo(entry.savedAt)}</span>
+          <button onClick={remove} className="p-0.5 hover:opacity-70 shrink-0" style={{ color: C.mute }} title={translate("Bỏ khỏi sổ tay")}><Trash2 size={13} /></button>
         </div>
         {editing ? (
           <div className="space-y-1.5">
@@ -239,26 +240,26 @@ function NoteEntry({ entry, toc, currentUser, postProps, onChanged, onRemoved })
               onChange={(e) => setDraft(e.target.value)}
               rows={4}
               maxLength={5000}
-              placeholder="Ý chính, chỗ còn thắc mắc, công thức cần nhớ..."
+              placeholder={translate("Ý chính, chỗ còn thắc mắc, công thức cần nhớ...")}
               className="w-full px-3 py-2 rounded-xl text-sm outline-none resize-y"
               style={{ ...font, background: C.card, border: `1px solid ${C.line}`, color: C.ink }}
             />
             <MarkupPreview text={draft} />
             <div className="flex items-center gap-1.5">
               <MarkupTools inputRef={noteRef} value={draft} setValue={setDraft} size={28} placement="down" />
-              <button onClick={() => { setEditing(false); setDraft(nb.note); }} className="ml-auto text-xs font-semibold px-3 py-1.5 rounded-full" style={{ ...font, color: C.ink2, border: `1px solid ${C.line}` }}>Huỷ</button>
+              <button onClick={() => { setEditing(false); setDraft(nb.note); }} className="ml-auto text-xs font-semibold px-3 py-1.5 rounded-full" style={{ ...font, color: C.ink2, border: `1px solid ${C.line}` }}>{translate("Huỷ")}</button>
               <button onClick={saveNote} disabled={saving} className="flex items-center gap-1 text-xs font-semibold px-4 py-1.5 rounded-full disabled:opacity-50" style={{ ...font, background: C.ink, color: C.paper }}>
-                {saving && <Loader2 size={12} className="animate-spin" />} Lưu ghi chú
+                {saving && <Loader2 size={12} className="animate-spin" />} {translate("Lưu ghi chú")}
               </button>
             </div>
           </div>
         ) : nb.note ? (
-          <button onClick={() => setEditing(true)} className="block w-full text-left text-sm whitespace-pre-line break-words hover:opacity-90" style={{ ...font, color: C.ink }} title="Bấm để sửa ghi chú">
+          <button onClick={() => setEditing(true)} className="block w-full text-left text-sm whitespace-pre-line break-words hover:opacity-90" style={{ ...font, color: C.ink }} title={translate("Bấm để sửa ghi chú")}>
             <RichText text={nb.note} hashtags={false} />
           </button>
         ) : (
           <button onClick={() => setEditing(true)} className="flex items-center gap-1 text-sm hover:opacity-70" style={{ ...font, color: C.mute }}>
-            <Pencil size={12} /> Thêm ghi chú cho bài này...
+            <Pencil size={12} /> {translate("Thêm ghi chú cho bài này...")}
           </button>
         )}
       </div>
@@ -266,22 +267,22 @@ function NoteEntry({ entry, toc, currentUser, postProps, onChanged, onRemoved })
       {/* Bài gốc */}
       {entry.missing ? (
         <div className="px-4 py-3 text-sm" style={{ ...font, color: C.mute }}>
-          <i>Bài gốc đã bị xoá hoặc không còn xem được.</i>
+          <i>{translate("Bài gốc đã bị xoá hoặc không còn xem được.")}</i>
           {entry.snapshot && <div className="mt-1 text-xs line-clamp-3 whitespace-pre-line" style={{ color: C.ink2 }}>“{entry.snapshot}”</div>}
         </div>
       ) : expanded ? (
         <div className="p-2">
           <PostCard post={entry} currentUser={currentUser} {...postProps} hideNote />
-          <button onClick={() => setExpanded(false)} className="w-full text-xs py-1.5 hover:opacity-70" style={{ ...font, color: C.mute }}>Thu gọn bài</button>
+          <button onClick={() => setExpanded(false)} className="w-full text-xs py-1.5 hover:opacity-70" style={{ ...font, color: C.mute }}>{translate("Thu gọn bài")}</button>
         </div>
       ) : (
         <button onClick={() => setExpanded(true)} className="w-full text-left px-4 py-3 hover:opacity-90 block">
           <div className="flex items-center gap-2 mb-1 min-w-0">
             <Avatar label={author.name || "?"} size={20} color={author.avatarColor} src={author.avatarUrl} />
-            <span className="text-xs font-semibold truncate" style={{ ...font, color: C.ink }}>{author.name || "Người dùng"}</span>
-            {entry.type === "question" && <span className="text-[10px] font-semibold px-1.5 rounded" style={{ ...font, background: alpha(C.mustard, "22"), color: C.mustardDeep }}>Câu hỏi</span>}
+            <span className="text-xs font-semibold truncate" style={{ ...font, color: C.ink }}>{author.name || translate("Người dùng")}</span>
+            {entry.type === "question" && <span className="text-[10px] font-semibold px-1.5 rounded" style={{ ...font, background: alpha(C.mustard, "22"), color: C.mustardDeep }}>{translate("Câu hỏi")}</span>}
             <span className="text-[11px]" style={{ ...mono, color: C.mute }}>· {timeAgo(entry.createdAt)}</span>
-            <span className="ml-auto flex items-center gap-0.5 text-[11px] shrink-0" style={{ ...font, color: C.green }}><ExternalLink size={11} /> Mở bài</span>
+            <span className="ml-auto flex items-center gap-0.5 text-[11px] shrink-0" style={{ ...font, color: C.green }}><ExternalLink size={11} /> {translate("Mở bài")}</span>
           </div>
           <div className="text-sm line-clamp-3 whitespace-pre-line break-words" style={{ ...font, color: C.ink2 }}>
             <RichText text={entry.content} hashtags={false} />
@@ -397,11 +398,11 @@ export default function NotebookPage({ currentUser, onOpenTopic, onOpenAuthor, o
 
   const subjectInfo = toc?.subjects.find((s) => s.subject === sel.subject);
   const chapterInfo = subjectInfo?.chapters.find((c) => c._id === sel.chapter);
-  const title = !sel.subject ? "Toàn bộ sổ tay" : sel.chapter === "none" ? `${sel.subject} · Chưa xếp chương` : chapterInfo ? `${sel.subject} · ${chapterInfo.name}` : sel.subject;
+  const title = !sel.subject ? translate("Toàn bộ sổ tay") : sel.chapter === "none" ? translate("{subject} · Chưa xếp chương", { subject: sel.subject }) : chapterInfo ? `${sel.subject} · ${chapterInfo.name}` : sel.subject;
 
   // Nhóm theo chương (theo thứ tự đã sắp), "Chưa xếp chương" ở cuối
   const groups = grouped && subjectInfo
-    ? [...subjectInfo.chapters.map((c) => ({ key: c._id, name: c.name })), { key: null, name: "Chưa xếp chương" }]
+    ? [...subjectInfo.chapters.map((c) => ({ key: c._id, name: c.name })), { key: null, name: translate("Chưa xếp chương") }]
         .map((g) => ({ ...g, items: items.filter((x) => String(x.notebook.chapterId || "") === String(g.key || "")) }))
         .filter((g) => g.items.length)
     : null;
@@ -413,22 +414,22 @@ export default function NotebookPage({ currentUser, onOpenTopic, onOpenAuthor, o
       <div className="rounded-2xl p-5" style={{ background: C.card, border: `1px solid ${C.line}` }}>
         <div className="flex items-center gap-2 mb-1">
           <NotebookPen size={20} color={C.mustardDeep} />
-          <div className="text-xl" style={{ ...serif, fontWeight: 700 }}>Sổ tay</div>
+          <div className="text-xl" style={{ ...serif, fontWeight: 700 }}>{translate("Sổ tay")}</div>
           <div className="ml-auto shrink-0">
             <AskAIButton
-              prompt="Kiểm tra tôi dựa trên các ghi chú và bài đã lưu trong Sổ tay: hỏi từng câu một và chữa sau mỗi câu trả lời của tôi"
+              prompt={translate("Kiểm tra tôi dựa trên các ghi chú và bài đã lưu trong Sổ tay: hỏi từng câu một và chữa sau mỗi câu trả lời của tôi")}
               context={{ notebook: { subject: sel.subject, chapter: chapterInfo?.name } }}
             >
-              Ôn lại với AI
+              {translate("Ôn lại với AI")}
             </AskAIButton>
           </div>
         </div>
         <p className="text-sm" style={{ ...font, color: C.mute }}>
-          Bài viết và tài liệu bạn lưu, kèm ghi chú của riêng bạn, xếp theo môn và chương. Chỉ mình bạn thấy sổ tay này.
+          {translate("Bài viết và tài liệu bạn lưu, kèm ghi chú của riêng bạn, xếp theo môn và chương. Chỉ mình bạn thấy sổ tay này.")}
         </p>
         <div className="mt-4 flex items-center gap-2 px-3 py-2 rounded-xl" style={{ background: C.paper, border: `1px solid ${C.line}` }}>
           <Search size={15} color={C.mute} />
-          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Tìm trong sổ tay: ghi chú, nội dung bài, tên file..." className="flex-1 min-w-0 bg-transparent outline-none text-sm" style={{ ...font, color: C.ink }} />
+          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={translate("Tìm trong sổ tay: ghi chú, nội dung bài, tên file...")} className="flex-1 min-w-0 bg-transparent outline-none text-sm" style={{ ...font, color: C.ink }} />
           {query && <button onClick={() => setQuery("")} style={{ color: C.mute }}><X size={15} /></button>}
         </div>
       </div>
@@ -439,8 +440,8 @@ export default function NotebookPage({ currentUser, onOpenTopic, onOpenAuthor, o
         <div className="space-y-3 min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
             <div className="text-base font-semibold min-w-0 truncate" style={{ ...serif }}>{title}</div>
-            <button onClick={() => setSort((s) => (s === "newest" ? "oldest" : "newest"))} className="ml-auto flex items-center gap-1 text-xs hover:opacity-70" style={{ ...font, color: C.ink2 }} title="Đổi thứ tự">
-              <ArrowDownUp size={12} /> {sort === "newest" ? "Mới lưu trước" : "Cũ trước"}
+            <button onClick={() => setSort((s) => (s === "newest" ? "oldest" : "newest"))} className="ml-auto flex items-center gap-1 text-xs hover:opacity-70" style={{ ...font, color: C.ink2 }} title={translate("Đổi thứ tự")}>
+              <ArrowDownUp size={12} /> {sort === "newest" ? translate("Mới lưu trước") : translate("Cũ trước")}
             </button>
           </div>
           <div className="flex gap-1.5 overflow-x-auto">
@@ -463,13 +464,13 @@ export default function NotebookPage({ currentUser, onOpenTopic, onOpenAuthor, o
           ) : !items.length ? (
             <EmptyState
               icon={NotebookPen}
-              title={query.trim() ? "Không tìm thấy" : toc?.total ? "Chưa có mục nào ở đây" : "Sổ tay còn trống"}
+              title={query.trim() ? translate("Không tìm thấy") : toc?.total ? translate("Chưa có mục nào ở đây") : translate("Sổ tay còn trống")}
               body={
                 query.trim()
-                  ? `Không có mục nào khớp với "${query.trim()}".`
+                  ? translate("Không có mục nào khớp với \"{v}\".", { v: query.trim() })
                   : toc?.total
-                  ? "Mở ghi chú của một bài (nút 🔖 dưới bài) để chuyển nó vào chương này."
-                  : "Bấm \"Lưu\" dưới bài viết hay hoặc 🔖 ở Thư viện, rồi thêm ghi chú và xếp vào chương để ôn lại."
+                  ? translate("Mở ghi chú của một bài (nút 🔖 dưới bài) để chuyển nó vào chương này.")
+                  : translate("Bấm \"Lưu\" dưới bài viết hay hoặc 🔖 ở Thư viện, rồi thêm ghi chú và xếp vào chương để ôn lại.")
               }
             />
           ) : groups ? (
@@ -488,7 +489,7 @@ export default function NotebookPage({ currentUser, onOpenTopic, onOpenAuthor, o
               {items.map(entry)}
               {hasMore && (
                 <div className="flex justify-center">
-                  <button onClick={loadMore} className="text-sm font-semibold px-4 py-2 rounded-full" style={{ ...font, background: C.card, color: C.ink, border: `1px solid ${C.line}` }}>Xem thêm</button>
+                  <button onClick={loadMore} className="text-sm font-semibold px-4 py-2 rounded-full" style={{ ...font, background: C.card, color: C.ink, border: `1px solid ${C.line}` }}>{translate("Xem thêm")}</button>
                 </div>
               )}
             </>
@@ -504,7 +505,7 @@ export default function NotebookPage({ currentUser, onOpenTopic, onOpenAuthor, o
 function SubjectTagHint({ subject, onOpenTopic }) {
   return (
     <button onClick={() => onOpenTopic?.(subject)} className="flex items-center gap-1.5 text-xs hover:opacity-70 pt-2" style={{ ...font, color: C.mute }}>
-      Tìm thêm bài môn <SubjectTag name={subject} /> để lưu vào sổ tay →
+      {translate("Tìm thêm bài môn")} <SubjectTag name={subject} /> {translate("để lưu vào sổ tay →")}
     </button>
   );
 }

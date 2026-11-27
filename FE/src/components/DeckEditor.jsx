@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { ArrowLeft, Plus, Trash2, Loader2, ClipboardPaste, ArrowLeftRight, Sparkles } from "lucide-react";
 import { C, alpha } from "../constants";
 import { api } from "../api";
-import { useLang } from "../i18n";
+import { translate, useLang } from "../i18n";
 import { useAssistant } from "./Assistant";
 import { RichText } from "./Markup";
 import SubjectPicker, { rememberSubject } from "./SubjectPicker";
@@ -30,28 +30,28 @@ function ImportBox({ onImport, onClose }) {
   const parsed = parseCardLines(text);
   return (
     <div className="rounded-xl p-4 space-y-2" style={{ background: C.paper, border: `1px dashed ${C.line}` }}>
-      <div className="text-sm font-semibold" style={{ ...font, color: C.ink }}>Nhập nhanh nhiều thẻ</div>
+      <div className="text-sm font-semibold" style={{ ...font, color: C.ink }}>{translate("Nhập nhanh nhiều thẻ")}</div>
       <p className="text-xs" style={{ ...font, color: C.mute }}>
-        Mỗi dòng một thẻ, ngăn cách mặt trước và mặt sau bằng phím Tab (dán từ Excel/Quizlet), dấu “ - ” hoặc dấu “:”.
+        {translate("Mỗi dòng một thẻ, ngăn cách mặt trước và mặt sau bằng phím Tab (dán từ Excel/Quizlet), dấu “ - ” hoặc dấu “:”.")}
       </p>
       <textarea
         value={text}
         onChange={(e) => setText(e.target.value)}
         rows={6}
-        placeholder={"photosynthesis - quang hợp\nmitochondria - ti thể"}
+        placeholder={translate("photosynthesis - quang hợp\nmitochondria - ti thể")}
         className="w-full px-3 py-2 rounded-lg text-sm outline-none resize-y"
         style={{ ...mono, background: C.card, border: `1px solid ${C.line}`, color: C.ink }}
       />
       <div className="flex items-center justify-end gap-2">
-        <span className="text-xs mr-auto" style={{ ...mono, color: C.mute }}>Nhận được {parsed.length} thẻ</span>
-        <button onClick={onClose} className="text-sm px-3 py-1.5 hover:opacity-70" style={{ ...font, color: C.mute }}>Huỷ</button>
+        <span className="text-xs mr-auto" style={{ ...mono, color: C.mute }}>{translate("Nhận được")} {parsed.length} {translate("thẻ")}</span>
+        <button onClick={onClose} className="text-sm px-3 py-1.5 hover:opacity-70" style={{ ...font, color: C.mute }}>{translate("Huỷ")}</button>
         <button
           onClick={() => onImport(parsed)}
           disabled={!parsed.length}
           className="text-sm font-semibold px-4 py-1.5 rounded-full disabled:opacity-40"
           style={{ ...font, background: C.ink, color: C.paper }}
         >
-          Thêm {parsed.length || ""} thẻ
+          {translate("Thêm")} {parsed.length || ""} {translate("thẻ")}
         </button>
       </div>
     </div>
@@ -123,18 +123,18 @@ export default function DeckEditor({ deck, onCancel, onSaved }) {
   return (
     <div className="space-y-4">
       <button onClick={onCancel} className="flex items-center gap-1.5 text-sm hover:opacity-70" style={{ ...font, color: C.ink2 }}>
-        <ArrowLeft size={16} /> {deck ? "Quay lại bộ thẻ" : "Thẻ ôn tập"}
+        <ArrowLeft size={16} /> {deck ? translate("Quay lại bộ thẻ") : translate("Thẻ ôn tập")}
       </button>
 
       <div className="rounded-2xl p-5 space-y-3" style={{ background: C.card, border: `1px solid ${C.line}` }}>
         <div className="text-xl" style={{ fontFamily: "'Fraunces', serif", color: C.ink, fontWeight: 700 }}>
-          {deck ? "Sửa bộ thẻ" : "Tạo bộ thẻ mới"}
+          {deck ? translate("Sửa bộ thẻ") : translate("Tạo bộ thẻ mới")}
         </div>
         <input
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           maxLength={120}
-          placeholder="Tên bộ thẻ, vd. Từ vựng Unit 5 – Tiếng Anh 10"
+          placeholder={translate("Tên bộ thẻ, vd. Từ vựng Unit 5 – Tiếng Anh 10")}
           className="w-full px-3 py-2.5 rounded-xl text-[15px] font-semibold outline-none"
           style={inputStyle}
         />
@@ -143,7 +143,7 @@ export default function DeckEditor({ deck, onCancel, onSaved }) {
           onChange={(e) => setDescription(e.target.value)}
           maxLength={500}
           rows={2}
-          placeholder="Mô tả (không bắt buộc)"
+          placeholder={translate("Mô tả (không bắt buộc)")}
           className="w-full px-3 py-2 rounded-xl text-sm outline-none resize-none"
           style={inputStyle}
         />
@@ -154,22 +154,22 @@ export default function DeckEditor({ deck, onCancel, onSaved }) {
       </div>
 
       <div className="flex items-center justify-between">
-        <span className="text-xs font-semibold uppercase tracking-wide" style={{ ...mono, color: C.mute }}>{filled} thẻ</span>
+        <span className="text-xs font-semibold uppercase tracking-wide" style={{ ...mono, color: C.mute }}>{filled} {translate("thẻ")}</span>
         <div className="flex gap-2">
           <button
             onClick={() => setCards((cs) => cs.map((c) => ({ ...c, front: c.back, back: c.front })))}
             className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full hover:opacity-80"
             style={{ ...font, color: C.ink2, border: `1px solid ${C.line}` }}
-            title="Đổi mặt trước và mặt sau của mọi thẻ"
+            title={translate("Đổi mặt trước và mặt sau của mọi thẻ")}
           >
-            <ArrowLeftRight size={13} /> Đảo mặt
+            <ArrowLeftRight size={13} /> {translate("Đảo mặt")}
           </button>
           <button
             onClick={() => setShowImport((v) => !v)}
             className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full hover:opacity-80"
             style={{ ...font, color: C.ink2, border: `1px solid ${C.line}` }}
           >
-            <ClipboardPaste size={13} /> Nhập nhanh
+            <ClipboardPaste size={13} /> {translate("Nhập nhanh")}
           </button>
           {assistant?.enabled && (
             <button
@@ -234,7 +234,7 @@ export default function DeckEditor({ deck, onCancel, onSaved }) {
                 ))}
               </div>
               <div className="flex items-center justify-end gap-2">
-                <button onClick={() => setAi((s) => ({ ...s, open: false, result: null }))} className="text-sm px-3 py-1.5 hover:opacity-70" style={{ ...font, color: C.mute }}>Huỷ</button>
+                <button onClick={() => setAi((s) => ({ ...s, open: false, result: null }))} className="text-sm px-3 py-1.5 hover:opacity-70" style={{ ...font, color: C.mute }}>{translate("Huỷ")}</button>
                 <button onClick={applyAi} disabled={!ai.picked.size} className="text-sm font-semibold px-4 py-1.5 rounded-full disabled:opacity-40" style={{ ...font, background: C.ink, color: C.paper }}>
                   {t("Thêm {n} thẻ", { n: ai.picked.size })}
                 </button>
@@ -254,7 +254,7 @@ export default function DeckEditor({ deck, onCancel, onSaved }) {
                 onChange={(e) => patch(c.key, { front: e.target.value })}
                 maxLength={500}
                 rows={2}
-                placeholder="Mặt trước (thuật ngữ, câu hỏi)"
+                placeholder={translate("Mặt trước (thuật ngữ, câu hỏi)")}
                 className="w-full px-3 py-2 rounded-lg text-sm outline-none resize-y"
                 style={inputStyle}
               />
@@ -263,7 +263,7 @@ export default function DeckEditor({ deck, onCancel, onSaved }) {
                 onChange={(e) => patch(c.key, { back: e.target.value })}
                 maxLength={500}
                 rows={2}
-                placeholder="Mặt sau (định nghĩa, đáp án)"
+                placeholder={translate("Mặt sau (định nghĩa, đáp án)")}
                 className="w-full px-3 py-2 rounded-lg text-sm outline-none resize-y"
                 style={inputStyle}
               />
@@ -272,7 +272,7 @@ export default function DeckEditor({ deck, onCancel, onSaved }) {
               onClick={() => setCards((cs) => cs.filter((x) => x.key !== c.key))}
               className="p-2 hover:opacity-70 shrink-0"
               style={{ color: C.mute }}
-              title="Xoá thẻ"
+              title={translate("Xoá thẻ")}
             >
               <Trash2 size={15} />
             </button>
@@ -283,21 +283,21 @@ export default function DeckEditor({ deck, onCancel, onSaved }) {
           className="w-full flex items-center justify-center gap-1.5 py-3 rounded-2xl text-sm font-semibold hover:opacity-80"
           style={{ ...font, color: C.ink2, border: `1px dashed ${C.line}` }}
         >
-          <Plus size={15} /> Thêm thẻ
+          <Plus size={15} /> {translate("Thêm thẻ")}
         </button>
       </div>
 
       {error && <div className="text-xs px-3 py-2 rounded-lg" style={{ ...font, background: `${alpha(C.coral, "1a")}`, color: C.coral }}>{error}</div>}
 
       <div className="flex justify-end gap-2 pb-6">
-        <button onClick={onCancel} className="text-sm px-4 py-2 hover:opacity-70" style={{ ...font, color: C.mute }}>Huỷ</button>
+        <button onClick={onCancel} className="text-sm px-4 py-2 hover:opacity-70" style={{ ...font, color: C.mute }}>{translate("Huỷ")}</button>
         <button
           onClick={save}
           disabled={saving}
           className="flex items-center gap-1.5 text-sm font-semibold px-5 py-2 rounded-full disabled:opacity-50"
           style={{ ...font, background: C.ink, color: C.paper }}
         >
-          {saving && <Loader2 size={14} className="animate-spin" />} {deck ? "Lưu thay đổi" : "Tạo bộ thẻ"}
+          {saving && <Loader2 size={14} className="animate-spin" />} {deck ? translate("Lưu thay đổi") : translate("Tạo bộ thẻ")}
         </button>
       </div>
     </div>

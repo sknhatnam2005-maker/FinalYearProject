@@ -14,19 +14,20 @@ import { StudySession, QuizSession, canQuiz, QUIZ_MIN_CARDS } from "./DeckStudy"
 import { ReviewSession, TodayPanel, formatInterval, formatDue } from "./SrsReview";
 import { RichText } from "./Markup";
 
+import { translate } from "../i18n";
 const font = { fontFamily: "'Inter', sans-serif" };
 const mono = { fontFamily: "'IBM Plex Mono', monospace" };
 const serif = { fontFamily: "'Fraunces', serif", color: C.ink };
 
 const TABS = [
-  { key: "all", label: "Khám phá" },
-  { key: "mine", label: "Của tôi" },
-  { key: "studied", label: "Đang học" },
+  { key: "all", label: translate("Khám phá") },
+  { key: "mine", label: translate("Của tôi") },
+  { key: "studied", label: translate("Đang học") },
 ];
 const EMPTY = {
-  all: ["Chưa có bộ thẻ nào", "Hãy tạo bộ thẻ đầu tiên cho môn bạn đang học."],
-  mine: ["Bạn chưa tạo bộ thẻ nào", "Bấm \"Tạo bộ thẻ\" để soạn thẻ ôn tập, hoặc dán nhanh danh sách từ vựng có sẵn."],
-  studied: ["Chưa ôn bộ thẻ nào của người khác", "Vào mục Khám phá để tìm bộ thẻ theo môn."],
+  all: [translate("Chưa có bộ thẻ nào"), translate("Hãy tạo bộ thẻ đầu tiên cho môn bạn đang học.")],
+  mine: [translate("Bạn chưa tạo bộ thẻ nào"), translate("Bấm \"Tạo bộ thẻ\" để soạn thẻ ôn tập, hoặc dán nhanh danh sách từ vựng có sẵn.")],
+  studied: [translate("Chưa ôn bộ thẻ nào của người khác"), translate("Vào mục Khám phá để tìm bộ thẻ theo môn.")],
 };
 
 function MasteryBar({ progress }) {
@@ -54,15 +55,15 @@ function DeckCard({ deck, onOpen }) {
       </div>
       <div className="leading-snug line-clamp-2" style={{ ...serif, fontWeight: 600 }}>{deck.title}</div>
       <div className="flex items-center gap-2 text-xs" style={{ ...mono, color: C.mute }}>
-        <span>{deck.cardCount} thẻ</span>
+        <span>{deck.cardCount} {translate("thẻ")}</span>
         {deck.studyCount > 0 && <span className="flex items-center gap-1"><Users size={11} /> {deck.studyCount}</span>}
       </div>
       {p.started && (
         <div className="space-y-1">
           <MasteryBar progress={p} />
           <div className="flex justify-between text-[11px]" style={{ ...font, color: C.mute }}>
-            <span>Đã thuộc {p.mastered}/{p.total}</span>
-            {p.due > 0 ? <span style={{ color: C.coral }}>{p.due} thẻ đến hạn</span> : p.new > 0 && <span>{p.new} thẻ mới</span>}
+            <span>{translate("Đã thuộc")} {p.mastered}/{p.total}</span>
+            {p.due > 0 ? <span style={{ color: C.coral }}>{p.due} {translate("thẻ đến hạn")}</span> : p.new > 0 && <span>{p.new} {translate("thẻ mới")}</span>}
           </div>
         </div>
       )}
@@ -123,24 +124,24 @@ function DeckList({ filters, setFilters, onOpen, onCreate, summary, onReviewAll,
     }
   };
 
-  const [emptyTitle, emptyBody] = query.trim() || subject ? ["Không tìm thấy bộ thẻ", "Thử từ khoá hoặc môn học khác."] : EMPTY[tab];
+  const [emptyTitle, emptyBody] = query.trim() || subject ? [translate("Không tìm thấy bộ thẻ"), translate("Thử từ khoá hoặc môn học khác.")] : EMPTY[tab];
 
   return (
     <div className="space-y-4">
       <div className="rounded-2xl p-5" style={{ background: C.card, border: `1px solid ${C.line}` }}>
         <div className="flex items-center gap-2 mb-1">
           <Layers size={20} color={C.green} />
-          <div className="text-xl" style={{ ...serif, fontWeight: 700 }}>Thẻ ôn tập</div>
+          <div className="text-xl" style={{ ...serif, fontWeight: 700 }}>{translate("Thẻ ôn tập")}</div>
           <button
             onClick={onCreate}
             className="ml-auto flex items-center gap-1.5 text-sm font-semibold px-4 py-2 rounded-full hover:opacity-90"
             style={{ ...font, background: C.ink, color: C.paper }}
           >
-            <Plus size={15} /> <span className="hidden sm:inline">Tạo bộ thẻ</span><span className="sm:hidden">Tạo</span>
+            <Plus size={15} /> <span className="hidden sm:inline">{translate("Tạo bộ thẻ")}</span><span className="sm:hidden">{translate("Tạo")}</span>
           </button>
         </div>
         <p className="text-sm" style={{ ...font, color: C.mute }}>
-          Soạn flashcard theo môn hoặc tạo thẻ từ bài viết, câu trả lời hay. Góc Học tính lịch ôn kiểu Anki và nhắc bạn ôn lại đúng lúc sắp quên.
+          {translate("Soạn flashcard theo môn hoặc tạo thẻ từ bài viết, câu trả lời hay. Góc Học tính lịch ôn kiểu Anki và nhắc bạn ôn lại đúng lúc sắp quên.")}
         </p>
         <div className="mt-4 flex flex-col sm:flex-row gap-2">
           <div className="flex-1 flex items-center gap-2 px-3 py-2 rounded-xl" style={{ background: C.paper, border: `1px solid ${C.line}` }}>
@@ -148,20 +149,20 @@ function DeckList({ filters, setFilters, onOpen, onCreate, summary, onReviewAll,
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Tìm bộ thẻ theo tên..."
+              placeholder={translate("Tìm bộ thẻ theo tên...")}
               className="flex-1 min-w-0 bg-transparent outline-none text-sm"
               style={{ ...font, color: C.ink }}
             />
             {query && (
-              <button onClick={() => setQuery("")} className="hover:opacity-70" style={{ color: C.mute }} title="Xoá tìm kiếm">
+              <button onClick={() => setQuery("")} className="hover:opacity-70" style={{ color: C.mute }} title={translate("Xoá tìm kiếm")}>
                 <X size={15} />
               </button>
             )}
           </div>
           <div className="flex items-center gap-1">
-            <SubjectPicker all placeholder="Lọc theo môn" value={subject} onChange={setSubject} />
+            <SubjectPicker all placeholder={translate("Lọc theo môn")} value={subject} onChange={setSubject} />
             {subject && (
-              <button onClick={() => setSubject("")} className="p-1.5 hover:opacity-70" style={{ color: C.mute }} title="Bỏ lọc môn">
+              <button onClick={() => setSubject("")} className="p-1.5 hover:opacity-70" style={{ color: C.mute }} title={translate("Bỏ lọc môn")}>
                 <X size={15} />
               </button>
             )}
@@ -210,7 +211,7 @@ function DeckList({ filters, setFilters, onOpen, onCreate, summary, onReviewAll,
                 className="flex items-center gap-1.5 text-sm font-semibold px-4 py-2 rounded-full disabled:opacity-50"
                 style={{ ...font, background: C.card, color: C.ink, border: `1px solid ${C.line}` }}
               >
-                {loadingMore && <Loader2 size={14} className="animate-spin" />} Xem thêm
+                {loadingMore && <Loader2 size={14} className="animate-spin" />} {translate("Xem thêm")}
               </button>
             </div>
           )}
@@ -225,10 +226,10 @@ function DeckList({ filters, setFilters, onOpen, onCreate, summary, onReviewAll,
 // Trạng thái ôn của một thẻ: Mới / Đang học / interval hiện tại (≥ 21 ngày = đã thuộc)
 function CardStatus({ p }) {
   const [label, color, title] = !p || p.state === "new"
-    ? ["Mới", C.mute, "Chưa học"]
+    ? [translate("Mới"), C.mute, translate("Chưa học")]
     : p.state !== "review"
-    ? ["Đang học", C.coral, p.lapses ? `Quên ${p.lapses} lần, đang học lại` : "Đang học các bước đầu"]
-    : [formatInterval(p.interval * 86_400_000), p.interval >= 21 ? C.green : C.mustardDeep, `Ôn lại ${formatDue(p.due)}${p.lapses ? ` · đã quên ${p.lapses} lần` : ""}`];
+    ? [translate("Đang học"), C.coral, p.lapses ? translate("Quên {lapses} lần, đang học lại", { lapses: p.lapses }) : translate("Đang học các bước đầu")]
+    : [formatInterval(p.interval * 86_400_000), p.interval >= 21 ? C.green : C.mustardDeep, translate("Ôn lại {v}{v2}", { v: formatDue(p.due), v2: p.lapses ? translate(" · đã quên {lapses} lần", { lapses: p.lapses }) : "" })];
   return (
     <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full shrink-0 whitespace-nowrap" style={{ ...mono, color, background: alpha(color, "14") }} title={title}>
       {label}
@@ -249,7 +250,7 @@ function DeckDetail({ deckId, reloadKey, onBack, onEdit, onReview, onStudy, onQu
     return (
       <div className="space-y-4">
         <BackButton onClick={onBack} />
-        <EmptyState icon={Layers} title="Không mở được bộ thẻ" body={error} />
+        <EmptyState icon={Layers} title={translate("Không mở được bộ thẻ")} body={error} />
       </div>
     );
   }
@@ -268,7 +269,7 @@ function DeckDetail({ deckId, reloadKey, onBack, onEdit, onReview, onStudy, onQu
   const owner = deck.ownerId;
 
   const remove = async () => {
-    if (!window.confirm(`Xoá bộ thẻ "${deck.title}"? Tiến độ ôn của mọi người với bộ này cũng sẽ mất.`)) return;
+    if (!window.confirm(translate("Xoá bộ thẻ \"{title}\"? Tiến độ ôn của mọi người với bộ này cũng sẽ mất.", { title: deck.title }))) return;
     setBusy(true);
     try {
       await api.deleteDeck(deck._id);
@@ -303,15 +304,15 @@ function DeckDetail({ deckId, reloadKey, onBack, onEdit, onReview, onStudy, onQu
             {deck.isOwner ? (
               <>
                 <button onClick={() => onEdit(deck)} disabled={busy} className="flex items-center gap-1 text-xs font-semibold px-3 py-1.5 rounded-full hover:opacity-80" style={actionBtn}>
-                  <Pencil size={13} /> Sửa
+                  <Pencil size={13} /> {translate("Sửa")}
                 </button>
-                <button onClick={remove} disabled={busy} className="p-1.5 rounded-full hover:opacity-80" style={{ ...actionBtn, color: C.coral }} title="Xoá bộ thẻ">
+                <button onClick={remove} disabled={busy} className="p-1.5 rounded-full hover:opacity-80" style={{ ...actionBtn, color: C.coral }} title={translate("Xoá bộ thẻ")}>
                   <Trash2 size={14} />
                 </button>
               </>
             ) : (
-              <button onClick={copy} disabled={busy} className="flex items-center gap-1 text-xs font-semibold px-3 py-1.5 rounded-full hover:opacity-80" style={actionBtn} title="Lưu một bản về mục Của tôi để tự chỉnh sửa">
-                <Copy size={13} /> Lưu bản sao
+              <button onClick={copy} disabled={busy} className="flex items-center gap-1 text-xs font-semibold px-3 py-1.5 rounded-full hover:opacity-80" style={actionBtn} title={translate("Lưu một bản về mục Của tôi để tự chỉnh sửa")}>
+                <Copy size={13} /> {translate("Lưu bản sao")}
               </button>
             )}
           </span>
@@ -322,14 +323,14 @@ function DeckDetail({ deckId, reloadKey, onBack, onEdit, onReview, onStudy, onQu
           <Avatar label={owner.name} size={24} color={owner.avatarColor} src={owner.avatarUrl} />
           <span className="text-sm font-medium" style={{ ...font, color: C.ink }}>{owner.name}</span>
           <RoleBadge role={owner.role} />
-          <span className="text-[11px]" style={{ ...mono, color: C.mute }}>· {deck.cardCount} thẻ · cập nhật {timeAgo(deck.updatedAt)}</span>
+          <span className="text-[11px]" style={{ ...mono, color: C.mute }}>· {deck.cardCount} {translate("thẻ · cập nhật")} {timeAgo(deck.updatedAt)}</span>
         </button>
 
         <div className="grid grid-cols-3 gap-2 mt-4">
           {[
-            ["Đã thuộc", `${p.mastered}/${p.total}`, C.green],
-            ["Đến hạn", dueCount, dueCount ? C.coral : C.ink],
-            ["Thẻ mới", p.new, p.new ? "#3B82F6" : C.ink],
+            [translate("Đã thuộc"), `${p.mastered}/${p.total}`, C.green],
+            [translate("Đến hạn"), dueCount, dueCount ? C.coral : C.ink],
+            [translate("Thẻ mới"), p.new, p.new ? "#3B82F6" : C.ink],
           ].map(([label, value, color]) => (
             <div key={label} className="rounded-xl px-3 py-2.5" style={{ background: C.paper }}>
               <div className="text-lg font-semibold" style={{ ...font, color }}>{value}</div>
@@ -344,25 +345,25 @@ function DeckDetail({ deckId, reloadKey, onBack, onEdit, onReview, onStudy, onQu
             onClick={() => onReview(deck)}
             className="flex items-center justify-center gap-2 py-3 rounded-2xl text-sm font-semibold hover:opacity-90"
             style={{ ...font, background: C.ink, color: C.paper }}
-            title="Lịch ôn kiểu Anki: thẻ đến hạn + thẻ mới (tối đa 20 thẻ mới mỗi ngày)"
+            title={translate("Lịch ôn kiểu Anki: thẻ đến hạn + thẻ mới (tối đa 20 thẻ mới mỗi ngày)")}
           >
             <BookOpenCheck size={16} />
-            {reviewCount ? `Ôn tập · ${dueCount ? `${dueCount} đến hạn` : ""}${dueCount && p.new ? " + " : ""}${p.new ? `${p.new} mới` : ""}` : "Ôn tập"}
+            {reviewCount ? translate("Ôn tập · {v}{v2}{v3}", { v: dueCount ? translate("{dueCount} đến hạn", { dueCount }) : "", v2: dueCount && p.new ? " + " : "", v3: p.new ? translate("{new} mới", { new: p.new }) : "" }) : translate("Ôn tập")}
           </button>
           <button
             onClick={() => onQuiz(deck)}
             disabled={!quizOk}
-            title={quizOk ? "" : `Cần ít nhất ${QUIZ_MIN_CARDS} thẻ có mặt sau khác nhau`}
+            title={quizOk ? "" : translate("Cần ít nhất {QUIZ_MIN_CARDS} thẻ có mặt sau khác nhau", { QUIZ_MIN_CARDS })}
             className="flex items-center justify-center gap-2 py-3 rounded-2xl text-sm font-semibold hover:opacity-90 disabled:opacity-40"
             style={{ ...font, background: C.mustard, color: BRAND.navy }}
           >
-            <ListChecks size={16} /> Làm quiz
+            <ListChecks size={16} /> {translate("Làm quiz")}
           </button>
         </div>
         <div className="flex justify-between items-center mt-2 text-xs" style={{ ...font, color: C.mute }}>
-          <span>{p.quizBest != null ? `Quiz cao nhất ${p.quizBest}%` : ""}</span>
-          <button onClick={() => onStudy(deck)} className="flex items-center gap-1 hover:opacity-70" title="Luyện tự do, không đổi lịch ôn">
-            <RotateCw size={12} /> Lật xem cả {deck.cards.length} thẻ
+          <span>{p.quizBest != null ? translate("Quiz cao nhất {quizBest}%", { quizBest: p.quizBest }) : ""}</span>
+          <button onClick={() => onStudy(deck)} className="flex items-center gap-1 hover:opacity-70" title={translate("Luyện tự do, không đổi lịch ôn")}>
+            <RotateCw size={12} /> {translate("Lật xem cả")} {deck.cards.length} {translate("thẻ")}
           </button>
         </div>
       </div>
@@ -375,8 +376,8 @@ function DeckDetail({ deckId, reloadKey, onBack, onEdit, onReview, onStudy, onQu
             <span className="flex flex-col items-end gap-1">
               <CardStatus p={deck.cardProgress[c._id]} />
               {c.source?.postId && onOpenPost && (
-                <button onClick={() => onOpenPost(c.source.postId, { commentId: c.source.commentId })} className="flex items-center gap-0.5 text-[11px] hover:opacity-70" style={{ color: C.green }} title="Mở bài viết gốc">
-                  <ExternalLink size={11} /> Bài gốc
+                <button onClick={() => onOpenPost(c.source.postId, { commentId: c.source.commentId })} className="flex items-center gap-0.5 text-[11px] hover:opacity-70" style={{ color: C.green }} title={translate("Mở bài viết gốc")}>
+                  <ExternalLink size={11} /> {translate("Bài gốc")}
                 </button>
               )}
             </span>
@@ -390,7 +391,7 @@ function DeckDetail({ deckId, reloadKey, onBack, onEdit, onReview, onStudy, onQu
 function BackButton({ onClick }) {
   return (
     <button onClick={onClick} className="flex items-center gap-1.5 text-sm hover:opacity-70" style={{ ...font, color: C.ink2 }}>
-      <ArrowLeft size={16} /> Thẻ ôn tập
+      <ArrowLeft size={16} /> {translate("Thẻ ôn tập")}
     </button>
   );
 }

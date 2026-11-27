@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
-import { translate as tt } from "../i18n";
+import { translate, translate as tt } from "../i18n";
 import { ChevronDown, Search, Plus, Loader2, Check, Hash } from "lucide-react";
 import { C, alpha } from "../constants";
 import { subjectColor } from "../data";
@@ -47,7 +47,7 @@ function Row({ label, sub, active, selected, onPick, onHover }) {
 // Ô chọn môn có tìm kiếm: gõ tên, không cần dấu (lap trinh), không thấy thì thêm môn mới.
 // Mặc định chỉ hiện môn hợp với vai trò (BE lọc). all = true: mọi môn (vd. bộ lọc Thư viện).
 // popularLabel: tên nhóm khi chưa gõ gì (giảng viên: "Môn bạn dạy").
-export default function SubjectPicker({ value, onChange, placeholder = "Chọn môn học", all = false, popularLabel = "Phổ biến" }) {
+export default function SubjectPicker({ value, onChange, placeholder = translate("Chọn môn học"), all = false, popularLabel = "Phổ biến" }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [results, setResults] = useState([]);
@@ -96,7 +96,7 @@ export default function SubjectPicker({ value, onChange, placeholder = "Chọn m
   const items = q
     ? results.map((s) => ({ label: s.label, sub: s.postCount ? tt("{n} bài", { n: s.postCount }) : "" }))
     : [
-        ...recent.map((label) => ({ label, group: "Gần đây" })),
+        ...recent.map((label) => ({ label, group: translate("Gần đây") })),
         ...popular
           .filter((s) => !recent.includes(s.label))
           .slice(0, popularLabel === "Phổ biến" ? 8 : 10)

@@ -18,7 +18,7 @@ function loadGsi() {
       s.onload = resolve;
       s.onerror = () => {
         gsiPromise = null;
-        reject(new Error("Không tải được Google, kiểm tra kết nối mạng"));
+        reject(new Error(translate("Không tải được Google, kiểm tra kết nối mạng")));
       };
       document.head.appendChild(s);
     });

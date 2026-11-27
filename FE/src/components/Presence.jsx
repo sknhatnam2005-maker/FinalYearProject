@@ -13,14 +13,14 @@ const IDLE_MS = 5 * 60 * 1000;
 const REFRESH_MS = 30 * 1000;
 
 export const PRESENCE = {
-  active: { label: "Đang hoạt động", color: "#3BA55D", desc: "Mọi người thấy bạn đang online" },
-  idle: { label: "Vắng mặt", color: "#E8A33D", desc: "Bạn đang tạm rời đi" },
-  busy: { label: "Bận", color: "#E5484D", desc: "Đang học, không muốn bị làm phiền" },
-  inactive: { label: "Không hoạt động", color: "#9AA0A6", desc: "Ẩn trạng thái, hiện như đang offline" },
+  active: { label: translate("Đang hoạt động"), color: "#3BA55D", desc: translate("Mọi người thấy bạn đang online") },
+  idle: { label: translate("Vắng mặt"), color: "#E8A33D", desc: translate("Bạn đang tạm rời đi") },
+  busy: { label: translate("Bận"), color: "#E5484D", desc: translate("Đang học, không muốn bị làm phiền") },
+  inactive: { label: translate("Không hoạt động"), color: "#9AA0A6", desc: translate("Ẩn trạng thái, hiện như đang offline") },
 };
 // Thứ tự trong menu chọn (inactive hiện là "Ẩn" vì là lựa chọn của chính mình)
 const CHOICES = ["active", "idle", "busy", "inactive"];
-const CHOICE_LABEL = { inactive: "Ẩn trạng thái" };
+const CHOICE_LABEL = { inactive: translate("Ẩn trạng thái") };
 
 // "Hoạt động 5 phút trước" / "Hoạt động 3 giờ trước" / "Hoạt động 2 ngày trước"
 export function lastActiveText(p) {

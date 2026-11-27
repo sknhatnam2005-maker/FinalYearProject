@@ -4,6 +4,7 @@ import { C, alpha } from "../constants";
 import { api } from "../api";
 import { RichText } from "./Markup";
 
+import { translate } from "../i18n";
 const font = { fontFamily: "'Inter', sans-serif" };
 const mono = { fontFamily: "'IBM Plex Mono', monospace" };
 const serif = { fontFamily: "'Fraunces', serif", color: C.ink };
@@ -26,7 +27,7 @@ function Header({ title, onExit, children }) {
   return (
     <div className="flex items-center gap-3">
       <button onClick={onExit} className="flex items-center gap-1.5 text-sm hover:opacity-70 shrink-0" style={{ ...font, color: C.ink2 }}>
-        <ArrowLeft size={16} /> Thoát
+        <ArrowLeft size={16} /> {translate("Thoát")}
       </button>
       <span className="flex-1 min-w-0 text-sm font-semibold truncate text-center" style={{ ...font, color: C.ink }}>{title}</span>
       <span className="shrink-0 flex gap-1">{children}</span>
@@ -116,14 +117,14 @@ export function StudySession({ deck, onExit }) {
         <Header title={deck.title} onExit={exit} />
         <div className="rounded-2xl p-8 text-center space-y-3" style={{ background: C.card, border: `1px solid ${C.line}` }}>
           <div className="text-4xl">🎉</div>
-          <div className="text-xl" style={{ ...serif, fontWeight: 700 }}>Xong lượt lật thẻ!</div>
+          <div className="text-xl" style={{ ...serif, fontWeight: 700 }}>{translate("Xong lượt lật thẻ!")}</div>
           <p className="text-sm" style={{ ...font, color: C.ink2 }}>
-            Bạn đã nhớ <b>{knownIds.size}</b> thẻ{againCount > 0 && <>, ôn lại <b>{againCount}</b> lần những thẻ chưa nhớ</>}.
+            {translate("Bạn đã nhớ")} <b>{knownIds.size}</b> {translate("thẻ")}{againCount > 0 && <>{translate(", ôn lại")} <b>{againCount}</b> {translate("lần những thẻ chưa nhớ")}</>}.
           </p>
-          <p className="text-xs" style={{ ...font, color: C.mute }}>Lượt lật thẻ tự do không đổi lịch ôn. Dùng "Ôn tập" để Góc Học nhắc lại đúng lúc sắp quên.</p>
+          <p className="text-xs" style={{ ...font, color: C.mute }}>{translate("Lượt lật thẻ tự do không đổi lịch ôn. Dùng \"Ôn tập\" để Góc Học nhắc lại đúng lúc sắp quên.")}</p>
           <div className="flex justify-center gap-2 pt-2">
             <button onClick={() => restart()} className="flex items-center gap-1.5 text-sm font-semibold px-4 py-2 rounded-full hover:opacity-80" style={{ ...font, color: C.ink, border: `1px solid ${C.line}` }}>
-              <RotateCcw size={14} /> Ôn lại
+              <RotateCcw size={14} /> {translate("Ôn lại")}
             </button>
             <button onClick={exit} className="text-sm font-semibold px-5 py-2 rounded-full" style={{ ...font, background: C.ink, color: C.paper }}>
               Xong
@@ -139,7 +140,7 @@ export function StudySession({ deck, onExit }) {
       <Header title={deck.title} onExit={exit}>
         <IconToggle
           active={shuffled}
-          title="Xáo trộn thẻ"
+          title={translate("Xáo trộn thẻ")}
           onClick={() => {
             setShuffled(!shuffled);
             restart(!shuffled);
@@ -147,15 +148,15 @@ export function StudySession({ deck, onExit }) {
         >
           <Shuffle size={15} />
         </IconToggle>
-        <IconToggle active={reversed} title="Hiện mặt sau trước" onClick={() => { setReversed(!reversed); setFlipped(false); }}>
+        <IconToggle active={reversed} title={translate("Hiện mặt sau trước")} onClick={() => { setReversed(!reversed); setFlipped(false); }}>
           <ArrowLeftRight size={15} />
         </IconToggle>
       </Header>
 
       <div>
         <div className="flex justify-between text-xs mb-1.5" style={{ ...mono, color: C.mute }}>
-          <span>Thẻ {Math.min(index + 1, queue.length)}/{queue.length}</span>
-          <span>Đã nhớ {knownIds.size}/{startCards.length}</span>
+          <span>{translate("Thẻ")} {Math.min(index + 1, queue.length)}/{queue.length}</span>
+          <span>{translate("Đã nhớ")} {knownIds.size}/{startCards.length}</span>
         </div>
         <ProgressBar value={knownIds.size / startCards.length} color={C.green} />
       </div>
@@ -182,12 +183,12 @@ export function StudySession({ deck, onExit }) {
               }}
             >
               <span className="absolute top-4 left-5 text-[10px] font-semibold uppercase tracking-wide" style={{ ...mono, color: C.mute }}>
-                {side ? "Mặt sau" : "Mặt trước"}
+                {side ? translate("Mặt sau") : translate("Mặt trước")}
               </span>
               <span className="text-xl sm:text-2xl whitespace-pre-wrap break-words max-w-full" style={{ ...serif, fontWeight: 600 }}>
                 <RichText text={text} hashtags={false} />
               </span>
-              {!side && <span className="absolute bottom-4 text-xs" style={{ ...font, color: C.mute }}>Bấm vào thẻ hoặc phím Space để lật</span>}
+              {!side && <span className="absolute bottom-4 text-xs" style={{ ...font, color: C.mute }}>{translate("Bấm vào thẻ hoặc phím Space để lật")}</span>}
             </div>
           ))}
         </div>
@@ -200,7 +201,7 @@ export function StudySession({ deck, onExit }) {
           className="flex items-center justify-center gap-2 py-3 rounded-2xl text-sm font-semibold disabled:opacity-40"
           style={{ ...font, background: `${alpha(C.coral, "14")}`, color: C.coral, border: `1px solid ${alpha(C.coral, "55")}` }}
         >
-          <X size={16} /> Chưa nhớ <span className="hidden sm:inline text-[11px] opacity-60" style={mono}>←</span>
+          <X size={16} /> {translate("Chưa nhớ")} <span className="hidden sm:inline text-[11px] opacity-60" style={mono}>←</span>
         </button>
         <button
           onClick={() => answer(true)}
@@ -208,7 +209,7 @@ export function StudySession({ deck, onExit }) {
           className="flex items-center justify-center gap-2 py-3 rounded-2xl text-sm font-semibold disabled:opacity-40"
           style={{ ...font, background: `${alpha(C.green, "14")}`, color: C.greenDeep, border: `1px solid ${alpha(C.green, "55")}` }}
         >
-          <Check size={16} /> Đã nhớ <span className="hidden sm:inline text-[11px] opacity-60" style={mono}>→</span>
+          <Check size={16} /> {translate("Đã nhớ")} <span className="hidden sm:inline text-[11px] opacity-60" style={mono}>→</span>
         </button>
       </div>
       {error && <div className="text-xs px-3 py-2 rounded-lg" style={{ ...font, background: `${alpha(C.coral, "1a")}`, color: C.coral }}>{error}</div>}
@@ -303,24 +304,24 @@ export function QuizSession({ deck, onExit }) {
       <div className="space-y-4">
         <Header title={deck.title} onExit={exit} />
         <div className="rounded-2xl p-6 space-y-5" style={{ background: C.card, border: `1px solid ${C.line}` }}>
-          <div className="text-xl" style={{ ...serif, fontWeight: 700 }}>Quiz trắc nghiệm</div>
+          <div className="text-xl" style={{ ...serif, fontWeight: 700 }}>{translate("Quiz trắc nghiệm")}</div>
           <div>
-            <div className="text-xs font-semibold mb-2" style={{ ...mono, color: C.mute }}>SỐ CÂU</div>
+            <div className="text-xs font-semibold mb-2" style={{ ...mono, color: C.mute }}>{translate("SỐ CÂU")}</div>
             <div className="flex gap-1.5">
               {COUNTS.filter((n) => n === 0 || n < deck.cards.length).map((n) => (
                 <Choice key={n} active={setup.count === n} onClick={() => setSetup((s) => ({ ...s, count: n }))}>
-                  {n || `Tất cả (${deck.cards.length})`}
+                  {n || translate("Tất cả ({length})", { length: deck.cards.length })}
                 </Choice>
               ))}
             </div>
           </div>
           <div>
-            <div className="text-xs font-semibold mb-2" style={{ ...mono, color: C.mute }}>HỎI BẰNG</div>
+            <div className="text-xs font-semibold mb-2" style={{ ...mono, color: C.mute }}>{translate("HỎI BẰNG")}</div>
             <div className="flex gap-1.5">
-              <Choice active={!setup.reversed} onClick={() => setSetup((s) => ({ ...s, reversed: false }))}>Mặt trước → chọn mặt sau</Choice>
-              <Choice active={setup.reversed} onClick={() => setSetup((s) => ({ ...s, reversed: true }))}>Mặt sau → chọn mặt trước</Choice>
+              <Choice active={!setup.reversed} onClick={() => setSetup((s) => ({ ...s, reversed: false }))}>{translate("Mặt trước → chọn mặt sau")}</Choice>
+              <Choice active={setup.reversed} onClick={() => setSetup((s) => ({ ...s, reversed: true }))}>{translate("Mặt sau → chọn mặt trước")}</Choice>
             </div>
-            {!reversedOk && <p className="text-xs mt-2" style={{ ...font, color: C.coral }}>Bộ này chưa đủ {QUIZ_MIN_CARDS} mặt trước khác nhau để hỏi ngược.</p>}
+            {!reversedOk && <p className="text-xs mt-2" style={{ ...font, color: C.coral }}>{translate("Bộ này chưa đủ")} {QUIZ_MIN_CARDS} {translate("mặt trước khác nhau để hỏi ngược.")}</p>}
           </div>
           <button
             onClick={begin}
@@ -328,7 +329,7 @@ export function QuizSession({ deck, onExit }) {
             className="w-full py-3 rounded-2xl text-sm font-semibold disabled:opacity-40"
             style={{ ...font, background: C.ink, color: C.paper }}
           >
-            Bắt đầu
+            {translate("Bắt đầu")}
           </button>
         </div>
       </div>
@@ -345,13 +346,13 @@ export function QuizSession({ deck, onExit }) {
           <Trophy size={34} className="mx-auto" color={C.mustard} fill={score >= 80 ? C.mustard : "none"} />
           <div className="text-4xl" style={{ ...serif, fontWeight: 700 }}>{score ?? "…"}%</div>
           <p className="text-sm" style={{ ...font, color: C.ink2 }}>
-            Đúng <b>{answers.length - wrong.length}</b>/{answers.length} câu
-            {result?.best != null && <> · Cao nhất: <b>{result.best}%</b></>}
+            {translate("Đúng")} <b>{answers.length - wrong.length}</b>/{answers.length} {translate("câu")}
+            {result?.best != null && <> {translate("· Cao nhất:")} <b>{result.best}%</b></>}
           </p>
-          {error && <p className="text-xs" style={{ ...font, color: C.coral }}>Không lưu được điểm: {error}</p>}
+          {error && <p className="text-xs" style={{ ...font, color: C.coral }}>{translate("Không lưu được điểm:")} {error}</p>}
           <div className="flex justify-center gap-2 pt-3">
             <button onClick={begin} className="flex items-center gap-1.5 text-sm font-semibold px-4 py-2 rounded-full hover:opacity-80" style={{ ...font, color: C.ink, border: `1px solid ${C.line}` }}>
-              <RotateCcw size={14} /> Làm lại
+              <RotateCcw size={14} /> {translate("Làm lại")}
             </button>
             <button onClick={exit} className="text-sm font-semibold px-5 py-2 rounded-full" style={{ ...font, background: C.ink, color: C.paper }}>
               Xong
@@ -360,7 +361,7 @@ export function QuizSession({ deck, onExit }) {
         </div>
         {wrong.length > 0 && (
           <div className="rounded-2xl p-5 space-y-3" style={{ background: C.card, border: `1px solid ${C.line}` }}>
-            <div className="text-xs font-semibold uppercase tracking-wide" style={{ ...mono, color: C.mute }}>Câu trả lời sai ({wrong.length})</div>
+            <div className="text-xs font-semibold uppercase tracking-wide" style={{ ...mono, color: C.mute }}>{translate("Câu trả lời sai (")}{wrong.length})</div>
             {wrong.map((a, i) => (
               <div key={i} className="text-sm pb-3 last:pb-0" style={{ ...font, borderBottom: i < wrong.length - 1 ? `1px dashed ${C.line}` : "none" }}>
                 <div className="font-semibold whitespace-pre-wrap" style={{ color: C.ink }}><RichText text={a.question.prompt} hashtags={false} /></div>
@@ -368,7 +369,7 @@ export function QuizSession({ deck, onExit }) {
                 <div className="whitespace-pre-wrap" style={{ color: C.greenDeep }}><Check size={12} className="inline mr-1" /><RichText text={a.question.correct} hashtags={false} /></div>
               </div>
             ))}
-            <p className="text-xs" style={{ ...font, color: C.mute }}>Những thẻ này đã được đưa vào lịch ôn lại sớm (như bấm "Lại").</p>
+            <p className="text-xs" style={{ ...font, color: C.mute }}>{translate("Những thẻ này đã được đưa vào lịch ôn lại sớm (như bấm \"Lại\").")}</p>
           </div>
         )}
       </div>
@@ -380,8 +381,8 @@ export function QuizSession({ deck, onExit }) {
       <Header title={deck.title} onExit={exit} />
       <div>
         <div className="flex justify-between text-xs mb-1.5" style={{ ...mono, color: C.mute }}>
-          <span>Câu {index + 1}/{questions.length}</span>
-          <span>Đúng {answers.filter((a) => a.picked === a.question.correct).length}</span>
+          <span>{translate("Câu")} {index + 1}/{questions.length}</span>
+          <span>{translate("Đúng")} {answers.filter((a) => a.picked === a.question.correct).length}</span>
         </div>
         <ProgressBar value={index / questions.length} />
       </div>
@@ -423,7 +424,7 @@ export function QuizSession({ deck, onExit }) {
       {picked !== null && (
         <div className="flex justify-end">
           <button onClick={next} className="flex items-center gap-1 text-sm font-semibold px-5 py-2 rounded-full" style={{ ...font, background: C.ink, color: C.paper }}>
-            {index + 1 < questions.length ? "Câu tiếp" : "Xem kết quả"} <ChevronRight size={15} />
+            {index + 1 < questions.length ? translate("Câu tiếp") : translate("Xem kết quả")} <ChevronRight size={15} />
           </button>
         </div>
       )}

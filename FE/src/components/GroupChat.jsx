@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { X, Search, Loader2, Check, Users, Pencil, UserPlus, LogOut, Crown, Camera, Trash2 } from "lucide-react";
 import { C, alpha, BRAND } from "../constants";
 import { api, resizeImage } from "../api";
-import { useT } from "../i18n";
+import { translate, useT } from "../i18n";
 import Avatar from "./Avatar";
 
 // Nhóm chat trong trang Tin nhắn: ảnh nhóm, chọn thành viên, tạo nhóm, thông tin nhóm.
@@ -13,7 +13,7 @@ const serif = { fontFamily: "'Fraunces', serif" };
 
 // Ảnh nhóm; chưa đặt ảnh thì ghép 2 ảnh thành viên chồng lên nhau (kiểu Messenger)
 export function GroupAvatar({ members = [], size = 42, src }) {
-  if (src) return <img src={src} alt="Ảnh nhóm" className="rounded-full object-cover shrink-0" style={{ width: size, height: size }} />;
+  if (src) return <img src={src} alt={translate("Ảnh nhóm")} className="rounded-full object-cover shrink-0" style={{ width: size, height: size }} />;
   const shown = members.slice(0, 2);
   if (shown.length < 2) {
     return (

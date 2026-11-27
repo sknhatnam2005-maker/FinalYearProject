@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from "react";
-import { useT, useLang } from "../i18n";
+import { translate, useT, useLang } from "../i18n";
 import { MyPresence } from "./Presence";
 import { Paperclip, Send, PenLine, HelpCircle, X, Loader2, FileText, AlertCircle, AlertTriangle, ImagePlus, BarChart3, Sparkles, Wand2, Hash, Check } from "lucide-react";
 import { PollEditor, EMPTY_POLL, pollError, pollPayload } from "./Poll";
@@ -259,7 +259,7 @@ export default function Composer({ onPost, user, onOpenPost }) {
     <>
       {f.status === "uploading" && <><Loader2 size={11} className="animate-spin" /> {tr("Đang tải lên...")}</>}
       {f.status === "done" && formatSize(f.size)}
-      {f.status === "error" && <><AlertCircle size={11} /> {tr(f.error || "Lỗi")}</>}
+      {f.status === "error" && <><AlertCircle size={11} /> {tr(f.error || translate("Lỗi"))}</>}
     </>
   );
 
@@ -295,8 +295,8 @@ export default function Composer({ onPost, user, onOpenPost }) {
 
       <div className="flex gap-1 mb-3">
         {[
-          { key: "post", label: "Bài viết@@tab", icon: PenLine },
-          { key: "question", label: "Đặt câu hỏi", icon: HelpCircle },
+          { key: "post", label: translate("Bài viết@@tab"), icon: PenLine },
+          { key: "question", label: translate("Đặt câu hỏi"), icon: HelpCircle },
         ].map((t) => (
           <button
             key={t.key}
@@ -325,10 +325,10 @@ export default function Composer({ onPost, user, onOpenPost }) {
             placeholder={
               tr(
                 isQuestion
-                  ? "Bạn đang bí ở đâu? Mô tả rõ câu hỏi, bạn đã thử những gì... (dán ảnh chụp màn hình bằng Ctrl+V)"
+                  ? translate("Bạn đang bí ở đâu? Mô tả rõ câu hỏi, bạn đã thử những gì... (dán ảnh chụp màn hình bằng Ctrl+V)")
                   : hasDocs
-                  ? "Mô tả tài liệu: slide chương mấy, đề thi năm nào, ghi chú gì..."
-                  : "Bạn đang học gì hôm nay? Chia sẻ với cộng đồng nhé... (thêm #hashtag để mọi người dễ tìm)"
+                  ? translate("Mô tả tài liệu: slide chương mấy, đề thi năm nào, ghi chú gì...")
+                  : translate("Bạn đang học gì hôm nay? Chia sẻ với cộng đồng nhé... (thêm #hashtag để mọi người dễ tìm)")
               )
             }
             rows={2}
@@ -536,8 +536,8 @@ export default function Composer({ onPost, user, onOpenPost }) {
           {/* Một hàng duy nhất: [ảnh][tài liệu][quyền riêng tư] | [môn — co giãn] | [Đăng] */}
           <div className="flex items-center gap-1 mt-3 pt-3" style={{ borderTop: `1px dashed ${C.line}` }}>
             {[
-              { ref: photoInput, icon: ImagePlus, count: photos.length, title: "Thêm ảnh (hoặc kéo-thả / dán Ctrl+V)" },
-              { ref: fileInput, icon: Paperclip, count: docs.length, title: "Đính kèm tài liệu PDF, slide, đề thi — sẽ vào Thư viện (tối đa 20MB/file)" },
+              { ref: photoInput, icon: ImagePlus, count: photos.length, title: translate("Thêm ảnh (hoặc kéo-thả / dán Ctrl+V)") },
+              { ref: fileInput, icon: Paperclip, count: docs.length, title: translate("Đính kèm tài liệu PDF, slide, đề thi — sẽ vào Thư viện (tối đa 20MB/file)") },
             ].map(({ ref, icon: Icon, count, title }) => (
               <button
                 key={title}
@@ -618,7 +618,7 @@ export default function Composer({ onPost, user, onOpenPost }) {
 
             <div className="flex-1 min-w-0">
               <SubjectPicker
-                popularLabel={user?.role === "giang_vien" ? tr("Môn bạn dạy") : tr("Phổ biến")}
+                popularLabel={user?.role === "giang_vien" ? "Môn bạn dạy" : "Phổ biến"}
                 value={subject}
                 onChange={(s) => {
                   setSubject(s);

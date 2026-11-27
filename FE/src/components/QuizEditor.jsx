@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { ArrowLeft, Plus, Trash2, Loader2, FileText, ClipboardPaste, ChevronUp, ChevronDown, Check, Sparkles } from "lucide-react";
 import { C, alpha } from "../constants";
 import { api } from "../api";
-import { useLang } from "../i18n";
+import { translate, useLang } from "../i18n";
 import { useAssistant } from "./Assistant";
 import SubjectPicker, { rememberSubject } from "./SubjectPicker";
 import VisibilityPicker, { loadLastVisibility } from "./VisibilityPicker";
@@ -135,19 +135,19 @@ export default function QuizEditor({ quiz, doc, onCancel, onSaved }) {
   return (
     <div className="space-y-4">
       <button onClick={onCancel} className="flex items-center gap-1.5 text-sm hover:opacity-70" style={{ ...font, color: C.ink2 }}>
-        <ArrowLeft size={16} /> Quay lại
+        <ArrowLeft size={16} /> {translate("Quay lại")}
       </button>
 
       <div className="rounded-2xl p-5 space-y-3" style={{ background: C.card, border: `1px solid ${C.line}` }}>
-        <div className="text-xl" style={{ fontFamily: "'Fraunces', serif", color: C.ink, fontWeight: 700 }}>{quiz ? "Sửa quiz" : "Soạn quiz mới"}</div>
+        <div className="text-xl" style={{ fontFamily: "'Fraunces', serif", color: C.ink, fontWeight: 700 }}>{quiz ? translate("Sửa quiz") : translate("Soạn quiz mới")}</div>
         {attachedDoc && (
           <div className="flex items-center gap-2 text-sm px-3 py-2 rounded-xl" style={{ ...font, background: alpha(C.green, "10"), color: C.ink2 }}>
             <FileText size={15} color={C.green} className="shrink-0" />
-            <span className="truncate">Gắn vào tài liệu <b style={{ color: C.ink }}>{attachedDoc.name}</b> — quiz hiện ở cuối bài tài liệu trong Thư viện</span>
+            <span className="truncate">{translate("Gắn vào tài liệu")} <b style={{ color: C.ink }}>{attachedDoc.name}</b> {translate("— quiz hiện ở cuối bài tài liệu trong Thư viện")}</span>
           </div>
         )}
-        <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} placeholder="Tên quiz, vd. Kiểm tra nhanh chương 3 – Đạo hàm" className="w-full px-3 py-2.5 rounded-xl text-[15px] font-semibold outline-none" style={inputStyle} />
-        <textarea value={description} onChange={(e) => setDescription(e.target.value)} maxLength={500} rows={2} placeholder="Mô tả (không bắt buộc)" className="w-full px-3 py-2 rounded-xl text-sm outline-none resize-none" style={inputStyle} />
+        <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} placeholder={translate("Tên quiz, vd. Kiểm tra nhanh chương 3 – Đạo hàm")} className="w-full px-3 py-2.5 rounded-xl text-[15px] font-semibold outline-none" style={inputStyle} />
+        <textarea value={description} onChange={(e) => setDescription(e.target.value)} maxLength={500} rows={2} placeholder={translate("Mô tả (không bắt buộc)")} className="w-full px-3 py-2 rounded-xl text-sm outline-none resize-none" style={inputStyle} />
         <div className="flex flex-wrap items-center gap-2">
           <SubjectPicker value={subject} onChange={setSubject} />
           <VisibilityPicker value={visibility} onChange={setVisibility} />
@@ -155,10 +155,10 @@ export default function QuizEditor({ quiz, doc, onCancel, onSaved }) {
       </div>
 
       <div className="flex items-center justify-between">
-        <span className="text-xs font-semibold uppercase tracking-wide" style={{ ...mono, color: C.mute }}>{questions.length} câu hỏi</span>
+        <span className="text-xs font-semibold uppercase tracking-wide" style={{ ...mono, color: C.mute }}>{questions.length} {translate("câu hỏi")}</span>
         <div className="flex gap-2">
           <button onClick={() => setPasteOpen((v) => !v)} className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full hover:opacity-80" style={{ ...font, color: C.ink2, border: `1px solid ${C.line}`, background: pasteOpen ? C.highlight : C.card }}>
-            <ClipboardPaste size={13} /> Dán nhanh
+            <ClipboardPaste size={13} /> {translate("Dán nhanh")}
           </button>
           {assistant?.enabled && (
             <button
@@ -257,7 +257,7 @@ export default function QuizEditor({ quiz, doc, onCancel, onSaved }) {
                 ))}
               </div>
               <div className="flex items-center justify-end gap-2">
-                <button onClick={() => setAi((s) => ({ ...s, open: false, result: null }))} className="text-sm px-3 py-1.5 hover:opacity-70" style={{ ...font, color: C.mute }}>Huỷ</button>
+                <button onClick={() => setAi((s) => ({ ...s, open: false, result: null }))} className="text-sm px-3 py-1.5 hover:opacity-70" style={{ ...font, color: C.mute }}>{translate("Huỷ")}</button>
                 <button onClick={applyAi} disabled={!ai.picked.size} className="text-sm font-semibold px-4 py-1.5 rounded-full disabled:opacity-40" style={{ ...font, background: C.ink, color: C.paper }}>
                   {t("Thêm {n} câu", { n: ai.picked.size })}
                 </button>
@@ -270,22 +270,22 @@ export default function QuizEditor({ quiz, doc, onCancel, onSaved }) {
       {pasteOpen && (
         <div className="rounded-2xl p-4 space-y-2" style={{ background: C.card, border: `1px dashed ${C.line}` }}>
           <p className="text-xs" style={{ ...font, color: C.mute }}>
-            Mỗi câu cách nhau một dòng trống. Lựa chọn bắt đầu bằng <code style={mono}>A.</code> <code style={mono}>B.</code>… — thêm <code style={mono}>*</code> ở đầu đáp án đúng. Dòng bắt đầu bằng <code style={mono}>&gt;</code> là giải thích.
+            {translate("Mỗi câu cách nhau một dòng trống. Lựa chọn bắt đầu bằng")} <code style={mono}>A.</code> <code style={mono}>B.</code>{translate("… — thêm")} <code style={mono}>*</code> {translate("ở đầu đáp án đúng. Dòng bắt đầu bằng")} <code style={mono}>&gt;</code> {translate("là giải thích.")}
           </p>
           <textarea
             value={pasteText}
             onChange={(e) => setPasteText(e.target.value)}
             rows={8}
-            placeholder={"1. Đạo hàm của sin x là?\nA. -cos x\n*B. cos x\nC. sin x\n> Công thức đạo hàm cơ bản\n\n2. ..."}
+            placeholder={translate("1. Đạo hàm của sin x là?\nA. -cos x\n*B. cos x\nC. sin x\n> Công thức đạo hàm cơ bản\n\n2. ...")}
             className="w-full px-3 py-2 rounded-xl text-sm outline-none resize-y"
             style={{ ...inputStyle, ...mono }}
           />
           <div className="flex items-center justify-between">
             <span className="text-xs" style={{ ...font, color: C.mute }}>
-              Nhận được <b style={{ color: C.ink }}>{parsed.length}</b> câu{parsed.some((q) => q.correct == null) && <span style={{ color: C.coral }}> · {parsed.filter((q) => q.correct == null).length} câu chưa đánh dấu đáp án đúng</span>}
+              {translate("Nhận được")} <b style={{ color: C.ink }}>{parsed.length}</b> {translate("câu")}{parsed.some((q) => q.correct == null) && <span style={{ color: C.coral }}> · {parsed.filter((q) => q.correct == null).length} {translate("câu chưa đánh dấu đáp án đúng")}</span>}
             </span>
             <button onClick={applyPaste} disabled={!parsed.length} className="text-xs font-semibold px-4 py-1.5 rounded-full disabled:opacity-40" style={{ ...font, background: C.ink, color: C.paper }}>
-              Thêm {parsed.length || ""} câu
+              {translate("Thêm")} {parsed.length || ""} {translate("câu")}
             </button>
           </div>
         </div>
@@ -294,14 +294,14 @@ export default function QuizEditor({ quiz, doc, onCancel, onSaved }) {
       {questions.map((q, i) => (
         <div key={i} className="rounded-2xl p-4 space-y-2.5" style={{ background: C.card, border: `1px solid ${q.correct == null && q.text.trim() ? alpha(C.mustard, "88") : C.line}` }}>
           <div className="flex items-center gap-2">
-            <span className="text-xs font-semibold" style={{ ...mono, color: C.mute }}>Câu {i + 1}</span>
+            <span className="text-xs font-semibold" style={{ ...mono, color: C.mute }}>{translate("Câu")} {i + 1}</span>
             <span className="ml-auto flex items-center gap-0.5" style={{ color: C.mute }}>
-              <button onClick={() => move(i, -1)} disabled={i === 0} className="p-1 hover:opacity-70 disabled:opacity-30" title="Lên"><ChevronUp size={15} /></button>
-              <button onClick={() => move(i, 1)} disabled={i === questions.length - 1} className="p-1 hover:opacity-70 disabled:opacity-30" title="Xuống"><ChevronDown size={15} /></button>
-              <button onClick={() => setQuestions((qs) => qs.filter((_, j) => j !== i))} disabled={questions.length === 1} className="p-1 hover:opacity-70 disabled:opacity-30" style={{ color: C.coral }} title="Xoá câu này"><Trash2 size={14} /></button>
+              <button onClick={() => move(i, -1)} disabled={i === 0} className="p-1 hover:opacity-70 disabled:opacity-30" title={translate("Lên")}><ChevronUp size={15} /></button>
+              <button onClick={() => move(i, 1)} disabled={i === questions.length - 1} className="p-1 hover:opacity-70 disabled:opacity-30" title={translate("Xuống")}><ChevronDown size={15} /></button>
+              <button onClick={() => setQuestions((qs) => qs.filter((_, j) => j !== i))} disabled={questions.length === 1} className="p-1 hover:opacity-70 disabled:opacity-30" style={{ color: C.coral }} title={translate("Xoá câu này")}><Trash2 size={14} /></button>
             </span>
           </div>
-          <textarea value={q.text} onChange={(e) => patch(i, { text: e.target.value })} rows={2} maxLength={1000} placeholder="Nội dung câu hỏi (hỗ trợ $công thức$ và code)" className="w-full px-3 py-2 rounded-xl text-sm outline-none resize-y" style={inputStyle} />
+          <textarea value={q.text} onChange={(e) => patch(i, { text: e.target.value })} rows={2} maxLength={1000} placeholder={translate("Nội dung câu hỏi (hỗ trợ $công thức$ và code)")} className="w-full px-3 py-2 rounded-xl text-sm outline-none resize-y" style={inputStyle} />
           <MarkupPreview text={q.text} />
           <div className="space-y-1.5">
             {q.options.map((o, k) => {
@@ -311,37 +311,37 @@ export default function QuizEditor({ quiz, doc, onCancel, onSaved }) {
                   <button
                     type="button"
                     onClick={() => patch(i, { correct: k })}
-                    title="Đánh dấu là đáp án đúng"
+                    title={translate("Đánh dấu là đáp án đúng")}
                     className="w-7 h-7 shrink-0 rounded-full flex items-center justify-center text-xs font-bold"
                     style={{ ...mono, background: isCorrect ? C.green : C.paper, color: isCorrect ? "#fff" : C.mute, border: `1px solid ${isCorrect ? C.green : C.line}` }}
                   >
                     {isCorrect ? <Check size={14} /> : LETTERS[k]}
                   </button>
-                  <input value={o} onChange={(e) => setOption(i, k, e.target.value)} maxLength={300} placeholder={`Lựa chọn ${LETTERS[k]}`} className="flex-1 min-w-0 px-3 py-1.5 rounded-lg text-sm outline-none" style={{ ...inputStyle, ...(isCorrect && { borderColor: C.green }) }} />
-                  <button onClick={() => removeOption(i, k)} disabled={q.options.length <= 2} className="p-1 hover:opacity-70 disabled:opacity-20" style={{ color: C.mute }} title="Bỏ lựa chọn"><Trash2 size={13} /></button>
+                  <input value={o} onChange={(e) => setOption(i, k, e.target.value)} maxLength={300} placeholder={translate("Lựa chọn {k}", { k: LETTERS[k] })} className="flex-1 min-w-0 px-3 py-1.5 rounded-lg text-sm outline-none" style={{ ...inputStyle, ...(isCorrect && { borderColor: C.green }) }} />
+                  <button onClick={() => removeOption(i, k)} disabled={q.options.length <= 2} className="p-1 hover:opacity-70 disabled:opacity-20" style={{ color: C.mute }} title={translate("Bỏ lựa chọn")}><Trash2 size={13} /></button>
                 </div>
               );
             })}
             {q.options.length < 6 && (
               <button onClick={() => patch(i, { options: [...q.options, ""] })} className="text-xs ml-9 hover:opacity-70" style={{ ...font, color: C.ink2 }}>
-                + Thêm lựa chọn
+                {translate("+ Thêm lựa chọn")}
               </button>
             )}
           </div>
-          {q.correct == null && q.text.trim() && <div className="text-[11px]" style={{ ...font, color: C.mustardDeep }}>Bấm vào chữ cái để chọn đáp án đúng.</div>}
-          <textarea value={q.explanation} onChange={(e) => patch(i, { explanation: e.target.value })} rows={1} maxLength={1000} placeholder="Giải thích đáp án (không bắt buộc, hiện sau khi trả lời)" className="w-full px-3 py-2 rounded-xl text-xs outline-none resize-y" style={inputStyle} />
+          {q.correct == null && q.text.trim() && <div className="text-[11px]" style={{ ...font, color: C.mustardDeep }}>{translate("Bấm vào chữ cái để chọn đáp án đúng.")}</div>}
+          <textarea value={q.explanation} onChange={(e) => patch(i, { explanation: e.target.value })} rows={1} maxLength={1000} placeholder={translate("Giải thích đáp án (không bắt buộc, hiện sau khi trả lời)")} className="w-full px-3 py-2 rounded-xl text-xs outline-none resize-y" style={inputStyle} />
         </div>
       ))}
 
       <button onClick={() => setQuestions((qs) => [...qs, blankQuestion()])} className="w-full flex items-center justify-center gap-1.5 py-2.5 rounded-2xl text-sm font-semibold hover:opacity-80" style={{ ...font, color: C.ink2, border: `1px dashed ${C.line}` }}>
-        <Plus size={15} /> Thêm câu hỏi
+        <Plus size={15} /> {translate("Thêm câu hỏi")}
       </button>
 
       {error && <div className="text-sm px-3 py-2 rounded-lg" style={{ ...font, background: alpha(C.coral, "1a"), color: C.coral }}>{error}</div>}
       <div className="flex justify-end gap-2">
-        <button onClick={onCancel} className="text-sm font-semibold px-4 py-2 rounded-full hover:opacity-80" style={{ ...font, color: C.ink2, border: `1px solid ${C.line}` }}>Huỷ</button>
+        <button onClick={onCancel} className="text-sm font-semibold px-4 py-2 rounded-full hover:opacity-80" style={{ ...font, color: C.ink2, border: `1px solid ${C.line}` }}>{translate("Huỷ")}</button>
         <button onClick={save} disabled={saving} className="flex items-center gap-1.5 text-sm font-semibold px-5 py-2 rounded-full hover:opacity-90 disabled:opacity-50" style={{ ...font, background: C.ink, color: C.paper }}>
-          {saving && <Loader2 size={14} className="animate-spin" />} {quiz ? "Lưu thay đổi" : "Đăng quiz"}
+          {saving && <Loader2 size={14} className="animate-spin" />} {quiz ? translate("Lưu thay đổi") : translate("Đăng quiz")}
         </button>
       </div>
     </div>

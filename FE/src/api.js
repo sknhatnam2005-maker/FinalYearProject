@@ -1,4 +1,4 @@
-import { translate } from "./i18n";
+import { translate, currentLang } from "./i18n";
 // Khi chạy dev (vite, cổng 5173) gọi thẳng BE ở cổng 5000; bản build được BE phục vụ chung một địa chỉ nên dùng "/api".
 // Muốn FE và BE ở hai địa chỉ khác nhau thì đặt VITE_API_URL lúc build, vd. https://api.example.com/api
 const API_URL = import.meta.env.VITE_API_URL || (import.meta.env.DEV ? "http://localhost:5000/api" : "/api");
@@ -20,7 +20,7 @@ async function request(path, options = {}) {
 
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    const err = new Error(data.message || "Có lỗi xảy ra, vui lòng thử lại");
+    const err = new Error(serverMessage(data.message, "Có lỗi xảy ra, vui lòng thử lại"));
     err.status = res.status;
     err.data = data; // vd. { code: "SUBJECT_MISMATCH", suggestion, hits }
     throw err;
@@ -28,6 +28,31 @@ async function request(path, options = {}) {
   return data;
 }
 
+// Câu lỗi BE trả về là tiếng Việt → dịch theo ngôn ngữ đang chọn.
+// Câu cố định có trong i18n.en.js; câu có chèn giá trị thì khớp theo mẫu dưới đây.
+const SERVER_PATTERNS = [
+  [/^Môn này đã có chương "(.+)"$/, 'This subject already has a chapter "$1"'],
+  [/^Nhóm tối đa (\d+) người$/, "Groups can have at most $1 members"],
+  [/^Chỉ thêm được bạn bè vào nhóm\.(.*)$/, "You can only add friends to a group.$1"],
+  [/^Vui lòng chờ (\d+) giây rồi gửi lại mã$/, "Please wait $1 seconds before requesting a new code"],
+  [/^Thời gian tập trung phải từ (\d+) đến (\d+) phút$/, "Focus time must be between $1 and $2 minutes"],
+  [/^(.*) Thử lại sau (\d+) phút\.$/, (m, msg, n) => `${translate(msg)} ${translate("Thử lại sau {n} phút.", { n })}`],
+  [/^@(\S+) đã có người dùng$/, "@$1 is already taken"],
+  [/^Nội dung có vẻ thuộc nhóm môn (.+), không phải (.+)\.$/, "This content seems to belong to $1, not $2."],
+  [/^Thẻ cần có cả mặt sau$/, "A card needs a back side"],
+  [/^Thẻ cần có cả mặt trước$/, "A card needs a front side"],
+  [/^Mỗi mặt thẻ tối đa (\d+) ký tự$/, "Each card side can have at most $1 characters"],
+  [/^Bộ "(.+)" đã đủ (\d+) thẻ$/, 'Deck "$1" already has the maximum of $2 cards'],
+  [/^Bộ "(.+)" đã có thẻ từ câu trả lời này$/, 'Deck "$1" already has a card from this answer'],
+  [/^Bộ "(.+)" đã có thẻ từ bài viết này$/, 'Deck "$1" already has a card from this post'],
+];
+function serverMessage(message, fallback) {
+  if (!message) return translate(fallback);
+  const exact = translate(message);
+  if (exact !== message || currentLang() !== "en") return exact;
+  for (const [re, en] of SERVER_PATTERNS) if (re.test(message)) return message.replace(re, en);
+  return message;
+}
 export const api = {
   register: (body) => request("/auth/register", { method: "POST", body: JSON.stringify(body) }),
   login: (body) => request("/auth/login", { method: "POST", body: JSON.stringify(body) }),
@@ -260,7 +285,7 @@ export async function streamAssistantChat(body, { onEvent, signal } = {}) {
   });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    const err = new Error(data.message || "Có lỗi xảy ra, vui lòng thử lại");
+    const err = new Error(serverMessage(data.message, "Có lỗi xảy ra, vui lòng thử lại"));
     err.status = res.status;
     err.data = data;
     throw err;
@@ -296,7 +321,7 @@ export const ACCEPTED_FILES = "application/pdf,image/jpeg,image/png,image/webp,i
 
 // Gửi nguyên nội dung file làm body (BE đọc bằng express.raw), không dùng multipart
 export async function uploadFile(file) {
-  if (file.size > MAX_UPLOAD_MB * 1024 * 1024) throw new Error(`"${file.name}" vượt quá ${MAX_UPLOAD_MB}MB`);
+  if (file.size > MAX_UPLOAD_MB * 1024 * 1024) throw new Error(translate("\"{name}\" vượt quá {MAX_UPLOAD_MB}MB", { name: file.name, MAX_UPLOAD_MB }));
   const token = getToken();
   const res = await fetch(`${API_URL}/files`, {
     method: "POST",
@@ -308,7 +333,7 @@ export async function uploadFile(file) {
     body: file,
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.message || "Tải file lên thất bại");
+  if (!res.ok) throw new Error(serverMessage(data.message, "Tải file lên thất bại"));
   return data;
 }
 
@@ -375,7 +400,7 @@ export function clearToken() {
 // Cắt giữa ảnh theo tỉ lệ width:height rồi thu nhỏ, trả về data URL JPEG
 export function resizeImage(file, width, height) {
   return new Promise((resolve, reject) => {
-    if (!file.type.startsWith("image/")) return reject(new Error("Vui lòng chọn file ảnh"));
+    if (!file.type.startsWith("image/")) return reject(new Error(translate("Vui lòng chọn file ảnh")));
     const img = new Image();
     img.onload = () => {
       const scale = Math.max(width / img.width, height / img.height);
@@ -388,7 +413,7 @@ export function resizeImage(file, width, height) {
       URL.revokeObjectURL(img.src);
       resolve(canvas.toDataURL("image/jpeg", 0.85));
     };
-    img.onerror = () => reject(new Error("Không đọc được ảnh"));
+    img.onerror = () => reject(new Error(translate("Không đọc được ảnh")));
     img.src = URL.createObjectURL(file);
   });
 }

@@ -3,6 +3,7 @@ import { Copy, Check } from "lucide-react";
 import { C } from "../constants";
 import { HashtagText } from "./Hashtag";
 
+import { translate } from "../i18n";
 // Nội dung có công thức toán và code (cú pháp quen thuộc kiểu Markdown):
 //   $x^2$ hoặc \( … \)        → công thức trong dòng
 //   $$ … $$ hoặc \[ … \]      → công thức riêng một dòng
@@ -142,8 +143,8 @@ function CodeBlock({ code, lang }) {
     <span className="code-block block my-2 rounded-xl overflow-hidden text-left" style={{ border: `1px solid ${C.line}` }}>
       <span className="flex items-center justify-between px-3 py-1 text-[11px]" style={{ ...mono, background: "var(--code-head)", color: C.mute }}>
         {label}
-        <button type="button" onClick={copy} className="flex items-center gap-1 hover:opacity-70" title="Sao chép code">
-          {copied ? <Check size={12} /> : <Copy size={12} />} {copied ? "Đã chép" : "Chép"}
+        <button type="button" onClick={copy} className="flex items-center gap-1 hover:opacity-70" title={translate("Sao chép code")}>
+          {copied ? <Check size={12} /> : <Copy size={12} />} {copied ? translate("Đã chép") : translate("Chép")}
         </button>
       </span>
       <pre className="m-0 px-3 py-2.5 overflow-x-auto text-[13px] leading-relaxed whitespace-pre" style={{ ...mono, background: "var(--code-bg)", color: C.ink }}>
@@ -194,13 +195,13 @@ function wrapSelection(el, value, setValue, before, after, placeholder) {
 // String.raw: viết LaTeX nguyên dạng, không phải nhân đôi dấu \
 const R = String.raw;
 const FORMULA_SAMPLES = [
-  { label: "Công thức trong dòng", before: "$", after: "$", placeholder: "x^2 + y^2 = r^2" },
-  { label: "Công thức riêng dòng", before: "\n$$\n", after: "\n$$\n", placeholder: R`\int_0^1 x^2\,dx = \frac{1}{3}` },
-  { label: "Phân số", before: R`$\frac{`, after: "}{b}$", placeholder: "a" },
-  { label: "Căn bậc hai", before: R`$\sqrt{`, after: "}$", placeholder: "x" },
-  { label: "Giới hạn", before: R`$\lim_{x \to 0} `, after: "$", placeholder: R`\frac{\sin x}{x}` },
-  { label: "Tổng", before: R`$\sum_{i=1}^{n} `, after: "$", placeholder: "i^2" },
-  { label: "Ma trận", before: "\n$$\n" + R`\begin{pmatrix} `, after: R` \end{pmatrix}` + "\n$$\n", placeholder: R`a & b \\ c & d` },
+  { label: translate("Công thức trong dòng"), before: "$", after: "$", placeholder: "x^2 + y^2 = r^2" },
+  { label: translate("Công thức riêng dòng"), before: "\n$$\n", after: "\n$$\n", placeholder: R`\int_0^1 x^2\,dx = \frac{1}{3}` },
+  { label: translate("Phân số"), before: R`$\frac{`, after: "}{b}$", placeholder: "a" },
+  { label: translate("Căn bậc hai"), before: R`$\sqrt{`, after: "}$", placeholder: "x" },
+  { label: translate("Giới hạn"), before: R`$\lim_{x \to 0} `, after: "$", placeholder: R`\frac{\sin x}{x}` },
+  { label: translate("Tổng"), before: R`$\sum_{i=1}^{n} `, after: "$", placeholder: "i^2" },
+  { label: translate("Ma trận"), before: "\n$$\n" + R`\begin{pmatrix} `, after: R` \end{pmatrix}` + "\n$$\n", placeholder: R`a & b \\ c & d` },
 ];
 
 // placement: "up" (ô bình luận ở cuối khung) | "down" (ô soạn bài ở đầu trang)
@@ -214,15 +215,15 @@ export function MarkupTools({ inputRef, value, setValue, size = 32, placement = 
   };
   return (
     <div className="relative flex items-center shrink-0">
-      <button type="button" className={btn} style={style} title="Chèn công thức toán (LaTeX)" onClick={() => setOpen((o) => !o)}>
+      <button type="button" className={btn} style={style} title={translate("Chèn công thức toán (LaTeX)")} onClick={() => setOpen((o) => !o)}>
         <span className="text-[17px] leading-none" style={{ fontFamily: "'Fraunces', serif" }}>∑</span>
       </button>
       <button
         type="button"
         className={btn}
         style={{ ...style, color: C.ink2 }}
-        title="Chèn khối code"
-        onClick={() => wrapSelection(inputRef.current, value, setValue, "\n```python\n", "\n```\n", "print('Xin chào')")}
+        title={translate("Chèn khối code")}
+        onClick={() => wrapSelection(inputRef.current, value, setValue, "\n```python\n", "\n```\n", translate("print('Xin chào')"))}
       >
         <span className="text-[11px] font-bold" style={mono}>{"</>"}</span>
       </button>
@@ -240,7 +241,7 @@ export function MarkupTools({ inputRef, value, setValue, size = 32, placement = 
               </button>
             ))}
             <div className="px-3 pt-1.5 mt-1 text-[11px] leading-snug" style={{ fontFamily: "'Inter', sans-serif", color: C.mute, borderTop: `1px solid ${C.line}` }}>
-              Gõ trực tiếp: <code style={mono}>$...$</code> trong dòng, <code style={mono}>$$...$$</code> riêng dòng, <code style={mono}>```</code> cho code.
+              {translate("Gõ trực tiếp:")} <code style={mono}>$...$</code> {translate("trong dòng,")} <code style={mono}>$$...$$</code> {translate("riêng dòng,")} <code style={mono}>```</code> {translate("cho code.")}
             </div>
           </div>
         </>
@@ -254,7 +255,7 @@ export function MarkupPreview({ text, className = "" }) {
   if (!hasMarkup(text)) return null;
   return (
     <div className={`rounded-xl px-3 py-2 ${className}`} style={{ background: C.paper, border: `1px dashed ${C.line}` }}>
-      <div className="text-[10px] font-semibold uppercase tracking-wide mb-1" style={{ ...mono, color: C.mute }}>Xem trước</div>
+      <div className="text-[10px] font-semibold uppercase tracking-wide mb-1" style={{ ...mono, color: C.mute }}>{translate("Xem trước")}</div>
       <div className="text-sm whitespace-pre-line break-words" style={{ fontFamily: "'Inter', sans-serif", color: C.ink2 }}>
         <RichText text={text} hashtags={false} />
       </div>

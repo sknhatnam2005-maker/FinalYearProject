@@ -9,6 +9,7 @@ import EmptyState from "./EmptyState";
 import LiveRoom from "./LiveRoom";
 import SubjectPicker from "./SubjectPicker";
 import VisibilityPicker, { loadLastVisibility } from "./VisibilityPicker";
+import { translate, translate as tr } from "../i18n";
 
 const font = { fontFamily: "'Inter', sans-serif" };
 const MIN_TITLE = 2; // khớp với BE/live.js
@@ -18,7 +19,7 @@ const MIN_TITLE = 2; // khớp với BE/live.js
 // Trả về { media, noMic }.
 async function getMedia(source) {
   if (!navigator.mediaDevices) {
-    throw new Error("Trình duyệt không cho dùng camera ở đây. Hãy mở bằng http://localhost hoặc HTTPS.");
+    throw new Error(tr("Trình duyệt không cho dùng camera ở đây. Hãy mở bằng http://localhost hoặc HTTPS."));
   }
   const video =
     source === "screen"
@@ -32,10 +33,10 @@ async function getMedia(source) {
 }
 
 function mediaError(err) {
-  if (err.name === "NotAllowedError") return "Bạn chưa cho phép dùng camera/micro. Hãy bật quyền trong trình duyệt rồi thử lại.";
-  if (err.name === "NotFoundError") return "Không tìm thấy camera trên máy. Bạn có thể chọn \"Chia sẻ màn hình\" để phát.";
-  if (err.name === "NotReadableError") return "Camera đang được ứng dụng khác sử dụng.";
-  return err.message || "Không mở được camera/micro.";
+  if (err.name === "NotAllowedError") return tr("Bạn chưa cho phép dùng camera/micro. Hãy bật quyền trong trình duyệt rồi thử lại.");
+  if (err.name === "NotFoundError") return tr("Không tìm thấy camera trên máy. Bạn có thể chọn \"Chia sẻ màn hình\" để phát.");
+  if (err.name === "NotReadableError") return tr("Camera đang được ứng dụng khác sử dụng.");
+  return err.message || tr("Không mở được camera/micro.");
 }
 
 function StartForm({ user, onStarted }) {
@@ -50,7 +51,7 @@ function StartForm({ user, onStarted }) {
     e.preventDefault();
     setError("");
     if (title.trim().length < MIN_TITLE) {
-      setError(`Nhập tiêu đề ít nhất ${MIN_TITLE} ký tự để mọi người biết buổi live về gì nhé.`);
+      setError(tr("Nhập tiêu đề ít nhất {n} ký tự để mọi người biết buổi live về gì nhé.", { n: MIN_TITLE }));
       return;
     }
     setStarting(true);
@@ -95,8 +96,8 @@ function StartForm({ user, onStarted }) {
           <Radio size={16} color={C.coral} />
         </span>
         <div>
-          <div className="font-semibold" style={{ fontFamily: "'Fraunces', serif", color: C.ink }}>Phát trực tiếp</div>
-          <div className="text-xs" style={{ ...font, color: C.mute }}>Giảng bài, giải đề, học nhóm cùng mọi người</div>
+          <div className="font-semibold" style={{ fontFamily: "'Fraunces', serif", color: C.ink }}>{tr("Phát trực tiếp@@form")}</div>
+          <div className="text-xs" style={{ ...font, color: C.mute }}>{tr("Giảng bài, giải đề, học nhóm cùng mọi người")}</div>
         </div>
       </div>
 
@@ -104,20 +105,20 @@ function StartForm({ user, onStarted }) {
         value={title}
         onChange={(e) => setTitle(e.target.value)}
         maxLength={120}
-        placeholder={user.role === "giang_vien" ? "Tiêu đề, vd. Chữa đề giữa kỳ Cơ sở dữ liệu" : "Tiêu đề, vd. Học nhóm ôn thi Toán"}
+        placeholder={tr(user.role === "giang_vien" ? translate("Tiêu đề, vd. Chữa đề giữa kỳ Cơ sở dữ liệu") : translate("Tiêu đề, vd. Học nhóm ôn thi Toán"))}
         className="w-full px-3 py-2.5 rounded-xl text-sm outline-none"
         style={{ ...font, background: C.paper, border: `1px solid ${C.line}`, color: C.ink }}
       />
 
       <div className="flex gap-2">
         {sourceBtn("camera", Camera, "Camera")}
-        {navigator.mediaDevices?.getDisplayMedia && sourceBtn("screen", MonitorUp, "Chia sẻ màn hình")}
+        {navigator.mediaDevices?.getDisplayMedia && sourceBtn("screen", MonitorUp, tr("Chia sẻ màn hình"))}
       </div>
 
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <div className="flex items-center gap-2 flex-wrap">
           <VisibilityPicker value={visibility} onChange={setVisibility} />
-          <SubjectPicker value={subject} onChange={setSubject} placeholder="Môn (không bắt buộc)" />
+          <SubjectPicker value={subject} onChange={setSubject} placeholder={tr("Môn (không bắt buộc)")} />
         </div>
         <button
           type="submit"
@@ -125,7 +126,7 @@ function StartForm({ user, onStarted }) {
           className="flex items-center gap-1.5 text-sm font-semibold px-4 py-2 rounded-full disabled:opacity-40"
           style={{ ...font, background: C.coral, color: "#fff" }}
         >
-          {starting ? <Loader2 size={15} className="animate-spin" /> : <Video size={15} />} Bắt đầu phát
+          {starting ? <Loader2 size={15} className="animate-spin" /> : <Video size={15} />} {tr("Bắt đầu phát")}
         </button>
       </div>
 
@@ -154,7 +155,7 @@ function StreamCard({ stream, onOpen }) {
       <div className="p-3 space-y-1">
         <div className="text-sm font-semibold leading-snug line-clamp-2" style={{ ...font, color: C.ink }}>{stream.title}</div>
         <div className="flex items-center gap-1.5 text-xs" style={{ ...font, color: C.mute }}>
-          {host.name} <RoleBadge role={host.role} /> · bắt đầu {timeAgo(stream.startedAt)}
+          {host.name} <RoleBadge role={host.role} /> · {tr("bắt đầu {t}", { t: timeAgo(stream.startedAt) })}
         </div>
         {stream.subject && <SubjectTag name={stream.subject} />}
       </div>
@@ -189,7 +190,7 @@ export default function LivePage({ currentUser, openStreamId, onOpened, minimize
   const openStream = async (s) => {
     setError("");
     const isHost = String(s.host?._id) === String(currentUser.id);
-    if (isHost) return setError("Bạn đang phát buổi này ở một tab khác.");
+    if (isHost) return setError(tr("Bạn đang phát buổi này ở một tab khác."));
     setRoom({ stream: s, isHost: false });
   };
 
@@ -202,7 +203,7 @@ export default function LivePage({ currentUser, openStreamId, onOpened, minimize
     if (roomRef.current?.stream._id === openStreamId) return onOpened?.(); // đang ở đúng phòng này rồi
     api
       .getLiveStream(openStreamId)
-      .then((s) => (s.status === "live" ? openStream(s) : setError("Buổi phát trực tiếp đã kết thúc.")))
+      .then((s) => (s.status === "live" ? openStream(s) : setError(tr("Buổi phát trực tiếp đã kết thúc."))))
       .catch((err) => setError(err.message))
       .finally(() => onOpened?.());
   }, [openStreamId]);
@@ -235,7 +236,7 @@ export default function LivePage({ currentUser, openStreamId, onOpened, minimize
       {error && <div className="text-xs px-3 py-2 rounded-lg" style={{ ...font, background: `${alpha(C.coral, "1a")}`, color: C.coral }}>{error}</div>}
 
       <div className="text-xs font-semibold uppercase tracking-wide px-1" style={{ fontFamily: "'IBM Plex Mono', monospace", color: C.mute }}>
-        Đang phát trực tiếp
+        {tr("Đang phát trực tiếp")}
       </div>
       {loading ? (
         <div className="flex justify-center py-8">
@@ -248,7 +249,7 @@ export default function LivePage({ currentUser, openStreamId, onOpened, minimize
           ))}
         </div>
       ) : (
-        <EmptyState icon={Radio} title="Chưa có ai đang phát" body="Hãy là người đầu tiên mở lớp học trực tiếp!" />
+        <EmptyState icon={Radio} title={tr("Chưa có ai đang phát")} body={tr("Hãy là người đầu tiên mở lớp học trực tiếp!")} />
       )}
     </div>
   );

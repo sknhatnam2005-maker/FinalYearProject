@@ -6,6 +6,7 @@ import { RichText } from "./Markup";
 import { AskAIButton } from "./Assistant";
 import SubjectTag from "./SubjectTag";
 
+import { translate } from "../i18n";
 // Ôn thẻ kiểu Anki: xem mặt trước → "Hiện đáp án" → tự chấm Lại / Khó / Tốt / Dễ.
 // Lịch ôn tính ở BE (BE/srs.js); mỗi nút hiện trước bao lâu nữa gặp lại thẻ.
 
@@ -15,22 +16,22 @@ const serif = { fontFamily: "'Fraunces', serif", color: C.ink };
 
 const LEARN_AHEAD = 20 * 60_000; // khớp SRS.learnAhead ở BE
 const RATINGS = [
-  { value: 1, label: "Lại", hint: "Quên rồi", color: C.coral },
-  { value: 2, label: "Khó", hint: "Nhớ nhưng chật vật", color: C.mustardDeep },
-  { value: 3, label: "Tốt", hint: "Nhớ được", color: C.green },
-  { value: 4, label: "Dễ", hint: "Quá dễ", color: C.ink2 },
+  { value: 1, label: translate("Lại"), hint: translate("Quên rồi"), color: C.coral },
+  { value: 2, label: translate("Khó"), hint: translate("Nhớ nhưng chật vật"), color: C.mustardDeep },
+  { value: 3, label: translate("Tốt"), hint: translate("Nhớ được"), color: C.green },
+  { value: 4, label: translate("Dễ"), hint: translate("Quá dễ"), color: C.ink2 },
 ];
 
 // "1 phút", "10 phút", "3 ngày", "2,5 tháng"
 export function formatInterval(ms) {
   const min = Math.round(ms / 60_000);
-  if (min < 60) return `${Math.max(1, min)} phút`;
+  if (min < 60) return translate("{v} phút", { v: Math.max(1, min) });
   const hours = Math.round(ms / 3_600_000);
-  if (hours < 24) return `${hours} giờ`;
+  if (hours < 24) return translate("{hours} giờ", { hours });
   const days = Math.round(ms / 86_400_000);
-  if (days < 30) return `${days} ngày`;
-  if (days < 365) return `${(days / 30).toFixed(1).replace(".0", "").replace(".", ",")} tháng`;
-  return `${(days / 365).toFixed(1).replace(".0", "").replace(".", ",")} năm`;
+  if (days < 30) return translate("{days} ngày", { days });
+  if (days < 365) return translate("{v} tháng", { v: (days / 30).toFixed(1).replace(".0", "").replace(".", ",") });
+  return translate("{v} năm", { v: (days / 365).toFixed(1).replace(".0", "").replace(".", ",") });
 }
 
 // "hôm nay 14:30", "ngày mai", "thứ Hai 10/11"
@@ -38,8 +39,8 @@ export function formatDue(date) {
   const d = new Date(date);
   const today = new Date();
   const dayDiff = Math.round((new Date(d).setHours(0, 0, 0, 0) - new Date(today).setHours(0, 0, 0, 0)) / 86_400_000);
-  if (dayDiff <= 0) return `hôm nay ${d.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}`;
-  if (dayDiff === 1) return "ngày mai";
+  if (dayDiff <= 0) return translate("hôm nay {v}", { v: d.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }) });
+  if (dayDiff === 1) return translate("ngày mai");
   return d.toLocaleDateString("vi-VN", { weekday: "long", day: "numeric", month: "numeric" });
 }
 
@@ -55,7 +56,7 @@ function pickNext(queue, pending, now = Date.now()) {
   return later.length ? { card: later[0], from: "pending" } : { card: null };
 }
 
-export function ReviewSession({ deckId = null, title = "Ôn tập hôm nay", onExit, onOpenPost }) {
+export function ReviewSession({ deckId = null, title = translate("Ôn tập hôm nay"), onExit, onOpenPost }) {
   const [queue, setQueue] = useState(null);
   const [pending, setPending] = useState([]);
   const [current, setCurrent] = useState(null);
@@ -120,7 +121,7 @@ export function ReviewSession({ deckId = null, title = "Ôn tập hôm nay", onE
   const header = (
     <div className="flex items-center gap-3">
       <button onClick={exit} className="flex items-center gap-1.5 text-sm hover:opacity-70 shrink-0" style={{ ...font, color: C.ink2 }}>
-        <ArrowLeft size={16} /> Thoát
+        <ArrowLeft size={16} /> {translate("Thoát")}
       </button>
       <span className="flex-1 min-w-0 text-sm font-semibold truncate text-center" style={{ ...font, color: C.ink }}>{title}</span>
       <span className="w-14 shrink-0" />
@@ -149,15 +150,15 @@ export function ReviewSession({ deckId = null, title = "Ôn tập hôm nay", onE
         {header}
         <div className="rounded-2xl p-8 text-center space-y-3" style={{ background: C.card, border: `1px solid ${C.line}` }}>
           <div className="text-4xl">{stats.reviewed ? "🎉" : "✅"}</div>
-          <div className="text-xl" style={{ ...serif, fontWeight: 700 }}>{stats.reviewed ? "Xong lượt ôn hôm nay!" : "Không còn thẻ nào cần ôn"}</div>
+          <div className="text-xl" style={{ ...serif, fontWeight: 700 }}>{stats.reviewed ? translate("Xong lượt ôn hôm nay!") : translate("Không còn thẻ nào cần ôn")}</div>
           {stats.reviewed > 0 && (
             <p className="text-sm" style={{ ...font, color: C.ink2 }}>
-              Bạn đã ôn <b>{stats.reviewed}</b> lượt{stats.again > 0 && <>, trong đó <b>{stats.again}</b> lần bấm "Lại"</>}.
+              {translate("Bạn đã ôn")} <b>{stats.reviewed}</b> {translate("lượt")}{stats.again > 0 && <>{translate(", trong đó")} <b>{stats.again}</b> {translate("lần bấm \"Lại\"")}</>}.
             </p>
           )}
           <p className="text-sm flex items-center justify-center gap-1.5" style={{ ...font, color: C.mute }}>
             <CalendarClock size={14} />
-            {nextDue ? <>Lần ôn tiếp theo: <b style={{ color: C.ink2 }}>{formatDue(nextDue)}</b> — Góc Học sẽ nhắc bạn.</> : "Thêm thẻ mới để bắt đầu lịch ôn."}
+            {nextDue ? <>{translate("Lần ôn tiếp theo:")} <b style={{ color: C.ink2 }}>{formatDue(nextDue)}</b> {translate("— Góc Học sẽ nhắc bạn.")}</> : translate("Thêm thẻ mới để bắt đầu lịch ôn.")}
           </p>
           <button onClick={exit} className="text-sm font-semibold px-5 py-2 rounded-full" style={{ ...font, background: C.ink, color: C.paper }}>
             Xong
@@ -178,9 +179,9 @@ export function ReviewSession({ deckId = null, title = "Ôn tập hôm nay", onE
       {header}
       <div className="flex items-center justify-center gap-4 text-sm font-semibold" style={mono}>
         {[
-          ["new", "Mới"],
-          ["learning", "Đang học"],
-          ["review", "Ôn lại"],
+          ["new", translate("Mới")],
+          ["learning", translate("Đang học")],
+          ["review", translate("Ôn lại")],
         ].map(([k, label]) => (
           <span key={k} title={label} className="flex items-center gap-1" style={{ color: KIND_COLOR[k], textDecoration: k === kind ? "underline" : "none", textUnderlineOffset: 4 }}>
             {counts[k]} <span className="text-[11px] font-normal" style={{ color: C.mute }}>{label}</span>
@@ -214,17 +215,17 @@ export function ReviewSession({ deckId = null, title = "Ôn tập hôm nay", onE
                 className="self-start mt-3 flex items-center gap-1 text-xs hover:opacity-70"
                 style={{ ...font, color: C.green }}
               >
-                <ExternalLink size={12} /> Xem bài gốc
+                <ExternalLink size={12} /> {translate("Xem bài gốc")}
               </button>
             )}
             <AskAIButton
               variant="link"
               size={12}
               className="self-start mt-2 text-xs"
-              prompt="Giải thích thêm về thẻ này: vì sao đáp án như vậy, mẹo ghi nhớ và một ví dụ"
+              prompt={translate("Giải thích thêm về thẻ này: vì sao đáp án như vậy, mẹo ghi nhớ và một ví dụ")}
               context={{ card: { front: current.front, back: current.back, subject: current.subject, deckTitle: current.deckTitle } }}
             >
-              Giải thích thêm
+              {translate("Giải thích thêm")}
             </AskAIButton>
           </>
         ) : (
@@ -239,7 +240,7 @@ export function ReviewSession({ deckId = null, title = "Ôn tập hôm nay", onE
               key={r.value}
               onClick={() => rate(r.value)}
               disabled={busy}
-              title={`${r.hint} — phím ${r.value}`}
+              title={translate("{hint} — phím {value}", { hint: r.hint, value: r.value })}
               className="flex flex-col items-center py-2.5 rounded-2xl hover:opacity-90 disabled:opacity-50"
               style={{ ...font, background: alpha(r.color, "14"), border: `1px solid ${alpha(r.color, "55")}` }}
             >
@@ -254,11 +255,11 @@ export function ReviewSession({ deckId = null, title = "Ôn tập hôm nay", onE
           className="w-full py-3 rounded-2xl text-sm font-semibold hover:opacity-90"
           style={{ ...font, background: C.ink, color: C.paper }}
         >
-          Hiện đáp án <span className="text-[11px] opacity-60" style={mono}>Space</span>
+          {translate("Hiện đáp án")} <span className="text-[11px] opacity-60" style={mono}>Space</span>
         </button>
       )}
       <p className="text-center text-[11px]" style={{ ...font, color: C.mute }}>
-        {revealed ? "Tự chấm thật lòng: thẻ khó sẽ gặp lại sớm, thẻ dễ giãn ra lâu hơn. Phím 1–4 hoặc Space = Tốt." : "Nhớ lại đáp án trong đầu trước, rồi mới mở."}
+        {revealed ? translate("Tự chấm thật lòng: thẻ khó sẽ gặp lại sớm, thẻ dễ giãn ra lâu hơn. Phím 1–4 hoặc Space = Tốt.") : translate("Nhớ lại đáp án trong đầu trước, rồi mới mở.")}
       </p>
       {error && <div className="text-xs px-3 py-2 rounded-lg" style={{ ...font, background: alpha(C.coral, "1a"), color: C.coral }}>{error}</div>}
     </div>
@@ -274,21 +275,21 @@ export function TodayPanel({ summary, onReviewAll, onReviewDeck }) {
       <div className="flex items-center gap-3 flex-wrap">
         <BookOpenCheck size={20} color={C.green} />
         <div className="flex-1 min-w-0">
-          <div className="text-sm font-semibold" style={{ ...font, color: C.ink }}>Ôn tập hôm nay</div>
+          <div className="text-sm font-semibold" style={{ ...font, color: C.ink }}>{translate("Ôn tập hôm nay")}</div>
           <div className="text-xs" style={{ ...font, color: C.ink2 }}>
             {total ? (
               <>
-                <b style={{ color: KIND_COLOR.review }}>{summary.due}</b> thẻ đến hạn · <b style={{ color: KIND_COLOR.new }}>{summary.newToday}</b> thẻ mới
-                <span style={{ color: C.mute }}> · khoảng {Math.max(1, Math.round((summary.due * 8 + summary.newToday * 20) / 60))} phút</span>
+                <b style={{ color: KIND_COLOR.review }}>{summary.due}</b> {translate("thẻ đến hạn ·")} <b style={{ color: KIND_COLOR.new }}>{summary.newToday}</b> {translate("thẻ mới")}
+                <span style={{ color: C.mute }}> {translate("· khoảng")} {Math.max(1, Math.round((summary.due * 8 + summary.newToday * 20) / 60))} {translate("phút")}</span>
               </>
             ) : (
-              <>Đã ôn xong! {summary.nextDue && <>Lần tiếp theo: {formatDue(summary.nextDue)}.</>}</>
+              <>{translate("Đã ôn xong!")} {summary.nextDue && <>{translate("Lần tiếp theo:")} {formatDue(summary.nextDue)}.</>}</>
             )}
           </div>
         </div>
         {total > 0 && (
           <button onClick={onReviewAll} className="text-sm font-semibold px-4 py-2 rounded-full hover:opacity-90 shrink-0" style={{ ...font, background: C.green, color: "#fff" }}>
-            Ôn tất cả
+            {translate("Ôn tất cả")}
           </button>
         )}
       </div>

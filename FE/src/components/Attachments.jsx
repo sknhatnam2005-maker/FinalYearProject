@@ -4,6 +4,7 @@ import { C, alpha } from "../constants";
 import { fileUrl, formatSize } from "../api";
 import { useAssistant } from "./Assistant";
 
+import { translate } from "../i18n";
 const font = { fontFamily: "'Inter', sans-serif" };
 
 export function DocMeta({ lecturer }) {
@@ -56,7 +57,7 @@ export default function Attachments({ items, lecturer, postId, subject }) {
           </a>
           <a
             href={fileUrl(a.fileId, { download: true })}
-            title="Tải về"
+            title={translate("Tải về")}
             className="p-2 rounded-full hover:opacity-70 shrink-0"
             style={{ color: C.ink2 }}
           >
@@ -65,8 +66,8 @@ export default function Attachments({ items, lecturer, postId, subject }) {
           {assistant?.enabled && (
             <button
               type="button"
-              onClick={() => assistant.ask("Tóm tắt tài liệu này: nội dung chính, các ý quan trọng cần nhớ", { document: { fileId: a.fileId, name: a.name, subject, postId, lecturer } })}
-              title="Tóm tắt bằng trợ lý AI"
+              onClick={() => assistant.ask(translate("Tóm tắt tài liệu này: nội dung chính, các ý quan trọng cần nhớ"), { document: { fileId: a.fileId, name: a.name, subject, postId, lecturer } })}
+              title={translate("Tóm tắt bằng trợ lý AI")}
               className="p-2 rounded-full hover:opacity-70 shrink-0"
               style={{ color: C.green }}
             >

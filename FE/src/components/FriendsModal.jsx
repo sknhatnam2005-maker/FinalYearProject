@@ -5,13 +5,14 @@ import { api } from "../api";
 import Avatar from "./Avatar";
 import FriendButton from "./FriendButton";
 
+import { translate } from "../i18n";
 const font = { fontFamily: "'Inter', sans-serif" };
 const mono = { fontFamily: "'IBM Plex Mono', monospace" };
 
 const TABS = [
-  { key: "friends", label: "Bạn bè", empty: "Bạn chưa có người bạn nào. Hãy tìm bạn bằng ô tìm kiếm (gõ @username)." },
-  { key: "incoming", label: "Lời mời nhận được", empty: "Không có lời mời kết bạn nào đang chờ." },
-  { key: "outgoing", label: "Đã gửi", empty: "Bạn chưa gửi lời mời nào đang chờ chấp nhận." },
+  { key: "friends", label: translate("Bạn bè"), empty: translate("Bạn chưa có người bạn nào. Hãy tìm bạn bằng ô tìm kiếm (gõ @username).") },
+  { key: "incoming", label: translate("Lời mời nhận được"), empty: translate("Không có lời mời kết bạn nào đang chờ.") },
+  { key: "outgoing", label: translate("Đã gửi"), empty: translate("Bạn chưa gửi lời mời nào đang chờ chấp nhận.") },
 ];
 
 export default function FriendsModal({ initialTab = "friends", onClose, onOpenPerson, onFriendCountChange }) {
@@ -65,7 +66,7 @@ export default function FriendsModal({ initialTab = "friends", onClose, onOpenPe
         <div className="px-4 pt-4 pb-3" style={{ borderBottom: `1px solid ${C.line}` }}>
           <div className="flex items-center justify-between">
             <span className="text-base font-semibold" style={{ color: C.ink, fontFamily: "'Fraunces', serif" }}>
-              Bạn bè
+              {translate("Bạn bè")}
             </span>
             <button onClick={onClose} className="p-1 rounded-full hover:opacity-70" style={{ color: C.mute }}>
               <X size={18} />
@@ -107,7 +108,7 @@ export default function FriendsModal({ initialTab = "friends", onClose, onOpenPe
               <input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Tìm trong danh sách..."
+                placeholder={translate("Tìm trong danh sách...")}
                 className="flex-1 bg-transparent outline-none text-sm"
                 style={{ ...font, color: C.ink }}
               />
@@ -143,7 +144,7 @@ export default function FriendsModal({ initialTab = "friends", onClose, onOpenPe
           ) : (
             <div className="px-6 py-12 flex flex-col items-center gap-2 text-center" style={{ ...font, color: C.mute }}>
               <Users size={28} />
-              <span className="text-sm">{q ? `Không có ai khớp "${query}".` : TABS.find((t) => t.key === tab).empty}</span>
+              <span className="text-sm">{q ? translate("Không có ai khớp \"{query}\".", { query }) : TABS.find((t) => t.key === tab).empty}</span>
             </div>
           )}
         </div>

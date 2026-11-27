@@ -3,6 +3,7 @@ import { ImagePlus, Smile, Loader2, X, Search } from "lucide-react";
 import { C } from "../constants";
 import { api, uploadFile, compressImage, fileUrl } from "../api";
 
+import { translate } from "../i18n";
 // Ảnh / emoji / GIF dùng chung cho ô bình luận và ô nhắn tin.
 
 const font = { fontFamily: "'Inter', sans-serif" };
@@ -70,7 +71,7 @@ export function useMediaAttachment(onError) {
 
   const attachFile = async (file) => {
     if (!file) return;
-    if (!IMAGE_TYPES.includes(file.type)) return onError?.("Chỉ gửi được ảnh JPG, PNG, WebP hoặc GIF");
+    if (!IMAGE_TYPES.includes(file.type)) return onError?.(translate("Chỉ gửi được ảnh JPG, PNG, WebP hoặc GIF"));
     const my = ++token.current;
     const localUrl = URL.createObjectURL(file);
     const { width, height } = await imageSize(localUrl);
@@ -127,10 +128,10 @@ export function MediaView({ media, maxWidth = 240, maxHeight = 260 }) {
   const ratio = media.width && media.height ? media.width / media.height : null;
   const width = ratio ? Math.min(maxWidth, maxHeight * ratio) : undefined;
   return (
-    <a href={media.kind === "gif" ? media.url : fileUrl(media.fileId)} target="_blank" rel="noreferrer" className="block max-w-full" title={media.kind === "gif" ? "GIF" : "Xem ảnh gốc"}>
+    <a href={media.kind === "gif" ? media.url : fileUrl(media.fileId)} target="_blank" rel="noreferrer" className="block max-w-full" title={media.kind === "gif" ? "GIF" : translate("Xem ảnh gốc")}>
       <img
         src={src}
-        alt={media.kind === "gif" ? "GIF" : "Ảnh"}
+        alt={media.kind === "gif" ? "GIF" : translate("Ảnh")}
         loading="lazy"
         className="block rounded-xl max-w-full object-cover"
         style={{
@@ -162,7 +163,7 @@ export function MediaPreview({ media, onRemove }) {
       <button
         type="button"
         onClick={onRemove}
-        title="Bỏ ảnh"
+        title={translate("Bỏ ảnh")}
         className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full flex items-center justify-center"
         style={{ background: C.ink, color: C.paper }}
       >
@@ -195,7 +196,7 @@ export function EmojiPanel({ onPick }) {
           <button
             key={g.name}
             type="button"
-            title={g.name}
+            title={translate(g.name)}
             onClick={() => setGroup(i)}
             className="flex-1 py-1.5 text-lg rounded-t-lg"
             style={{ background: i === group ? C.paper : "transparent" }}
@@ -273,7 +274,7 @@ function GifPanel({ onPick, onUploadGif }) {
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Tìm GIF (vd. haha, cảm ơn, mệt)"
+            placeholder={translate("Tìm GIF (vd. haha, cảm ơn, mệt)")}
             autoFocus
             className="flex-1 bg-transparent outline-none text-sm"
             style={{ ...font, color: C.ink }}
@@ -291,7 +292,7 @@ function GifPanel({ onPick, onUploadGif }) {
             className="text-xs font-semibold px-3 py-1.5 rounded-full hover:opacity-80"
             style={{ ...font, background: C.ink, color: C.paper }}
           >
-            Tải GIF từ máy
+            {translate("Tải GIF từ máy")}
           </button>
         </div>
       ) : (
@@ -309,7 +310,7 @@ function GifPanel({ onPick, onUploadGif }) {
             </button>
           ))}
           {!loading && !gifs.length && (
-            <div className="text-xs text-center py-6" style={{ ...font, color: C.mute, columnSpan: "all" }}>Không tìm thấy GIF nào.</div>
+            <div className="text-xs text-center py-6" style={{ ...font, color: C.mute, columnSpan: "all" }}>{translate("Không tìm thấy GIF nào.")}</div>
           )}
         </div>
       )}
@@ -331,7 +332,7 @@ export function MediaTools({ attachment, onEmoji, align = "left", size = 32 }) {
 
   return (
     <div className="relative flex items-center shrink-0">
-      <button type="button" className={btn} style={style} title="Gửi ảnh" disabled={attachment.uploading} onClick={() => fileInput.current?.click()}>
+      <button type="button" className={btn} style={style} title={translate("Gửi ảnh")} disabled={attachment.uploading} onClick={() => fileInput.current?.click()}>
         <ImagePlus size={17} />
       </button>
       <button type="button" className={btn} style={{ ...style, color: open === "emoji" ? C.ink : C.ink2 }} title="Emoji" onClick={() => setOpen((o) => (o === "emoji" ? null : "emoji"))}>

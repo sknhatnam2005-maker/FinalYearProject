@@ -7,21 +7,21 @@ import RoleBadge from "./RoleBadge";
 import EmptyState from "./EmptyState";
 import { useFocus, MODES, formatClock } from "./Focus";
 import { AskAIButton } from "./Assistant";
-import { translate as tr } from "../i18n";
+import { translate, translate as tr } from "../i18n";
 
 const font = { fontFamily: "'Inter', sans-serif" };
 const mono = { fontFamily: "'IBM Plex Mono', monospace" };
 const serif = { fontFamily: "'Fraunces', serif", color: C.ink };
 
 const PERIODS = [
-  { key: "week", label: "Tuần này" },
-  { key: "month", label: "Tháng này" },
-  { key: "all", label: "Mọi lúc" },
-  { key: "streak", label: "Chuỗi ngày" },
+  { key: "week", label: translate("Tuần này") },
+  { key: "month", label: translate("Tháng này") },
+  { key: "all", label: translate("Mọi lúc") },
+  { key: "streak", label: translate("Chuỗi ngày") },
 ];
 const SCOPES = [
-  { key: "all", label: "Mọi người@@focus", icon: Globe },
-  { key: "friends", label: "Bạn bè", icon: Users },
+  { key: "all", label: translate("Mọi người@@focus"), icon: Globe },
+  { key: "friends", label: translate("Bạn bè"), icon: Users },
 ];
 const WEEKDAYS = ["T2@@weekday", "T3@@weekday", "T4@@weekday", "T5@@weekday", "T6@@weekday", "T7@@weekday", "CN@@weekday"];
 const MEDALS = ["#E8A33D", "#A7A9AC", "#C07A47"];
@@ -203,7 +203,7 @@ function TimerCard({ subjects }) {
             style={{ ...font, background: mode.color, color: "#fff" }}
           >
             {starting ? <Loader2 size={16} className="animate-spin" /> : <Play size={16} />}
-            {tr(idle ? "Bắt đầu" : "Tiếp tục@@timer")}
+            {tr(idle ? translate("Bắt đầu") : translate("Tiếp tục@@timer"))}
           </button>
         )}
         {timer.mode === "focus" ? (
@@ -229,7 +229,7 @@ function TimerCard({ subjects }) {
 
       {lastResult && (
         <div className="mt-4 text-sm px-3 py-2 rounded-xl" style={{ ...font, background: `${alpha(C.green, "18")}`, color: C.greenDeep }}>
-          {tr(lastResult.early ? "Đã dừng sớm" : "Hoàn thành phiên")} · <b>{tr("+{n} phút", { n: lastResult.minutes })}</b>
+          {tr(lastResult.early ? translate("Đã dừng sớm") : translate("Hoàn thành phiên"))} · <b>{tr("+{n} phút", { n: lastResult.minutes })}</b>
           {lastResult.streakExtended && <> · 🔥 {tr("Giữ được chuỗi ngày học!")}</>}
         </div>
       )}
@@ -424,7 +424,7 @@ function Leaderboard({ currentUserId, onOpenPerson }) {
                 <LeaderRow entry={data.me} by={by} highlight onOpenPerson={onOpenPerson} />
               ) : (
                 <p className="text-xs text-center py-2" style={{ ...font, color: C.mute }}>
-                  {tr(by === "streak" ? "Bạn chưa có chuỗi ngày học nào." : "Bạn chưa có phút học nào trong khoảng này.")} {tr("Bắt đầu một phiên để lên bảng!")}
+                  {tr(by === "streak" ? translate("Bạn chưa có chuỗi ngày học nào.") : translate("Bạn chưa có phút học nào trong khoảng này."))} {tr("Bắt đầu một phiên để lên bảng!")}
                 </p>
               )}
             </div>
@@ -434,7 +434,7 @@ function Leaderboard({ currentUserId, onOpenPerson }) {
         <EmptyState
           icon={Trophy}
           title={tr("Bảng còn trống")}
-          body={tr(scope === "friends" ? "Bạn bè của bạn chưa học phiên nào. Rủ họ cùng học nhé!" : "Hãy là người đầu tiên hoàn thành một phiên Pomodoro.")}
+          body={tr(scope === "friends" ? translate("Bạn bè của bạn chưa học phiên nào. Rủ họ cùng học nhé!") : translate("Hãy là người đầu tiên hoàn thành một phiên Pomodoro."))}
         />
       )}
       {by === "minutes" && data?.since && (

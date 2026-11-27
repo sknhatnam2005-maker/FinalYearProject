@@ -10,6 +10,7 @@ import { DocMeta } from "./Attachments";
 import { SaveButton } from "./Saved";
 import { useAssistant, AskAIButton } from "./Assistant";
 
+import { translate } from "../i18n";
 const font = { fontFamily: "'Inter', sans-serif" };
 const mono = { fontFamily: "'IBM Plex Mono', monospace" };
 const EMPTY_FILTERS = { subject: "", type: "", q: "" };
@@ -39,17 +40,17 @@ function DocCard({ doc, onOpenPost }) {
         </div>
         <DocMeta lecturer={doc.lecturer} />
         <div className="text-[11px] mt-auto pt-1" style={{ ...font, color: C.mute }}>
-          {doc.author?.name || "Người dùng"} · {timeAgo(doc.createdAt)} · {formatSize(doc.size)}
+          {doc.author?.name || translate("Người dùng")} · {timeAgo(doc.createdAt)} · {formatSize(doc.size)}
         </div>
       </div>
       <div className="flex" style={{ borderTop: `1px solid ${C.line}` }}>
         {[
           { icon: ExternalLink, label: "Xem", href: fileUrl(doc._id), target: "_blank" },
-          { icon: Download, label: "Tải", href: fileUrl(doc._id, { download: true }) },
-          { icon: MessageSquareText, label: "Bài đăng", onClick: () => onOpenPost(doc.postId) },
+          { icon: Download, label: translate("Tải"), href: fileUrl(doc._id, { download: true }) },
+          { icon: MessageSquareText, label: translate("Bài đăng"), onClick: () => onOpenPost(doc.postId) },
           // Trợ lý AI đọc thẳng file (PDF / ảnh) và tóm tắt trong khung chat
           ...(assistant?.enabled
-            ? [{ icon: Sparkles, label: "Tóm tắt", onClick: () => assistant.ask("Tóm tắt tài liệu này: nội dung chính, các ý quan trọng cần nhớ", { document: { fileId: doc._id, name: doc.name, subject: doc.subject, postId: doc.postId, lecturer: doc.lecturer } }) }]
+            ? [{ icon: Sparkles, label: translate("Tóm tắt"), onClick: () => assistant.ask(translate("Tóm tắt tài liệu này: nội dung chính, các ý quan trọng cần nhớ"), { document: { fileId: doc._id, name: doc.name, subject: doc.subject, postId: doc.postId, lecturer: doc.lecturer } }) }]
             : []),
         ].map(({ icon: Icon, label, ...action }, i) => {
           const Tag = action.href ? "a" : "button";
@@ -139,14 +140,14 @@ export default function LibraryPage({ onOpenPost }) {
         <div className="flex items-center justify-between gap-2">
           <div>
             <div className="text-lg" style={{ fontFamily: "'Fraunces', serif", color: C.ink, fontWeight: 700 }}>
-              Thư viện tài liệu
+              {translate("Thư viện tài liệu")}
             </div>
             <div className="text-xs" style={{ ...font, color: C.mute }}>
-              Slide, đề thi, ghi chép được chia sẻ trong các bài đăng
+              {translate("Slide, đề thi, ghi chép được chia sẻ trong các bài đăng")}
             </div>
           </div>
           <div className="flex items-center gap-2 shrink-0">
-          <AskAIButton prompt="Tìm giúp tôi tài liệu về " send={false} title="Mô tả tài liệu cần tìm, trợ lý sẽ tìm trong Thư viện">Nhờ AI tìm</AskAIButton>
+          <AskAIButton prompt={translate("Tìm giúp tôi tài liệu về")} send={false} title={translate("Mô tả tài liệu cần tìm, trợ lý sẽ tìm trong Thư viện")}>{translate("Nhờ AI tìm")}</AskAIButton>
           {activeCount > 0 && (
             <button
               onClick={() => {
@@ -156,7 +157,7 @@ export default function LibraryPage({ onOpenPost }) {
               className="flex items-center gap-1 text-xs font-medium hover:opacity-70 shrink-0"
               style={{ ...font, color: C.coral }}
             >
-              <X size={13} /> Xoá bộ lọc ({activeCount})
+              <X size={13} /> {translate("Xoá bộ lọc (")}{activeCount})
             </button>
           )}
           </div>
@@ -167,7 +168,7 @@ export default function LibraryPage({ onOpenPost }) {
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Tìm theo tên file, mô tả, giảng viên..."
+            placeholder={translate("Tìm theo tên file, mô tả, giảng viên...")}
             className="flex-1 bg-transparent outline-none text-sm"
             style={{ ...font, color: C.ink }}
           />
@@ -176,7 +177,7 @@ export default function LibraryPage({ onOpenPost }) {
         {/* Chỉ hiện các môn đang có tài liệu; muốn môn khác thì chọn qua ô tìm môn */}
         <div className="flex items-center gap-1.5">
           <div className="shrink-0 max-w-[50%]">
-            <SubjectPicker all placeholder="Tìm môn..." value={filters.subject} onChange={(label) => setFilters((f) => ({ ...f, subject: label }))} />
+            <SubjectPicker all placeholder={translate("Tìm môn...")} value={filters.subject} onChange={(label) => setFilters((f) => ({ ...f, subject: label }))} />
           </div>
           <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 min-w-0">
           {facets.subjects.map((s) => (
@@ -196,9 +197,9 @@ export default function LibraryPage({ onOpenPost }) {
         <div>
           <div className="flex gap-1">
             {[
-              { key: "", label: "Tất cả" },
+              { key: "", label: translate("Tất cả") },
               { key: "pdf", label: "PDF" },
-              { key: "image", label: "Ảnh" },
+              { key: "image", label: translate("Ảnh") },
             ].map((t) => (
               <button
                 key={t.label}
@@ -215,7 +216,7 @@ export default function LibraryPage({ onOpenPost }) {
 
       {!loading && !error && docs.length > 0 && (
         <div className="text-xs px-1" style={{ ...mono, color: C.mute }}>
-          {total} tài liệu
+          {total} {translate("tài liệu")}
         </div>
       )}
 
@@ -224,7 +225,7 @@ export default function LibraryPage({ onOpenPost }) {
           <Loader2 className="animate-spin" color={C.mute} size={22} />
         </div>
       ) : error ? (
-        <EmptyState icon={Library} title="Không tải được thư viện" body={error} />
+        <EmptyState icon={Library} title={translate("Không tải được thư viện")} body={error} />
       ) : docs.length ? (
         <>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -240,7 +241,7 @@ export default function LibraryPage({ onOpenPost }) {
                 className="flex items-center gap-1.5 text-sm font-semibold px-5 py-2 rounded-full hover:opacity-80 disabled:opacity-50"
                 style={{ ...font, background: C.card, color: C.ink, border: `1px solid ${C.ink}` }}
               >
-                {loadingMore && <Loader2 size={14} className="animate-spin" />} Xem thêm
+                {loadingMore && <Loader2 size={14} className="animate-spin" />} {translate("Xem thêm")}
               </button>
             </div>
           )}
@@ -248,8 +249,8 @@ export default function LibraryPage({ onOpenPost }) {
       ) : (
         <EmptyState
           icon={Library}
-          title={activeCount ? "Không có tài liệu khớp bộ lọc" : "Thư viện còn trống"}
-          body={activeCount ? "Thử bỏ bớt bộ lọc hoặc đổi từ khoá." : "Đính kèm PDF hoặc ảnh khi đăng bài (nút 📎 Tài liệu) để tài liệu xuất hiện ở đây."}
+          title={activeCount ? translate("Không có tài liệu khớp bộ lọc") : translate("Thư viện còn trống")}
+          body={activeCount ? translate("Thử bỏ bớt bộ lọc hoặc đổi từ khoá.") : translate("Đính kèm PDF hoặc ảnh khi đăng bài (nút 📎 Tài liệu) để tài liệu xuất hiện ở đây.")}
         />
       )}
     </div>

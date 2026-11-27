@@ -56,7 +56,7 @@ import MyProfile from "./components/MyProfile";
 import MessagesPage from "./components/MessagesPage";
 import UserSearch from "./components/UserSearch";
 import CompleteProfileModal from "./components/CompleteProfileModal";
-import { useLang } from "./i18n";
+import { translate, useLang } from "./i18n";
 import { AssistantProvider, AssistantWidget, AssistantHeaderButton, postContext } from "./components/Assistant";
 
 const MODERATION_NOTIFS = ["content_removed", "content_restored", "report_resolved"];
@@ -427,23 +427,23 @@ export default function GocHoc() {
   }, []);
 
   const nav = [
-    { key: "feed", label: "Bảng tin", icon: Home },
-    { key: "explore", label: "Khám phá", icon: Compass },
-    { key: "live", label: "Trực tiếp", icon: Radio, badge: liveStreams.length || 0 },
-    { key: "library", label: "Thư viện", icon: LibraryIcon },
-    { key: "messages", label: "Tin nhắn", icon: MessageCircle, badge: unreadMessages > 9 ? "9+" : unreadMessages },
-    { key: "saved", label: "Sổ tay", icon: NotebookPen },
-    { key: "decks", label: "Thẻ ôn tập", icon: Layers, badge: srsDue > 99 ? "99+" : srsDue },
+    { key: "feed", label: translate("Bảng tin"), icon: Home },
+    { key: "explore", label: translate("Khám phá"), icon: Compass },
+    { key: "live", label: translate("Trực tiếp"), icon: Radio, badge: liveStreams.length || 0 },
+    { key: "library", label: translate("Thư viện"), icon: LibraryIcon },
+    { key: "messages", label: translate("Tin nhắn"), icon: MessageCircle, badge: unreadMessages > 9 ? "9+" : unreadMessages },
+    { key: "saved", label: translate("Sổ tay"), icon: NotebookPen },
+    { key: "decks", label: translate("Thẻ ôn tập"), icon: Layers, badge: srsDue > 99 ? "99+" : srsDue },
     { key: "quiz", label: "Quiz nhanh", icon: ListChecks },
-    { key: "focus", label: "Hẹn giờ", icon: Timer },
+    { key: "focus", label: translate("Hẹn giờ"), icon: Timer },
     ...(currentUser?.isModerator
-      ? [{ key: "moderation", label: "Kiểm duyệt", icon: ShieldAlert, badge: pendingReports > 9 ? "9+" : pendingReports }]
+      ? [{ key: "moderation", label: translate("Kiểm duyệt"), icon: ShieldAlert, badge: pendingReports > 9 ? "9+" : pendingReports }]
       : []),
   ];
 
   const FEED_FILTERS = [
-    { key: "all", label: "Tất cả", match: () => true },
-    { key: "questions", label: "Câu hỏi", match: (p) => p.type === "question" },
+    { key: "all", label: translate("Tất cả"), match: () => true },
+    { key: "questions", label: translate("Câu hỏi"), match: (p) => p.type === "question" },
   ];
   const activeFilter = FEED_FILTERS.find((f) => f.key === feedFilter);
   const filteredPosts = posts.filter(activeFilter.match);
@@ -531,7 +531,7 @@ export default function GocHoc() {
             style={{ fontFamily: "'Fraunces', serif", color: C.ink, fontWeight: 700 }}
             className="text-xl hidden sm:block"
           >
-            Góc Học
+            {translate("Góc Học")}
           </span>
         </div>
 
@@ -549,7 +549,7 @@ export default function GocHoc() {
             onClick={() => setLang(lang === "vi" ? "en" : "vi")}
             className="flex items-center gap-1 px-2 py-1.5 rounded-full hover:opacity-70"
             style={{ color: C.ink }}
-            title={lang === "vi" ? "Switch to English" : "Chuyển sang Tiếng Việt"}
+            title={lang === "vi" ? "Switch to English" : translate("Chuyển sang Tiếng Việt")}
           >
             <Languages size={18} />
             <span className="text-[11px] font-bold" style={{ fontFamily: "'IBM Plex Mono', monospace" }}>{lang === "vi" ? "VI" : "EN"}</span>

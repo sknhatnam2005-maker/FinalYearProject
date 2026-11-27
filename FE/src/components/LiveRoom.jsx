@@ -7,6 +7,7 @@ import Avatar from "./Avatar";
 import RoleBadge from "./RoleBadge";
 import SubjectTag from "./SubjectTag";
 import { VisibilityIcon } from "./VisibilityPicker";
+import { translate, translate as tr } from "../i18n";
 
 // STUN công khai của Google để hai máy khác mạng tìm được đường kết nối trực tiếp
 const ICE_SERVERS = [{ urls: "stun:stun.l.google.com:19302" }];
@@ -170,16 +171,16 @@ function ModPanel({ isHost, moderators, muted, banned, onAction, onClose }) {
   return (
     <div className="absolute inset-0 z-10 flex flex-col" style={{ background: C.card }}>
       <div className="px-4 py-2.5 flex items-center gap-2 text-sm font-semibold" style={{ ...font, color: C.ink, borderBottom: `1px solid ${C.line}` }}>
-        <Shield size={15} /> <span className="flex-1">Kiểm duyệt</span>
-        <button onClick={onClose} className="p-1 rounded-full hover:opacity-70" title="Đóng"><X size={16} /></button>
+        <Shield size={15} /> <span className="flex-1">{tr("Kiểm duyệt")}</span>
+        <button onClick={onClose} className="p-1 rounded-full hover:opacity-70" title={tr("Đóng")}><X size={16} /></button>
       </div>
       <div className="flex-1 overflow-y-auto px-4 py-3 space-y-4">
         <div className="text-xs leading-relaxed" style={{ ...font, color: C.mute }}>
-          Bấm vào một tin nhắn trong khung chat để xoá tin, cấm bình luận hoặc chặn người gửi{isHost ? ", hay đặt họ làm kiểm duyệt viên" : ""}.
+          {tr(isHost ? translate("Bấm vào một tin nhắn trong khung chat để xoá tin, cấm bình luận, chặn người gửi hay đặt họ làm kiểm duyệt viên.") : translate("Bấm vào một tin nhắn trong khung chat để xoá tin, cấm bình luận hoặc chặn người gửi."))}
         </div>
-        <Section title="Kiểm duyệt viên" list={moderators} empty="Chưa có ai." action="remove_mod" label="Gỡ quyền" show={isHost || moderators.length > 0} />
-        <Section title="Bị cấm bình luận" list={muted} empty="Không có ai." action="unmute" label="Bỏ cấm" />
-        <Section title="Bị chặn khỏi live" list={banned} empty="Không có ai." action="unban" label="Bỏ chặn" />
+        <Section title={tr("Kiểm duyệt viên")} list={moderators} empty={tr("Chưa có ai.")} action="remove_mod" label={tr("Gỡ quyền")} show={isHost || moderators.length > 0} />
+        <Section title={tr("Bị cấm bình luận")} list={muted} empty={tr("Không có ai.")} action="unmute" label={tr("Bỏ cấm")} />
+        <Section title={tr("Bị chặn khỏi live")} list={banned} empty={tr("Không có ai.")} action="unban" label={tr("Bỏ chặn")} />
       </div>
     </div>
   );
@@ -545,7 +546,7 @@ export default function LiveRoom({ stream: initialInfo, isHost, mediaStream, noM
 
   const startRecording = () => {
     if (!videoRef.current || recorderRef.current) return;
-    if (recFile && !recFile.saved && !confirm("Bản ghi trước chưa được tải về. Ghi mới sẽ bỏ bản ghi đó, tiếp tục?")) return;
+    if (recFile && !recFile.saved && !confirm(tr("Bản ghi trước chưa được tải về. Ghi mới sẽ bỏ bản ghi đó, tiếp tục?"))) return;
     try {
       if (recFile) URL.revokeObjectURL(recFile.url);
       setRecFile(null);
@@ -555,7 +556,7 @@ export default function LiveRoom({ stream: initialInfo, isHost, mediaStream, noM
       api.setLiveRecording(info._id, true).catch(() => {});
     } catch (err) {
       recorderRef.current = null;
-      setError(`Không bắt đầu ghi hình được: ${err.message}`);
+      setError(tr("Không bắt đầu ghi hình được: {e}", { e: err.message }));
     }
   };
 
@@ -580,7 +581,7 @@ export default function LiveRoom({ stream: initialInfo, isHost, mediaStream, noM
 
   const discardRecording = () => {
     if (!recFile) return;
-    if (!recFile.saved && !confirm("Bỏ bản ghi này? Bản ghi chưa được tải về sẽ mất.")) return;
+    if (!recFile.saved && !confirm(tr("Bỏ bản ghi này? Bản ghi chưa được tải về sẽ mất."))) return;
     URL.revokeObjectURL(recFile.url);
     setRecFile(null);
   };
@@ -588,7 +589,7 @@ export default function LiveRoom({ stream: initialInfo, isHost, mediaStream, noM
   // Người phát rời phòng = kết thúc buổi live. Đang ghi / có bản ghi chưa tải → tự tải về trước khi rời.
   const endLive = async () => {
     const pending = recording || (recFile && !recFile.saved);
-    if (!confirm(pending ? "Kết thúc buổi phát trực tiếp? Bản ghi hình sẽ được tải về máy." : "Kết thúc buổi phát trực tiếp?")) return;
+    if (!confirm(tr(pending ? translate("Kết thúc buổi phát trực tiếp? Bản ghi hình sẽ được tải về máy.") : translate("Kết thúc buổi phát trực tiếp?")))) return;
     const file = recording ? await stopRecording() : recFile;
     if (file && !file.saved) downloadRecording(file);
     await api.endLive(info._id).catch(() => {});
@@ -643,7 +644,7 @@ export default function LiveRoom({ stream: initialInfo, isHost, mediaStream, noM
     if (!mine && status === "live" && !iAmMuted)
       items.push({
         icon: Reply,
-        label: `Trả lời @${m.name}`,
+        label: tr("Trả lời @{name}", { name: m.name }),
         onClick: () => {
           setReplyTo(m);
           setTimeout(() => chatInputRef.current?.focus(), 0);
@@ -653,20 +654,20 @@ export default function LiveRoom({ stream: initialInfo, isHost, mediaStream, noM
     const canActOn = !mine && uid !== hostId && (myRole === "host" || (myRole === "mod" && !isModUser(uid)));
     if (mine || canActOn) {
       if (items.length) items.push("-");
-      items.push({ icon: Trash2, label: "Xoá tin nhắn", onClick: () => moderate("delete_message", target, { messageId: m._id }) });
+      items.push({ icon: Trash2, label: tr("Xoá tin nhắn"), onClick: () => moderate("delete_message", target, { messageId: m._id }) });
     }
     if (canActOn) {
       items.push(
         isMutedUser(uid)
-          ? { icon: MessageSquare, label: "Bỏ cấm bình luận", onClick: () => moderate("unmute", target) }
-          : { icon: MessageSquareOff, label: "Cấm bình luận", onClick: () => moderate("mute", target) }
+          ? { icon: MessageSquare, label: tr("Bỏ cấm bình luận"), onClick: () => moderate("unmute", target) }
+          : { icon: MessageSquareOff, label: tr("Cấm bình luận"), onClick: () => moderate("mute", target) }
       );
       items.push({
         icon: Ban,
-        label: "Chặn khỏi buổi live",
+        label: tr("Chặn khỏi buổi live"),
         danger: true,
         onClick: () => {
-          if (!confirm(`Chặn ${m.name} khỏi buổi live? Họ sẽ không xem và không bình luận được nữa, các tin của họ cũng bị xoá.`)) return;
+          if (!confirm(tr("Chặn {name} khỏi buổi live? Họ sẽ không xem và không bình luận được nữa, các tin của họ cũng bị xoá.", { name: m.name }))) return;
           moderate("ban", target, { purge: true });
         },
       });
@@ -674,13 +675,13 @@ export default function LiveRoom({ stream: initialInfo, isHost, mediaStream, noM
         items.push("-");
         items.push(
           isModUser(uid)
-            ? { icon: ShieldOff, label: "Gỡ quyền kiểm duyệt", onClick: () => moderate("remove_mod", target) }
-            : { icon: ShieldCheck, label: "Đặt làm kiểm duyệt viên", onClick: () => moderate("add_mod", target) }
+            ? { icon: ShieldOff, label: tr("Gỡ quyền kiểm duyệt"), onClick: () => moderate("remove_mod", target) }
+            : { icon: ShieldCheck, label: tr("Đặt làm kiểm duyệt viên"), onClick: () => moderate("add_mod", target) }
         );
       }
     }
     if (myRole === "mod" && mine) {
-      items.push({ icon: ShieldOff, label: "Thôi làm kiểm duyệt viên", onClick: () => moderate("remove_mod", target) });
+      items.push({ icon: ShieldOff, label: tr("Thôi làm kiểm duyệt viên"), onClick: () => moderate("remove_mod", target) });
     }
     return items;
   };
@@ -722,7 +723,7 @@ export default function LiveRoom({ stream: initialInfo, isHost, mediaStream, noM
         className={`${minimized ? "hidden" : "flex"} items-center gap-1.5 text-xs font-medium hover:opacity-70`}
         style={{ ...mono, color: C.mute }}
       >
-        <ArrowLeft size={14} /> {isHost && status === "live" ? "Kết thúc và quay lại" : "Quay lại danh sách"}
+        <ArrowLeft size={14} /> {tr(isHost && status === "live" ? translate("Kết thúc và quay lại") : translate("Quay lại danh sách"))}
       </button>
 
       <div className={`rounded-2xl overflow-hidden flex flex-col ${minimized ? "" : "lg:flex-row"}`} style={{ background: C.card, border: `1px solid ${C.line}` }}>
@@ -744,7 +745,7 @@ export default function LiveRoom({ stream: initialInfo, isHost, mediaStream, noM
                 style={{ ...font, background: status === "live" ? C.coral : "rgba(0,0,0,0.6)", color: "#fff" }}
               >
                 {status === "live" && <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />}
-                {status === "live" ? `LIVE · ${elapsed}` : "ĐÃ KẾT THÚC"}
+                {status === "live" ? `LIVE · ${elapsed}` : tr("ĐÃ KẾT THÚC")}
               </span>
               <span className="flex items-center gap-1 text-[11px] font-semibold px-2 py-1 rounded-md" style={{ ...font, background: "rgba(0,0,0,0.6)", color: "#fff" }}>
                 <Eye size={12} /> {viewerCount}
@@ -753,17 +754,17 @@ export default function LiveRoom({ stream: initialInfo, isHost, mediaStream, noM
                 <span
                   className="flex items-center gap-1.5 text-[11px] font-bold px-2 py-1 rounded-md"
                   style={{ ...font, background: "rgba(0,0,0,0.6)", color: "#fff" }}
-                  title={isHost ? "Đang ghi hình — file lưu trên máy bạn" : "Chủ live đang ghi hình buổi phát này"}
+                  title={tr(isHost ? translate("Đang ghi hình — file lưu trên máy bạn") : translate("Chủ live đang ghi hình buổi phát này"))}
                 >
                   <span className="w-2 h-2 rounded-full animate-pulse" style={{ background: "#ff3b30" }} />
-                  {isHost ? `REC ${clock(recSeconds)}` : "Đang ghi hình"}
+                  {isHost ? `REC ${clock(recSeconds)}` : tr("Đang ghi hình")}
                 </span>
               )}
             </div>
             {document.fullscreenEnabled && !minimized && (
               <button
                 onClick={toggleFullscreen}
-                title={fullscreen ? "Thoát toàn màn hình" : "Toàn màn hình"}
+                title={tr(fullscreen ? translate("Thoát toàn màn hình") : translate("Toàn màn hình"))}
                 className="absolute top-3 right-3 w-8 h-8 rounded-md flex items-center justify-center hover:opacity-85"
                 style={{ background: "rgba(0,0,0,0.6)", color: "#fff" }}
               >
@@ -776,14 +777,14 @@ export default function LiveRoom({ stream: initialInfo, isHost, mediaStream, noM
               <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-sm" style={{ ...font, color: "#fff" }}>
                 {failed ? (
                   <>
-                    Không kết nối được tới người phát.
+                    {tr("Không kết nối được tới người phát.")}
                     <button onClick={rejoin} className="flex items-center gap-1.5 px-3 py-1.5 rounded-full" style={{ background: "rgba(255,255,255,0.2)" }}>
-                      <RotateCw size={14} /> Thử lại
+                      <RotateCw size={14} /> {tr("Thử lại")}
                     </button>
                   </>
                 ) : (
                   <>
-                    <Loader2 className="animate-spin" size={26} /> Đang kết nối...
+                    <Loader2 className="animate-spin" size={26} /> {tr("Đang kết nối...")}
                   </>
                 )}
               </div>
@@ -794,33 +795,33 @@ export default function LiveRoom({ stream: initialInfo, isHost, mediaStream, noM
                 className="absolute bottom-3 left-3 flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full"
                 style={{ ...font, background: "rgba(0,0,0,0.65)", color: "#fff" }}
               >
-                <Volume2 size={14} /> Bấm để bật tiếng
+                <Volume2 size={14} /> {tr("Bấm để bật tiếng")}
               </button>
             )}
             {(status === "ended" || status === "banned") && (
               <div className="absolute inset-0 flex items-center justify-center text-sm text-center px-6" style={{ ...font, color: "#fff", background: "rgba(0,0,0,0.75)" }}>
-                {status === "banned" ? "Bạn đã bị chặn khỏi buổi phát trực tiếp này." : "Buổi phát trực tiếp đã kết thúc."}
+                {tr(status === "banned" ? translate("Bạn đã bị chặn khỏi buổi phát trực tiếp này.") : translate("Buổi phát trực tiếp đã kết thúc."))}
               </div>
             )}
 
             {/* Nút điều khiển của người phát */}
             {isHost && status === "live" && (
               <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-2 px-2 py-1.5 rounded-full" style={{ background: "rgba(0,0,0,0.55)" }}>
-                {!noMic && controlBtn(micOn, () => toggleTrack("audio", micOn, setMicOn), Mic, MicOff, micOn ? "Tắt mic" : "Bật mic")}
-                {controlBtn(camOn, () => toggleTrack("video", camOn, setCamOn), Video, VideoOff, camOn ? "Tắt hình" : "Bật hình")}
+                {!noMic && controlBtn(micOn, () => toggleTrack("audio", micOn, setMicOn), Mic, MicOff, tr(micOn ? translate("Tắt mic") : translate("Bật mic")))}
+                {controlBtn(camOn, () => toggleTrack("video", camOn, setCamOn), Video, VideoOff, tr(camOn ? translate("Tắt hình") : translate("Bật hình")))}
                 {navigator.mediaDevices?.getDisplayMedia &&
-                  controlBtn(true, toggleScreen, sharing ? Camera : MonitorUp, MonitorUp, sharing ? "Quay lại camera" : "Chia sẻ màn hình")}
+                  controlBtn(true, toggleScreen, sharing ? Camera : MonitorUp, MonitorUp, tr(sharing ? translate("Quay lại camera") : translate("Chia sẻ màn hình")))}
                 {canRecordLive() && (
                   <button
                     onClick={recording ? stopRecording : startRecording}
-                    title={recording ? "Dừng ghi hình" : "Ghi hình buổi live (lưu về máy bạn)"}
+                    title={tr(recording ? translate("Dừng ghi hình") : translate("Ghi hình buổi live (lưu về máy bạn)"))}
                     className="w-10 h-10 rounded-full flex items-center justify-center hover:opacity-85"
                     style={{ background: recording ? "#fff" : "rgba(255,255,255,0.18)", color: recording ? "#ff3b30" : "#fff" }}
                   >
                     {recording ? <Square size={15} fill="#ff3b30" /> : <Circle size={17} fill="#ff3b30" color="#ff3b30" />}
                   </button>
                 )}
-                {controlBtn(true, endLive, PhoneOff, PhoneOff, "Kết thúc", true)}
+                {controlBtn(true, endLive, PhoneOff, PhoneOff, tr("Kết thúc"), true)}
               </div>
             )}
           </div>
@@ -829,12 +830,12 @@ export default function LiveRoom({ stream: initialInfo, isHost, mediaStream, noM
           {minimized && (
             <div className="flex items-center gap-2 pl-3 pr-1.5 py-1.5">
               <div className="flex-1 min-w-0 text-xs font-semibold truncate" style={{ ...font, color: C.ink }} title={info.title}>
-                {isHost ? "Bạn đang phát: " : ""}{info.title}
+                {isHost ? tr("Bạn đang phát: ") : ""}{info.title}
               </div>
-              <button onClick={onExpand} title="Mở lại phòng live" className="w-7 h-7 rounded-full flex items-center justify-center hover:opacity-70" style={{ color: C.ink }}>
+              <button onClick={onExpand} title={tr("Mở lại phòng live")} className="w-7 h-7 rounded-full flex items-center justify-center hover:opacity-70" style={{ color: C.ink }}>
                 <Maximize2 size={15} />
               </button>
-              <button onClick={closeMini} title={isHost && status === "live" ? "Kết thúc buổi live" : "Đóng"} className="w-7 h-7 rounded-full flex items-center justify-center hover:opacity-70" style={{ color: C.coral }}>
+              <button onClick={closeMini} title={tr(isHost && status === "live" ? translate("Kết thúc buổi live") : translate("Đóng"))} className="w-7 h-7 rounded-full flex items-center justify-center hover:opacity-70" style={{ color: C.coral }}>
                 <X size={16} />
               </button>
             </div>
@@ -853,21 +854,21 @@ export default function LiveRoom({ stream: initialInfo, isHost, mediaStream, noM
             <div className="mx-4 mb-3 flex flex-wrap items-center gap-2 text-xs px-3 py-2 rounded-lg" style={{ ...font, background: C.paper, border: `1px solid ${C.line}`, color: C.ink2 }}>
               <span className="w-2 h-2 rounded-full shrink-0" style={{ background: recFile.saved ? C.green : "#ff3b30" }} />
               <span className="flex-1 min-w-0">
-                <b style={{ color: C.ink }}>Bản ghi {clock(recFile.seconds)}</b> · {fileSize(recFile.size)}
-                {recFile.saved ? " · đã tải về" : " · chưa tải về"}
+                <b style={{ color: C.ink }}>{tr("Bản ghi {t}", { t: clock(recFile.seconds) })}</b> · {fileSize(recFile.size)}
+                {" · "}{tr(recFile.saved ? translate("đã tải về") : translate("chưa tải về"))}
               </span>
               <button onClick={() => downloadRecording()} className="flex items-center gap-1.5 font-semibold px-3 py-1.5 rounded-full hover:opacity-90" style={{ background: C.ink, color: C.paper }}>
-                <Download size={13} /> Tải về
+                <Download size={13} /> {tr("Tải về")}
               </button>
               <button onClick={discardRecording} className="px-2 py-1.5 rounded-full hover:opacity-70" style={{ color: C.mute }}>
-                Bỏ
+                {tr("Bỏ@@recording")}
               </button>
             </div>
           )}
           {isHost && noMic && status === "live" && !minimized && (
             <div className="mx-4 mb-3 flex items-center gap-2 text-xs px-3 py-2 rounded-lg" style={{ ...font, background: `${alpha(C.mustard, "1c")}`, color: C.ink2 }}>
               <MicOff size={14} color={C.mustardDeep} className="shrink-0" />
-              Không tìm thấy micro nên buổi live đang phát hình không có tiếng. Cắm tai nghe có mic rồi phát lại nếu cần nói.
+              {tr("Không tìm thấy micro nên buổi live đang phát hình không có tiếng. Cắm tai nghe có mic rồi phát lại nếu cần nói.")}
             </div>
           )}
           {error && !minimized && <div className="px-4 pb-3 text-xs" style={{ ...font, color: C.coral }}>{error}</div>}
@@ -877,14 +878,14 @@ export default function LiveRoom({ stream: initialInfo, isHost, mediaStream, noM
         <div className={`lg:w-80 shrink-0 relative h-80 lg:h-auto ${minimized ? "hidden" : ""}`} style={{ borderLeft: `1px solid ${C.line}`, borderTop: `1px solid ${C.line}` }}>
         <div className="flex flex-col h-full lg:absolute lg:inset-0">
           <div className="px-4 py-2.5 flex items-center gap-2 text-sm font-semibold" style={{ ...font, color: C.ink, borderBottom: `1px solid ${C.line}` }}>
-            <span className="flex-1">Trò chuyện trực tiếp</span>
+            <span className="flex-1">{tr("Trò chuyện trực tiếp")}</span>
             {myRole === "mod" && (
               <span className="flex items-center gap-1 text-[10.5px] font-semibold px-1.5 py-0.5 rounded" style={{ background: alpha(C.green, "1c"), color: C.greenDeep }}>
-                <ShieldCheck size={11} /> Kiểm duyệt viên
+                <ShieldCheck size={11} /> {tr("Kiểm duyệt viên@@badge")}
               </span>
             )}
             {canModerate && (
-              <button onClick={() => setShowModPanel(true)} className="p-1.5 rounded-full hover:bg-black/5 relative" title="Kiểm duyệt" style={{ color: C.ink2 }}>
+              <button onClick={() => setShowModPanel(true)} className="p-1.5 rounded-full hover:bg-black/5 relative" title={tr("Kiểm duyệt")} style={{ color: C.ink2 }}>
                 <Shield size={16} />
                 {mutedList.length + bannedList.length > 0 && <span className="absolute top-0.5 right-0.5 w-1.5 h-1.5 rounded-full" style={{ background: C.coral }} />}
               </button>
@@ -914,7 +915,7 @@ export default function LiveRoom({ stream: initialInfo, isHost, mediaStream, noM
                     onClick={(e) => status === "live" && menuItems(m).length > 0 && setMsgMenu({ anchor: e.currentTarget, msg: m })}
                     className="w-full text-left text-sm leading-snug break-words px-2 py-1 rounded-lg hover:bg-black/5"
                     style={{ ...font, background: mentionsMe ? alpha(C.mustard, "1f") : undefined }}
-                    title={status === "live" ? "Bấm để trả lời hoặc quản lý tin nhắn" : undefined}
+                    title={status === "live" ? tr("Bấm để trả lời hoặc quản lý tin nhắn") : undefined}
                   >
                     {m.replyTo && (
                       <span className="flex items-center gap-1 text-[11px] truncate mb-0.5" style={{ color: C.mute }}>
@@ -924,8 +925,8 @@ export default function LiveRoom({ stream: initialInfo, isHost, mediaStream, noM
                     <span className="font-semibold" style={{ color: fromHost ? C.coral : fromMod ? C.greenDeep : C.ink }}>
                       {m.name}
                     </span>{" "}
-                    {fromHost && <span className="text-[10px] font-bold px-1 py-px rounded" style={{ background: C.coral, color: "#fff" }}>Chủ live</span>}
-                    {fromMod && <ShieldCheck size={12} className="inline -mt-0.5" color={C.greenDeep} aria-label="Kiểm duyệt viên" />}{" "}
+                    {fromHost && <span className="text-[10px] font-bold px-1 py-px rounded" style={{ background: C.coral, color: "#fff" }}>{tr("Chủ live")}</span>}
+                    {fromMod && <ShieldCheck size={12} className="inline -mt-0.5" color={C.greenDeep} aria-label={tr("Kiểm duyệt viên@@badge")} />}{" "}
                     <RoleBadge role={m.role} />{" "}
                     {m.replyTo && <span className="font-semibold" style={{ color: C.greenDeep }}>@{m.replyTo.name} </span>}
                     <span style={{ color: C.ink2 }}>{m.text}</span>
@@ -933,16 +934,16 @@ export default function LiveRoom({ stream: initialInfo, isHost, mediaStream, noM
                 );
               })
             ) : (
-              <div className="text-xs text-center mt-6" style={{ ...font, color: C.mute }}>Chưa có tin nhắn nào. Hãy chào mọi người!</div>
+              <div className="text-xs text-center mt-6" style={{ ...font, color: C.mute }}>{tr("Chưa có tin nhắn nào. Hãy chào mọi người!")}</div>
             )}
           </div>
           {replyTo && (
             <div className="px-3 pt-2 flex items-center gap-2 text-xs" style={{ ...font, color: C.ink2, borderTop: `1px solid ${C.line}` }}>
               <Reply size={13} className="shrink-0" />
               <span className="flex-1 min-w-0 truncate">
-                Trả lời <b style={{ color: C.greenDeep }}>@{replyTo.name}</b>: {replyTo.text}
+                {tr("Trả lời")} <b style={{ color: C.greenDeep }}>@{replyTo.name}</b>: {replyTo.text}
               </span>
-              <button onClick={() => setReplyTo(null)} className="p-0.5 hover:opacity-70" title="Huỷ trả lời"><X size={14} /></button>
+              <button onClick={() => setReplyTo(null)} className="p-0.5 hover:opacity-70" title={tr("Huỷ trả lời")}><X size={14} /></button>
             </div>
           )}
           <form onSubmit={sendChat} className="p-2 flex items-center gap-2" style={replyTo ? undefined : { borderTop: `1px solid ${C.line}` }}>
@@ -953,7 +954,7 @@ export default function LiveRoom({ stream: initialInfo, isHost, mediaStream, noM
               onKeyDown={(e) => e.key === "Escape" && setReplyTo(null)}
               maxLength={300}
               disabled={status !== "live" || iAmMuted}
-              placeholder={status === "banned" ? "Bạn đã bị chặn" : status !== "live" ? "Buổi live đã kết thúc" : iAmMuted ? "Bạn đã bị cấm bình luận trong buổi live này" : replyTo ? `Trả lời @${replyTo.name}...` : "Nhắn gì đó..."}
+              placeholder={status === "banned" ? tr("Bạn đã bị chặn") : status !== "live" ? tr("Buổi live đã kết thúc") : iAmMuted ? tr("Bạn đã bị cấm bình luận trong buổi live này") : replyTo ? tr("Trả lời @{name}...", { name: replyTo.name }) : tr("Nhắn gì đó...")}
               className="flex-1 px-3 py-2 rounded-full text-sm outline-none disabled:opacity-60"
               style={{ ...font, background: C.paper, color: C.ink }}
             />

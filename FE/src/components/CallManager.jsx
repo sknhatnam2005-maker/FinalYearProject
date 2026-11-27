@@ -4,6 +4,7 @@ import { C, BRAND } from "../constants";
 import { api } from "../api";
 import Avatar from "./Avatar";
 
+import { translate } from "../i18n";
 // Gọi thoại / video 1-1 bằng WebRTC (cùng cách với livestream: tín hiệu bắt tay đi qua BE bằng polling).
 // CallProvider bọc cả app: hỏi cuộc gọi đến mỗi 2,5 giây, hiện thẻ "Cuộc gọi đến" và cửa sổ cuộc gọi.
 // Trang khác bắt đầu cuộc gọi bằng useCall().startCall(user, "audio" | "video"),
@@ -24,7 +25,7 @@ export const useCall = () => useContext(CallContext);
 // Chỉ báo lỗi khi người dùng chặn quyền.
 async function getCallMedia(type) {
   if (!navigator.mediaDevices) {
-    throw new Error("Trình duyệt không cho dùng micro/camera ở đây. Hãy mở bằng http://localhost hoặc HTTPS.");
+    throw new Error(translate("Trình duyệt không cho dùng micro/camera ở đây. Hãy mở bằng http://localhost hoặc HTTPS."));
   }
   const mic = await navigator.mediaDevices.getUserMedia({ audio: true }).catch((e) => e);
   const cam =
@@ -35,7 +36,7 @@ async function getCallMedia(type) {
   const denied = [mic, cam].find((x) => x && !got(x) && x.name === "NotAllowedError");
   if (denied) {
     [mic, cam].filter(got).forEach((s) => s.getTracks().forEach((t) => t.stop()));
-    throw new Error("Bạn chưa cho phép dùng micro/camera. Hãy bật quyền trong trình duyệt (biểu tượng ổ khoá cạnh thanh địa chỉ) rồi thử lại.");
+    throw new Error(translate("Bạn chưa cho phép dùng micro/camera. Hãy bật quyền trong trình duyệt (biểu tượng ổ khoá cạnh thanh địa chỉ) rồi thử lại."));
   }
   return {
     stream: new MediaStream([mic, cam].filter(got).flatMap((s) => s.getTracks())),
@@ -98,10 +99,10 @@ function useElapsed(since) {
 }
 
 const END_TEXT = {
-  ended: "Cuộc gọi đã kết thúc",
-  declined: "Người nhận đã từ chối",
-  missed: "Không có người trả lời",
-  canceled: "Đã huỷ cuộc gọi",
+  ended: translate("Cuộc gọi đã kết thúc"),
+  declined: translate("Người nhận đã từ chối"),
+  missed: translate("Không có người trả lời"),
+  canceled: translate("Đã huỷ cuộc gọi"),
 };
 
 function RoundButton({ onClick, title, bg, children, disabled, size = 52 }) {
@@ -160,7 +161,7 @@ function useLocalVideo(call, { senders, notify }) {
       setCamOn(true);
       if (!screenTrack.current) await apply(track); // đang chia sẻ màn hình → dùng camera khi dừng chia sẻ
     } catch {
-      setError("Không mở được camera. Kiểm tra quyền camera của trình duyệt.");
+      setError(translate("Không mở được camera. Kiểm tra quyền camera của trình duyệt."));
     }
   };
 
@@ -202,11 +203,11 @@ function MinimizeButton({ onClick }) {
   return (
     <button
       onClick={onClick}
-      title="Thu nhỏ (vẫn tiếp tục gọi)"
+      title={translate("Thu nhỏ (vẫn tiếp tục gọi)")}
       className="absolute top-4 right-4 z-20 flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-full hover:opacity-85"
       style={{ ...font, background: "rgba(0,0,0,0.45)", color: "#fff" }}
     >
-      <Minimize2 size={15} /> Thu nhỏ
+      <Minimize2 size={15} /> {translate("Thu nhỏ")}
     </button>
   );
 }
@@ -218,32 +219,32 @@ const MiniBtn = ({ onClick, title, bg = "rgba(255,255,255,0.15)", children, disa
 );
 
 // Hàng điều khiển của cửa sổ thu nhỏ: ảnh · tên · trạng thái · mic · camera · phóng to · kết thúc
-function MiniBar({ avatar, title, subtitle, ended, muted, onMic, camOff, onCam, sharing, onShare, onExpand, onHangUp, hangUpTitle = "Kết thúc" }) {
+function MiniBar({ avatar, title, subtitle, ended, muted, onMic, camOff, onCam, sharing, onShare, onExpand, onHangUp, hangUpTitle = translate("Kết thúc") }) {
   return (
     <div className="flex items-center gap-2 px-2.5 py-2">
       {avatar}
-      <button onClick={onExpand} className="flex-1 min-w-0 text-left" title="Mở lại toàn màn hình">
+      <button onClick={onExpand} className="flex-1 min-w-0 text-left" title={translate("Mở lại toàn màn hình")}>
         <div className="text-sm font-semibold truncate" style={{ ...font, color: "#fff" }}>{title}</div>
         <div className="text-[11px] truncate" style={{ ...mono, color: "rgba(255,255,255,0.7)" }}>{ended || subtitle}</div>
       </button>
       {!ended && (
         <>
-          <MiniBtn onClick={onMic} disabled={!onMic} title={muted ? "Bật micro" : "Tắt micro"} bg={muted ? C.coral : undefined}>
+          <MiniBtn onClick={onMic} disabled={!onMic} title={muted ? translate("Bật micro") : translate("Tắt micro")} bg={muted ? C.coral : undefined}>
             {muted ? <MicOff size={16} /> : <Mic size={16} />}
           </MiniBtn>
           {camOff !== null && (
-            <MiniBtn onClick={onCam} disabled={!onCam} title={camOff ? "Bật camera" : "Tắt camera"} bg={camOff ? C.coral : undefined}>
+            <MiniBtn onClick={onCam} disabled={!onCam} title={camOff ? translate("Bật camera") : translate("Tắt camera")} bg={camOff ? C.coral : undefined}>
               {camOff ? <VideoOff size={16} /> : <Video size={16} />}
             </MiniBtn>
           )}
           {onShare && (
-            <MiniBtn onClick={onShare} title={sharing ? "Dừng chia sẻ màn hình" : "Chia sẻ màn hình"} bg={sharing ? C.green : undefined}>
+            <MiniBtn onClick={onShare} title={sharing ? translate("Dừng chia sẻ màn hình") : translate("Chia sẻ màn hình")} bg={sharing ? C.green : undefined}>
               {sharing ? <MonitorX size={16} /> : <MonitorUp size={16} />}
             </MiniBtn>
           )}
         </>
       )}
-      <MiniBtn onClick={onExpand} title="Phóng to">
+      <MiniBtn onClick={onExpand} title={translate("Phóng to")}>
         <Maximize2 size={15} />
       </MiniBtn>
       {!ended && (
@@ -460,20 +461,20 @@ function CallWindow({ call, onClose }) {
     ? ended
     : status === "ringing"
     ? isCaller
-      ? "Đang đổ chuông…"
-      : "Đang kết nối…"
+      ? translate("Đang đổ chuông…")
+      : translate("Đang kết nối…")
     : failed
-    ? "Mất kết nối, đang thử lại…"
+    ? translate("Mất kết nối, đang thử lại…")
     : connected
     ? elapsed
-    : "Đang kết nối…";
+    : translate("Đang kết nối…");
 
   const showRemoteVideo = connected && remoteVideo && !ended;
   const myVideo = local.camOn || local.sharing;
   const videoMode = myVideo || showRemoteVideo; // một trong hai bên đang có hình → coi là gọi video
   const warnings = [
-    call.noMic && "Máy bạn không có micro nên bên kia sẽ không nghe thấy bạn.",
-    call.noCam && !myVideo && "Không mở được camera, bên kia chỉ nghe tiếng.",
+    call.noMic && translate("Máy bạn không có micro nên bên kia sẽ không nghe thấy bạn."),
+    call.noCam && !myVideo && translate("Không mở được camera, bên kia chỉ nghe tiếng."),
     local.error,
   ].filter(Boolean);
 
@@ -494,7 +495,7 @@ function CallWindow({ call, onClose }) {
         <MiniBar
           avatar={<Avatar label={peer.name || "?"} size={34} color={peer.avatarColor || C.mustard} src={peer.avatarUrl} />}
           title={peer.name}
-          subtitle={`${local.sharing ? "Đang chia sẻ màn hình" : videoMode ? "Video" : "Thoại"} · ${statusText}`}
+          subtitle={`${local.sharing ? translate("Đang chia sẻ màn hình") : videoMode ? "Video" : translate("Thoại")} · ${statusText}`}
           ended={ended}
           muted={muted || call.noMic}
           onMic={call.noMic ? null : toggleMic}
@@ -523,7 +524,7 @@ function CallWindow({ call, onClose }) {
           </div>
           <div className="text-2xl font-semibold" style={{ fontFamily: "'Fraunces', serif", color: "#fff" }}>{peer.name}</div>
           <div className="text-sm" style={{ ...mono, color: "rgba(255,255,255,0.7)" }}>
-            {videoMode ? "Cuộc gọi video" : "Cuộc gọi thoại"} · {statusText}
+            {videoMode ? translate("Cuộc gọi video") : translate("Cuộc gọi thoại")} · {statusText}
           </div>
         </div>
       )}
@@ -535,7 +536,7 @@ function CallWindow({ call, onClose }) {
           <div>
             <div className="text-sm font-semibold" style={{ ...font, color: "#fff" }}>{peer.name}</div>
             <div className="text-xs" style={{ ...mono, color: "rgba(255,255,255,0.75)" }}>
-              {remoteScreen ? "Đang chia sẻ màn hình · " : ""}
+              {remoteScreen ? translate("Đang chia sẻ màn hình · ") : ""}
               {statusText}
             </div>
           </div>
@@ -560,18 +561,18 @@ function CallWindow({ call, onClose }) {
         )}
         {!ended && (
           <div className="flex items-center gap-4">
-            <RoundButton onClick={toggleMic} disabled={call.noMic} title={muted ? "Bật micro" : "Tắt micro"} bg={muted ? C.coral : "rgba(255,255,255,0.15)"}>
+            <RoundButton onClick={toggleMic} disabled={call.noMic} title={muted ? translate("Bật micro") : translate("Tắt micro")} bg={muted ? C.coral : "rgba(255,255,255,0.15)"}>
               {muted || call.noMic ? <MicOff size={22} /> : <Mic size={22} />}
             </RoundButton>
-            <RoundButton onClick={local.toggleCam} title={local.camOn ? "Tắt camera" : videoMode ? "Bật camera" : "Bật camera (chuyển sang gọi video)"} bg={local.camOn ? "rgba(255,255,255,0.15)" : C.coral}>
+            <RoundButton onClick={local.toggleCam} title={local.camOn ? translate("Tắt camera") : videoMode ? translate("Bật camera") : translate("Bật camera (chuyển sang gọi video)")} bg={local.camOn ? "rgba(255,255,255,0.15)" : C.coral}>
               {local.camOn ? <Video size={22} /> : <VideoOff size={22} />}
             </RoundButton>
             {canShareScreen() && (
-              <RoundButton onClick={local.toggleShare} title={local.sharing ? "Dừng chia sẻ màn hình" : "Chia sẻ màn hình"} bg={local.sharing ? C.green : "rgba(255,255,255,0.15)"}>
+              <RoundButton onClick={local.toggleShare} title={local.sharing ? translate("Dừng chia sẻ màn hình") : translate("Chia sẻ màn hình")} bg={local.sharing ? C.green : "rgba(255,255,255,0.15)"}>
                 {local.sharing ? <MonitorX size={22} /> : <MonitorUp size={22} />}
               </RoundButton>
             )}
-            <RoundButton onClick={hangUp} title={status === "ringing" ? "Huỷ cuộc gọi" : "Kết thúc"} bg="#E5484D" size={60}>
+            <RoundButton onClick={hangUp} title={status === "ringing" ? translate("Huỷ cuộc gọi") : translate("Kết thúc")} bg="#E5484D" size={60}>
               <PhoneOff size={24} />
             </RoundButton>
           </div>
@@ -609,7 +610,7 @@ function Tile({ user, stream, showVideo, isMe, muted, status, screen = false, co
         style={{ ...font, background: "rgba(0,0,0,0.5)", color: "#fff" }}
       >
         {muted && <MicOff size={compact ? 10 : 12} />}
-        {isMe ? "Bạn" : user?.name}
+        {isMe ? translate("Bạn") : user?.name}
         {status && !compact && <span style={{ color: "rgba(255,255,255,0.65)" }}>· {status}</span>}
       </div>
     </div>
@@ -773,13 +774,13 @@ function GroupCallWindow({ call, currentUserId, onClose }) {
         const r = await api.pollGroupCall(call._id, { signalAfter: cursor.current });
         if (!active) return;
         if (r.signals.length) cursor.current = r.signals[r.signals.length - 1]._id;
-        if (r.status !== "active") return finish("Cuộc gọi nhóm đã kết thúc");
-        if (!r.inCall) return finish("Bạn đã rời cuộc gọi");
+        if (r.status !== "active") return finish(translate("Cuộc gọi nhóm đã kết thúc"));
+        if (!r.inCall) return finish(translate("Bạn đã rời cuộc gọi"));
         setParticipants(r.participants);
         for (const s of r.signals) await handleSignal(s);
         await reconcile(r.participants);
       } catch (err) {
-        if (err.status === 404 || err.status === 410) return finish("Cuộc gọi nhóm đã kết thúc");
+        if (err.status === 404 || err.status === 410) return finish(translate("Cuộc gọi nhóm đã kết thúc"));
       }
       if (active) timer = setTimeout(tick, CALL_POLL_MS);
     };
@@ -794,7 +795,7 @@ function GroupCallWindow({ call, currentUserId, onClose }) {
 
   const leave = async () => {
     await api.leaveGroupCall(call._id).catch(() => {});
-    finish("Bạn đã rời cuộc gọi");
+    finish(translate("Bạn đã rời cuộc gọi"));
   };
 
   const toggleMic = () => {
@@ -808,8 +809,8 @@ function GroupCallWindow({ call, currentUserId, onClose }) {
   const cols = count <= 1 ? 1 : count <= 4 ? 2 : 3;
   const myVideo = local.camOn || local.sharing;
   const anyVideo = myVideo || others.some((p) => peers.current.get(p.user._id)?.hasVideo);
-  const warnings = [call.noMic && "Máy bạn không có micro nên mọi người sẽ không nghe thấy bạn.", call.noCam && !myVideo && "Không mở được camera.", local.error].filter(Boolean);
-  const subtitle = `${local.sharing ? "Bạn đang chia sẻ màn hình" : anyVideo ? "Gọi video nhóm" : "Gọi nhóm"} · ${count} người · ${elapsed}`;
+  const warnings = [call.noMic && translate("Máy bạn không có micro nên mọi người sẽ không nghe thấy bạn."), call.noCam && !myVideo && translate("Không mở được camera."), local.error].filter(Boolean);
+  const subtitle = translate("{v} · {count} người · {elapsed}", { v: local.sharing ? translate("Bạn đang chia sẻ màn hình") : anyVideo ? translate("Gọi video nhóm") : translate("Gọi nhóm"), count, elapsed });
 
   // Lưới ô người tham gia (dùng cho cả toàn màn hình lẫn thu nhỏ)
   const tiles = (compact) => (
@@ -826,7 +827,7 @@ function GroupCallWindow({ call, currentUserId, onClose }) {
               stream={peer?.stream || null}
               showVideo={!!peer?.connected && !!peer?.hasVideo}
               screen={!!peer?.screen}
-              status={peer?.connected ? "" : "đang kết nối…"}
+              status={peer?.connected ? "" : translate("đang kết nối…")}
             />
           </React.Fragment>
         );
@@ -847,7 +848,7 @@ function GroupCallWindow({ call, currentUserId, onClose }) {
         </div>
         <MiniBar
           avatar={null}
-          title={call.group?.name || "Cuộc gọi nhóm"}
+          title={call.group?.name || translate("Cuộc gọi nhóm")}
           subtitle={subtitle}
           ended={ended}
           muted={muted || call.noMic}
@@ -858,7 +859,7 @@ function GroupCallWindow({ call, currentUserId, onClose }) {
           onShare={canShareScreen() ? local.toggleShare : null}
           onExpand={() => setMini(false)}
           onHangUp={leave}
-          hangUpTitle="Rời cuộc gọi"
+          hangUpTitle={translate("Rời cuộc gọi")}
         />
       </div>
     );
@@ -869,7 +870,7 @@ function GroupCallWindow({ call, currentUserId, onClose }) {
       <div className="px-5 pt-4 pb-3 flex items-center gap-3">
         <div className="min-w-0 flex-1">
           <div className="text-base font-semibold truncate" style={{ fontFamily: "'Fraunces', serif", color: "#fff" }}>
-            {call.group?.name || "Cuộc gọi nhóm"}
+            {call.group?.name || translate("Cuộc gọi nhóm")}
           </div>
           <div className="text-xs" style={{ ...mono, color: "rgba(255,255,255,0.7)" }}>
             {ended || subtitle}
@@ -877,11 +878,11 @@ function GroupCallWindow({ call, currentUserId, onClose }) {
         </div>
         <button
           onClick={() => setMini(true)}
-          title="Thu nhỏ (vẫn tiếp tục gọi)"
+          title={translate("Thu nhỏ (vẫn tiếp tục gọi)")}
           className="flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-full hover:opacity-85"
           style={{ ...font, background: "rgba(255,255,255,0.12)", color: "#fff" }}
         >
-          <Minimize2 size={15} /> Thu nhỏ
+          <Minimize2 size={15} /> {translate("Thu nhỏ")}
         </button>
       </div>
 
@@ -889,7 +890,7 @@ function GroupCallWindow({ call, currentUserId, onClose }) {
         {tiles(false)}
         {others.length === 0 && !ended && (
           <div className="rounded-2xl flex items-center justify-center text-sm text-center px-6" style={{ ...font, color: "rgba(255,255,255,0.6)", border: "1px dashed rgba(255,255,255,0.2)" }}>
-            Đang chờ mọi người tham gia…
+            {translate("Đang chờ mọi người tham gia…")}
           </div>
         )}
       </div>
@@ -902,18 +903,18 @@ function GroupCallWindow({ call, currentUserId, onClose }) {
         )}
         {!ended && (
           <div className="flex items-center gap-4">
-            <RoundButton onClick={toggleMic} disabled={call.noMic} title={muted ? "Bật micro" : "Tắt micro"} bg={muted ? C.coral : "rgba(255,255,255,0.15)"}>
+            <RoundButton onClick={toggleMic} disabled={call.noMic} title={muted ? translate("Bật micro") : translate("Tắt micro")} bg={muted ? C.coral : "rgba(255,255,255,0.15)"}>
               {muted || call.noMic ? <MicOff size={22} /> : <Mic size={22} />}
             </RoundButton>
-            <RoundButton onClick={local.toggleCam} title={local.camOn ? "Tắt camera" : "Bật camera"} bg={local.camOn ? "rgba(255,255,255,0.15)" : C.coral}>
+            <RoundButton onClick={local.toggleCam} title={local.camOn ? translate("Tắt camera") : translate("Bật camera")} bg={local.camOn ? "rgba(255,255,255,0.15)" : C.coral}>
               {local.camOn ? <Video size={22} /> : <VideoOff size={22} />}
             </RoundButton>
             {canShareScreen() && (
-              <RoundButton onClick={local.toggleShare} title={local.sharing ? "Dừng chia sẻ màn hình" : "Chia sẻ màn hình"} bg={local.sharing ? C.green : "rgba(255,255,255,0.15)"}>
+              <RoundButton onClick={local.toggleShare} title={local.sharing ? translate("Dừng chia sẻ màn hình") : translate("Chia sẻ màn hình")} bg={local.sharing ? C.green : "rgba(255,255,255,0.15)"}>
                 {local.sharing ? <MonitorX size={22} /> : <MonitorUp size={22} />}
               </RoundButton>
             )}
-            <RoundButton onClick={leave} title="Rời cuộc gọi" bg="#E5484D" size={60}>
+            <RoundButton onClick={leave} title={translate("Rời cuộc gọi")} bg="#E5484D" size={60}>
               <PhoneOff size={24} />
             </RoundButton>
           </div>
@@ -938,19 +939,19 @@ function IncomingCall({ call, onAccept, onDecline, accepting }) {
         <div className="flex-1 min-w-0">
           <div className="text-[11px] flex items-center gap-1" style={{ ...mono, color: C.mustard }}>
             {call.type === "video" ? <Video size={12} /> : <Phone size={12} />}
-            {isGroup ? (call.type === "video" ? "Gọi video nhóm" : "Gọi nhóm") : call.type === "video" ? "Cuộc gọi video đến" : "Cuộc gọi thoại đến"}
+            {isGroup ? (call.type === "video" ? translate("Gọi video nhóm") : translate("Gọi nhóm")) : call.type === "video" ? translate("Cuộc gọi video đến") : translate("Cuộc gọi thoại đến")}
           </div>
           <div className="text-base font-semibold truncate" style={{ ...font, color: BRAND.cream }}>{isGroup ? call.group?.name : peer.name}</div>
           {isGroup && (
             <div className="text-xs truncate" style={{ ...font, color: "rgba(239,234,216,0.7)" }}>
-              {peer.name} đang gọi · {call.participants?.length || 1} người trong cuộc gọi
+              {peer.name} {translate("đang gọi ·")} {call.participants?.length || 1} {translate("người trong cuộc gọi")}
             </div>
           )}
         </div>
-        <RoundButton onClick={onDecline} title="Từ chối" bg="#E5484D" size={44}>
+        <RoundButton onClick={onDecline} title={translate("Từ chối")} bg="#E5484D" size={44}>
           <PhoneOff size={19} />
         </RoundButton>
-        <RoundButton onClick={onAccept} title="Trả lời" bg={C.green} size={44} disabled={accepting}>
+        <RoundButton onClick={onAccept} title={translate("Trả lời")} bg={C.green} size={44} disabled={accepting}>
           {accepting ? <Loader2 size={19} className="animate-spin" /> : call.type === "video" ? <Video size={19} /> : <Phone size={19} />}
         </RoundButton>
       </div>

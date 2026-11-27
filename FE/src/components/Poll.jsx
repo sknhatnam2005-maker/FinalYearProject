@@ -3,17 +3,18 @@ import { BarChart3, Plus, X, Check, Loader2 } from "lucide-react";
 import { C, alpha } from "../constants";
 import { api } from "../api";
 
+import { translate } from "../i18n";
 const font = { fontFamily: "'Inter', sans-serif" };
 const mono = { fontFamily: "'IBM Plex Mono', monospace" };
 
 const MAX_OPTIONS = 6;
 const DURATIONS = [
-  { value: "", label: "Không giới hạn" },
-  { value: 1, label: "1 ngày" },
-  { value: 3, label: "3 ngày" },
-  { value: 7, label: "7 ngày" },
-  { value: 30, label: "30 ngày" },
-  { value: "custom", label: "Tuỳ chỉnh..." },
+  { value: "", label: translate("Không giới hạn") },
+  { value: 1, label: translate("1 ngày") },
+  { value: 3, label: translate("3 ngày") },
+  { value: 7, label: translate("7 ngày") },
+  { value: 30, label: translate("30 ngày") },
+  { value: "custom", label: translate("Tuỳ chỉnh...") },
 ];
 
 // Giá trị cho <input type="datetime-local"> theo giờ máy người dùng: "YYYY-MM-DDTHH:mm"
@@ -38,13 +39,13 @@ export const formatEnd = (date) =>
 // Lỗi của bình chọn đang soạn (null nếu hợp lệ) — khớp với BE/polls.js
 export function pollError(poll) {
   const texts = poll.options.map((t) => t.trim()).filter(Boolean);
-  if (texts.length < 2) return "Bình chọn cần ít nhất 2 phương án";
-  if (new Set(texts.map((t) => t.toLowerCase())).size !== texts.length) return "Các phương án không được trùng nhau";
+  if (texts.length < 2) return translate("Bình chọn cần ít nhất 2 phương án");
+  if (new Set(texts.map((t) => t.toLowerCase())).size !== texts.length) return translate("Các phương án không được trùng nhau");
   if (poll.durationDays === "custom") {
     const left = new Date(poll.customEnd) - Date.now();
-    if (!poll.customEnd || isNaN(left)) return "Chọn ngày giờ kết thúc bình chọn";
-    if (left < MIN_CUSTOM_MS) return "Thời điểm kết thúc phải sau hiện tại ít nhất 5 phút";
-    if (left > MAX_CUSTOM_MS) return "Bình chọn kéo dài tối đa 1 năm";
+    if (!poll.customEnd || isNaN(left)) return translate("Chọn ngày giờ kết thúc bình chọn");
+    if (left < MIN_CUSTOM_MS) return translate("Thời điểm kết thúc phải sau hiện tại ít nhất 5 phút");
+    if (left > MAX_CUSTOM_MS) return translate("Bình chọn kéo dài tối đa 1 năm");
   }
   return null;
 }
@@ -68,9 +69,9 @@ export function PollEditor({ value, onChange, onRemove }) {
       <div className="flex items-center gap-2">
         <BarChart3 size={15} color={C.green} />
         <span className="flex-1 text-xs font-semibold" style={{ ...font, color: C.ink }}>
-          Bình chọn <span style={{ color: C.mute, fontWeight: 400 }}>· nội dung bài viết là câu hỏi</span>
+          {translate("Bình chọn")} <span style={{ color: C.mute, fontWeight: 400 }}>{translate("· nội dung bài viết là câu hỏi")}</span>
         </span>
-        <button type="button" onClick={onRemove} title="Bỏ bình chọn" className="p-1 rounded-full hover:opacity-70" style={{ color: C.mute }}>
+        <button type="button" onClick={onRemove} title={translate("Bỏ bình chọn")} className="p-1 rounded-full hover:opacity-70" style={{ color: C.mute }}>
           <X size={15} />
         </button>
       </div>
@@ -91,12 +92,12 @@ export function PollEditor({ value, onChange, onRemove }) {
             }}
             maxLength={80}
             autoFocus={i === value.options.length - 1 && i >= 2}
-            placeholder={`Phương án ${i + 1}`}
+            placeholder={translate("Phương án {v}", { v: i + 1 })}
             className="flex-1 min-w-0 px-3 py-2 rounded-lg text-sm outline-none"
             style={inputStyle}
           />
           {value.options.length > 2 && (
-            <button type="button" onClick={() => removeOption(i)} title="Xoá phương án" className="p-1 rounded-full hover:opacity-70" style={{ color: C.mute }}>
+            <button type="button" onClick={() => removeOption(i)} title={translate("Xoá phương án")} className="p-1 rounded-full hover:opacity-70" style={{ color: C.mute }}>
               <X size={14} />
             </button>
           )}
@@ -111,15 +112,15 @@ export function PollEditor({ value, onChange, onRemove }) {
             className="flex items-center gap-1 text-xs font-semibold hover:opacity-70"
             style={{ ...font, color: C.ink2 }}
           >
-            <Plus size={13} /> Thêm phương án
+            <Plus size={13} /> {translate("Thêm phương án")}
           </button>
         )}
         <label className="flex items-center gap-1.5 text-xs cursor-pointer" style={{ ...font, color: C.ink2 }}>
           <input type="checkbox" checked={value.multiple} onChange={(e) => onChange({ ...value, multiple: e.target.checked })} />
-          Cho chọn nhiều
+          {translate("Cho chọn nhiều")}
         </label>
         <label className="flex items-center gap-1.5 text-xs ml-auto" style={{ ...font, color: C.ink2 }}>
-          Thời hạn
+          {translate("Thời hạn")}
           <select
             value={value.durationDays}
             onChange={(e) => {
@@ -139,7 +140,7 @@ export function PollEditor({ value, onChange, onRemove }) {
 
       {value.durationDays === "custom" && (
         <label className="flex items-center gap-2 flex-wrap text-xs" style={{ ...font, color: C.ink2 }}>
-          Kết thúc lúc
+          {translate("Kết thúc lúc")}
           <input
             type="datetime-local"
             value={value.customEnd}
@@ -160,11 +161,11 @@ export function PollEditor({ value, onChange, onRemove }) {
 
 function timeLeft(endsAt) {
   const ms = new Date(endsAt) - Date.now();
-  if (ms <= 0) return "Đã kết thúc";
-  if (ms < 3600000) return `Còn ${Math.ceil(ms / 60000)} phút`;
+  if (ms <= 0) return translate("Đã kết thúc");
+  if (ms < 3600000) return translate("Còn {v} phút", { v: Math.ceil(ms / 60000) });
   const h = Math.ceil(ms / 3600000);
-  if (h < 24) return `Còn ${h} giờ`;
-  return `Còn ${Math.ceil(h / 24)} ngày`;
+  if (h < 24) return translate("Còn {h} giờ", { h });
+  return translate("Còn {v} ngày", { v: Math.ceil(h / 24) });
 }
 
 // Bình chọn hiển thị trong bài viết
@@ -245,7 +246,7 @@ export function PollView({ postId, poll: initial, currentUser, isOwner }) {
                 {o.text}
               </span>
               {showResults && (
-                <span className="text-xs font-semibold shrink-0" style={{ ...mono, color: C.ink2 }} title={`${count} lượt chọn`}>
+                <span className="text-xs font-semibold shrink-0" style={{ ...mono, color: C.ink2 }} title={translate("{count} lượt chọn", { count })}>
                   {pct}%
                 </span>
               )}
@@ -257,9 +258,9 @@ export function PollView({ postId, poll: initial, currentUser, isOwner }) {
       {error && <div className="text-xs" style={{ ...font, color: C.coral }}>{error}</div>}
 
       <div className="flex items-center gap-x-3 gap-y-1 flex-wrap text-[11px] pt-0.5" style={{ ...font, color: C.mute }}>
-        <span>{voters} người đã bình chọn</span>
-        {poll.multiple && <span>· Chọn nhiều</span>}
-        {poll.endsAt && <span title={`Kết thúc lúc ${formatEnd(poll.endsAt)}`}>· {timeLeft(poll.endsAt)}</span>}
+        <span>{voters} {translate("người đã bình chọn")}</span>
+        {poll.multiple && <span>{translate("· Chọn nhiều")}</span>}
+        {poll.endsAt && <span title={translate("Kết thúc lúc {v}", { v: formatEnd(poll.endsAt) })}>· {timeLeft(poll.endsAt)}</span>}
         <span className="ml-auto flex items-center gap-3">
           {sending && <Loader2 size={13} className="animate-spin" />}
           {choosing && poll.multiple && (
@@ -270,21 +271,21 @@ export function PollView({ postId, poll: initial, currentUser, isOwner }) {
               className="text-xs font-semibold px-3 py-1 rounded-full disabled:opacity-40"
               style={{ background: C.ink, color: C.paper }}
             >
-              Bình chọn
+              {translate("Bình chọn")}
             </button>
           )}
           {editing && (
             <button type="button" onClick={() => setEditing(false)} className="font-semibold hover:opacity-70" style={{ color: C.ink2 }}>
-              Huỷ
+              {translate("Huỷ")}
             </button>
           )}
           {!ended && voted && !editing && (
             <>
               <button type="button" onClick={startEdit} className="font-semibold hover:opacity-70" style={{ color: C.ink2 }}>
-                Đổi lựa chọn
+                {translate("Đổi lựa chọn")}
               </button>
               <button type="button" onClick={() => vote([])} disabled={sending} className="font-semibold hover:opacity-70" style={{ color: C.coral }}>
-                Rút lại
+                {translate("Rút lại")}
               </button>
             </>
           )}

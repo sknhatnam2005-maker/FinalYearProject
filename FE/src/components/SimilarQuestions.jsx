@@ -3,6 +3,7 @@ import { CheckCircle2, ChevronUp, X, Lightbulb } from "lucide-react";
 import { C, alpha } from "../constants";
 import SubjectTag from "./SubjectTag";
 
+import { translate } from "../i18n";
 const font = { fontFamily: "'Inter', sans-serif" };
 const mono = { fontFamily: "'IBM Plex Mono', monospace" };
 
@@ -15,12 +16,12 @@ export default function SimilarQuestions({ items, onOpen, onDismiss }) {
       <div className="flex items-start gap-2">
         <Lightbulb size={16} color={C.green} className="mt-0.5 shrink-0" />
         <div className="flex-1 min-w-0 text-sm font-semibold" style={{ ...font, color: C.ink }}>
-          Có thể đã có người hỏi rồi
+          {translate("Có thể đã có người hỏi rồi")}
           <div className="text-xs font-normal" style={{ color: C.mute }}>
-            {items.length === 1 ? "Câu này" : `${items.length} câu này`} đã có lời giải — xem thử trước khi đăng nhé.
+            {items.length === 1 ? translate("Câu này") : translate("{length} câu này", { length: items.length })} {translate("đã có lời giải — xem thử trước khi đăng nhé.")}
           </div>
         </div>
-        <button onClick={onDismiss} title="Ẩn gợi ý" className="shrink-0 p-0.5 rounded hover:opacity-70" style={{ color: C.mute }}>
+        <button onClick={onDismiss} title={translate("Ẩn gợi ý")} className="shrink-0 p-0.5 rounded hover:opacity-70" style={{ color: C.mute }}>
           <X size={15} />
         </button>
       </div>
@@ -37,14 +38,14 @@ export default function SimilarQuestions({ items, onOpen, onDismiss }) {
               <SubjectTag name={q.subject} />
               {q.solved === "accepted" ? (
                 <span className="flex items-center gap-0.5 text-[11px] font-semibold" style={{ ...font, color: C.green }}>
-                  <CheckCircle2 size={12} /> Đã có lời giải
+                  <CheckCircle2 size={12} /> {translate("Đã có lời giải")}
                 </span>
               ) : (
                 <span className="flex items-center gap-0.5 text-[11px] font-semibold" style={{ ...font, color: C.mustardDeep }}>
-                  <ChevronUp size={13} /> Câu trả lời được {q.answer.score} bình chọn
+                  <ChevronUp size={13} /> {translate("Câu trả lời được")} {q.answer.score} {translate("bình chọn")}
                 </span>
               )}
-              <span className="text-[11px]" style={{ ...mono, color: C.mute }}>· {q.commentCount} trả lời</span>
+              <span className="text-[11px]" style={{ ...mono, color: C.mute }}>· {q.commentCount} {translate("trả lời")}</span>
             </div>
             <div className="mt-1 text-sm line-clamp-2" style={{ ...font, color: C.ink }}>{q.content}</div>
             <div className="mt-1 text-xs line-clamp-2 pl-2" style={{ ...font, color: C.ink2, borderLeft: `2px solid ${alpha(C.green, "66")}` }}>

@@ -4,6 +4,7 @@ import { C, alpha } from "../constants";
 import { api } from "../api";
 import { MarkupPreview } from "./Markup";
 
+import { translate } from "../i18n";
 const font = { fontFamily: "'Inter', sans-serif" };
 const mono = { fontFamily: "'IBM Plex Mono', monospace" };
 const MAX_SIDE = 2000;
@@ -31,7 +32,7 @@ export default function MakeCardDialog({ post, comment = null, onClose }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState(null);
-  const autoTitle = `Ôn tập ${post.subject}`;
+  const autoTitle = translate("Ôn tập {subject}", { subject: post.subject });
 
   useEffect(() => {
     api
@@ -52,7 +53,7 @@ export default function MakeCardDialog({ post, comment = null, onClose }) {
   }, []);
 
   const save = async () => {
-    if (!front.trim() || !back.trim()) return setError(`Thẻ cần có cả ${front.trim() ? "mặt sau" : "mặt trước"}.`);
+    if (!front.trim() || !back.trim()) return setError(translate("Thẻ cần có cả {v}.", { v: front.trim() ? translate("mặt sau") : translate("mặt trước") }));
     setSaving(true);
     setError("");
     try {
@@ -93,8 +94,8 @@ export default function MakeCardDialog({ post, comment = null, onClose }) {
       <div className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl p-5" style={{ background: C.card, border: `1px solid ${C.line}` }}>
         <div className="flex items-center gap-2 mb-1">
           <Layers size={18} color={C.green} />
-          <span className="text-lg flex-1" style={{ fontFamily: "'Fraunces', serif", fontWeight: 700, color: C.ink }}>Tạo thẻ ôn tập</span>
-          <button onClick={onClose} className="p-1 rounded hover:opacity-70" style={{ color: C.mute }} title="Đóng">
+          <span className="text-lg flex-1" style={{ fontFamily: "'Fraunces', serif", fontWeight: 700, color: C.ink }}>{translate("Tạo thẻ ôn tập")}</span>
+          <button onClick={onClose} className="p-1 rounded hover:opacity-70" style={{ color: C.mute }} title={translate("Đóng")}>
             <X size={18} />
           </button>
         </div>
@@ -103,10 +104,10 @@ export default function MakeCardDialog({ post, comment = null, onClose }) {
           <div className="py-6 text-center space-y-2">
             <CheckCircle2 size={36} color={C.green} className="mx-auto" />
             <div className="text-sm" style={{ ...font, color: C.ink }}>
-              Đã thêm vào bộ <b>{done.title}</b> ({done.cardCount} thẻ).
+              {translate("Đã thêm vào bộ")} <b>{done.title}</b> ({done.cardCount} {translate("thẻ).")}
             </div>
             <p className="text-xs" style={{ ...font, color: C.mute }}>
-              Thẻ sẽ xuất hiện trong lượt "Ôn tập hôm nay". Sau đó Góc Học tự nhắc bạn ôn lại đúng lúc sắp quên: 1 ngày, 3 ngày, 1 tuần, rồi giãn dần.
+              {translate("Thẻ sẽ xuất hiện trong lượt \"Ôn tập hôm nay\". Sau đó Góc Học tự nhắc bạn ôn lại đúng lúc sắp quên: 1 ngày, 3 ngày, 1 tuần, rồi giãn dần.")}
             </p>
             <button onClick={onClose} className="mt-2 text-sm font-semibold px-5 py-2 rounded-full" style={{ ...font, background: C.ink, color: C.paper }}>
               Xong
@@ -115,10 +116,10 @@ export default function MakeCardDialog({ post, comment = null, onClose }) {
         ) : (
           <>
             <p className="text-xs mb-4" style={{ ...font, color: C.mute }}>
-              Viết gọn để ôn nhanh: mặt trước là câu hỏi bạn muốn tự trả lời, mặt sau là ý chính cần nhớ. Hỗ trợ $công thức$ và code.
+              {translate("Viết gọn để ôn nhanh: mặt trước là câu hỏi bạn muốn tự trả lời, mặt sau là ý chính cần nhớ. Hỗ trợ $công thức$ và code.")}
             </p>
             <div className="space-y-3">
-              {field("Mặt trước — câu hỏi", front, setFront, 3)}
+              {field(translate("Mặt trước — câu hỏi"), front, setFront, 3)}
               <div className="flex justify-center -my-1">
                 <button
                   type="button"
@@ -129,23 +130,23 @@ export default function MakeCardDialog({ post, comment = null, onClose }) {
                   className="flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full hover:opacity-80"
                   style={{ ...font, color: C.ink2, border: `1px solid ${C.line}` }}
                 >
-                  <ArrowLeftRight size={11} /> Đổi mặt
+                  <ArrowLeftRight size={11} /> {translate("Đổi mặt")}
                 </button>
               </div>
-              {field("Mặt sau — đáp án", back, setBack, 5)}
+              {field(translate("Mặt sau — đáp án"), back, setBack, 5)}
 
               <label className="block">
-                <span className="block text-xs font-semibold mb-1" style={{ ...font, color: C.ink2 }}>Thêm vào bộ</span>
+                <span className="block text-xs font-semibold mb-1" style={{ ...font, color: C.ink2 }}>{translate("Thêm vào bộ")}</span>
                 <select
                   value={deckId}
                   onChange={(e) => setDeckId(e.target.value)}
                   className="w-full rounded-xl px-3 py-2 text-sm outline-none"
                   style={{ ...font, background: C.paper, border: `1px solid ${C.line}`, color: C.ink }}
                 >
-                  <option value="">{autoTitle} (riêng tư)</option>
+                  <option value="">{autoTitle} {translate("(riêng tư)")}</option>
                   {(decks || []).map((d) => (
                     <option key={d._id} value={d._id}>
-                      {d.title} · {d.subject} · {d.cardCount} thẻ
+                      {d.title} · {d.subject} · {d.cardCount} {translate("thẻ")}
                     </option>
                   ))}
                 </select>
@@ -156,7 +157,7 @@ export default function MakeCardDialog({ post, comment = null, onClose }) {
 
             <div className="flex justify-end gap-2 mt-4">
               <button onClick={onClose} className="text-sm font-semibold px-4 py-2 rounded-full hover:opacity-80" style={{ ...font, color: C.ink2, border: `1px solid ${C.line}` }}>
-                Huỷ
+                {translate("Huỷ")}
               </button>
               <button
                 onClick={save}
@@ -164,7 +165,7 @@ export default function MakeCardDialog({ post, comment = null, onClose }) {
                 className="flex items-center gap-1.5 text-sm font-semibold px-5 py-2 rounded-full hover:opacity-90 disabled:opacity-50"
                 style={{ ...font, background: C.green, color: "#fff" }}
               >
-                {saving && <Loader2 size={14} className="animate-spin" />} Tạo thẻ
+                {saving && <Loader2 size={14} className="animate-spin" />} {translate("Tạo thẻ")}
               </button>
             </div>
           </>

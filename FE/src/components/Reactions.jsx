@@ -1,5 +1,5 @@
 import React, { useState, useRef, useLayoutEffect } from "react";
-import { translate as tt } from "../i18n";
+import { translate, translate as tt } from "../i18n";
 import { createPortal } from "react-dom";
 import { SmilePlus, Plus, Pencil, ArrowLeft } from "lucide-react";
 import { C } from "../constants";
@@ -7,7 +7,7 @@ import { EmojiPanel } from "./MediaPicker";
 
 // Hàng cảm xúc mặc định. BE nhận mọi emoji nên tin nhắn có thể thả emoji bất kỳ (nút ＋).
 export const REACTIONS = ["👍", "❤️", "😂", "😮", "😢", "😡"];
-const NAMES = { "👍": "Thích", "❤️": "Yêu thích", "😂": "Haha", "😮": "Wow", "😢": "Buồn", "😡": "Phẫn nộ" };
+const NAMES = { "👍": translate("Thích"), "❤️": translate("Yêu thích"), "😂": "Haha", "😮": "Wow", "😢": translate("Buồn"), "😡": translate("Phẫn nộ") };
 
 const font = { fontFamily: "'Inter', sans-serif" };
 const QUICK_KEY = "gochoc_quick_reactions";
@@ -152,7 +152,7 @@ export function ReactionButton({ current, onPick, align = "left", size = 15, cla
         style={{ color: current ? C.ink : C.mute }}
       >
         {current ? <span style={{ fontSize: size }}>{current}</span> : <SmilePlus size={size} />}
-        {label && <span>{tt(current ? NAMES[current] || "Đã thả" : label)}</span>}
+        {label && <span>{tt(current ? NAMES[current] || translate("Đã thả") : label)}</span>}
       </button>
       {open && (
         <Floating

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { useT } from "../i18n";
+import { translate, useT } from "../i18n";
 import { Heart, MessageSquare, Share2, MoreHorizontal, Pencil, Trash2, Check, X, Link2, Send, HelpCircle, CheckCircle2, Flag, Layers, Sparkles, Lightbulb, AlignLeft } from "lucide-react";
 import { C, alpha } from "../constants";
 import { subjectColor } from "../data";
@@ -89,7 +89,7 @@ export default function PostCard({ post, currentUser, onToggleLike, onOpenTopic,
     setShareOpen(false);
     try {
       await navigator.share({
-        title: tr("Bài viết của {name}", { name: author.name || "Góc Học" }),
+        title: tr("Bài viết của {name}", { name: author.name || translate("Góc Học") }),
         text: post.content.slice(0, 100),
         url: postLink(post._id),
       });
@@ -264,7 +264,7 @@ export default function PostCard({ post, currentUser, onToggleLike, onOpenTopic,
 
         {isOwner && post.moderation && (
           <div className="mt-3">
-            <ModerationNotice moderation={post.moderation} kind={isQuestion ? "câu hỏi" : "bài viết"} />
+            <ModerationNotice moderation={post.moderation} kind={isQuestion ? translate("câu hỏi") : translate("bài viết")} />
           </div>
         )}
 
@@ -325,7 +325,7 @@ export default function PostCard({ post, currentUser, onToggleLike, onOpenTopic,
             style={{ color: showComments ? C.green : C.mute, fontFamily: "'Inter', sans-serif" }}
           >
             <MessageSquare size={17} fill={showComments ? `${alpha(C.green, "33")}` : "none"} />
-            {isQuestion ? tr(commentCount === 1 ? "{n} câu trả lời@@one" : "{n} câu trả lời", { n: commentCount }) : commentCount}
+            {isQuestion ? tr(commentCount === 1 ? translate("{n} câu trả lời@@one") : translate("{n} câu trả lời"), { n: commentCount }) : commentCount}
           </button>
           <div className="relative">
             <button

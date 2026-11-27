@@ -30,9 +30,12 @@ function fill(text, vars) {
 let current = loadLang();
 // "câu@@ngữ cảnh": cùng câu tiếng Việt nhưng cần bản dịch khác (vd. "Bài viết@@tab" → "Post")
 export const translate = (text, vars, lang = current) => {
+  if (typeof text !== "string") return text;
   const shown = (lang === "en" && EN[text]) || text.split("@@")[0];
   return fill(shown, vars);
 };
+
+export const currentLang = () => current;
 
 const LangContext = createContext({ lang: "vi", setLang: () => {}, t: (s, v) => fill(s, v) });
 
@@ -43,14 +46,19 @@ export function LanguageProvider({ children }) {
     return l;
   });
   const setLang = (l) => {
+    if (l === current) return;
     current = l;
     setLangState(l);
     document.documentElement.lang = l;
     try {
       l === "vi" ? localStorage.removeItem(KEY) : localStorage.setItem(KEY, l);
     } catch {
-      // không lưu được thì lần sau về tiếng Việt
+      // không lưu được thì lần sau về tiếng Việt → không tải lại, chỉ đổi phần dịch theo hook
+      return;
     }
+    // Nhãn khai báo ở cấp module (tab, danh sách lựa chọn…) chỉ dịch một lần lúc tải trang → tải lại để đổi hết.
+    // Pomodoro lưu trong localStorage nên không mất; đang gọi / đang live thì cuộc gọi sẽ ngắt.
+    window.location.reload();
   };
   const t = useCallback((text, vars) => translate(text, vars, lang), [lang]);
   return <LangContext.Provider value={{ lang, setLang, t }}>{children}</LangContext.Provider>;

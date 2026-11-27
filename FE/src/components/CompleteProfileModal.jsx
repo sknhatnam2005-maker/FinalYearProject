@@ -4,6 +4,7 @@ import { C, alpha } from "../constants";
 import { api } from "../api";
 import RoleFields, { roleFieldsError } from "./RoleFields";
 
+import { translate } from "../i18n";
 // Tài khoản tạo trước khi có các trường này: bắt buộc bổ sung ngày sinh, giới tính, vai trò trước khi dùng tiếp
 export default function CompleteProfileModal({ user, onDone, onLogout }) {
   const [info, setInfo] = useState({
@@ -37,10 +38,10 @@ export default function CompleteProfileModal({ user, onDone, onLogout }) {
       <form onSubmit={save} className="w-full max-w-sm rounded-2xl p-5 space-y-3 my-auto" style={{ background: C.card }}>
         <div>
           <div className="text-lg" style={{ fontFamily: "'Fraunces', serif", color: C.ink, fontWeight: 700 }}>
-            Hoàn thiện hồ sơ
+            {translate("Hoàn thiện hồ sơ")}
           </div>
           <p className="text-sm mt-1" style={{ fontFamily: "'Inter', sans-serif", color: C.mute }}>
-            Chào {user.name}! Cho Góc Học biết bạn là ai để gợi ý đúng môn học cho bạn nhé.
+            {translate("Chào")} {user.name}{translate("! Cho Góc Học biết bạn là ai để gợi ý đúng môn học cho bạn nhé.")}
           </p>
         </div>
 
@@ -58,10 +59,10 @@ export default function CompleteProfileModal({ user, onDone, onLogout }) {
           className="w-full flex items-center justify-center gap-2 text-sm font-semibold py-2.5 rounded-xl disabled:opacity-60"
           style={{ background: C.ink, color: C.paper, fontFamily: "'Inter', sans-serif" }}
         >
-          {saving && <Loader2 size={15} className="animate-spin" />} Tiếp tục
+          {saving && <Loader2 size={15} className="animate-spin" />} {translate("Tiếp tục")}
         </button>
         <button type="button" onClick={onLogout} className="w-full text-xs hover:underline" style={{ color: C.mute, fontFamily: "'Inter', sans-serif" }}>
-          Đăng xuất
+          {translate("Đăng xuất")}
         </button>
       </form>
     </div>

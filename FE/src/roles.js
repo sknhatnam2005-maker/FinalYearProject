@@ -1,13 +1,14 @@
 import { C } from "./constants";
 
+import { translate } from "./i18n";
 // Khớp với BE/roles.js
 export const ROLES = {
-  hoc_sinh: { label: "Học sinh", short: "HS", color: "#6C8EBF", minAge: 6, maxAge: 19, desc: "Môn phổ thông" },
-  sinh_vien: { label: "Sinh viên", short: "SV", color: C.green, minAge: 16, maxAge: 60, desc: "Môn đại học" },
-  giang_vien: { label: "Giảng viên", short: "GV", color: C.coral, minAge: 22, maxAge: 80, desc: "Chọn môn mình dạy" },
+  hoc_sinh: { label: translate("Học sinh"), short: "HS", color: "#6C8EBF", minAge: 6, maxAge: 19, desc: translate("Môn phổ thông") },
+  sinh_vien: { label: translate("Sinh viên"), short: "SV", color: C.green, minAge: 16, maxAge: 60, desc: translate("Môn đại học") },
+  giang_vien: { label: translate("Giảng viên"), short: "GV", color: C.coral, minAge: 22, maxAge: 80, desc: translate("Chọn môn mình dạy") },
 };
 
-export const GENDERS = { male: "Nam", female: "Nữ", other: "Khác" };
+export const GENDERS = { male: translate("Nam"), female: translate("Nữ"), other: translate("Khác") };
 
 // Tuổi tròn tính đến hôm nay từ "YYYY-MM-DD" (giống BE/roles.js)
 export function ageFromBirthDate(value) {
@@ -31,6 +32,6 @@ export function roleAgeError(role, age) {
   const r = ROLES[role];
   const n = Number(age);
   if (!r || !n) return "";
-  if (n < r.minAge || n > r.maxAge) return `${r.label} cần từ ${r.minAge} đến ${r.maxAge} tuổi`;
+  if (n < r.minAge || n > r.maxAge) return translate("{label} cần từ {minAge} đến {maxAge} tuổi", { label: r.label, minAge: r.minAge, maxAge: r.maxAge });
   return "";
 }

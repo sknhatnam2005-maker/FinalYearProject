@@ -1,5 +1,6 @@
 import { C } from "./constants";
 
+import { translate } from "./i18n";
 export const subjects = [
   { name: "Toán học", color: C.mustard },
   { name: "Lập trình", color: C.green },
@@ -26,7 +27,7 @@ export const people = [
 ];
 
 export const notifications = [
-  { id: 1, type: "like", actor: "Đức Huy", text: "đã thích bài viết của bạn", time: "5 phút trước", read: false },
-  { id: 2, type: "comment", actor: "Minh Anh", text: "đã bình luận: \"Cảm ơn bạn đã chia sẻ!\"", time: "20 phút trước", read: false },
-  { id: 3, type: "follow", actor: "Thảo Vy", text: "bắt đầu theo dõi bạn", time: "1 giờ trước", read: true },
+  { id: 1, type: "like", actor: "Đức Huy", text: translate("đã thích bài viết của bạn"), time: translate("5 phút trước"), read: false },
+  { id: 2, type: "comment", actor: "Minh Anh", text: translate("đã bình luận: \"Cảm ơn bạn đã chia sẻ!\""), time: translate("20 phút trước"), read: false },
+  { id: 3, type: "follow", actor: "Thảo Vy", text: translate("bắt đầu theo dõi bạn"), time: translate("1 giờ trước"), read: true },
 ];

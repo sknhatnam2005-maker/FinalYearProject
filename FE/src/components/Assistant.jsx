@@ -2,7 +2,7 @@ import React, { createContext, useContext, useState, useEffect, useRef, useCallb
 import { Sparkles, X, Send, Square, Plus, History, Maximize2, Minimize2, Loader2, Trash2, Layers, ListChecks, Check, Copy, ChevronDown, ChevronUp, ArrowUpRight, Paperclip, Info } from "lucide-react";
 import { C, alpha } from "../constants";
 import { api, streamAssistantChat, timeAgo } from "../api";
-import { useLang } from "../i18n";
+import { translate, useLang } from "../i18n";
 import { MarkdownView } from "./AssistantMarkdown";
 import { RichText } from "./Markup";
 import SubjectPicker from "./SubjectPicker";
@@ -53,19 +53,19 @@ export function postContext(post) {
 
 // Tên công cụ BE → câu hiển thị khi trợ lý đang dùng
 const TOOL_LABELS = {
-  search_posts: "Tìm bài viết",
-  get_post: "Đọc bài viết",
-  get_community_overview: "Xem tổng quan cộng đồng",
-  get_subject_overview: "Xem tổng quan môn học",
-  search_library: "Tìm trong Thư viện",
-  read_document: "Đọc tài liệu",
-  list_decks: "Xem các bộ thẻ",
-  get_deck: "Đọc bộ thẻ",
-  list_quizzes: "Xem các quiz",
-  get_my_study_stats: "Xem thống kê học tập",
-  get_my_notebook: "Đọc Sổ tay",
-  propose_flashcards: "Soạn bộ thẻ",
-  propose_quiz: "Soạn quiz",
+  search_posts: translate("Tìm bài viết"),
+  get_post: translate("Đọc bài viết"),
+  get_community_overview: translate("Xem tổng quan cộng đồng"),
+  get_subject_overview: translate("Xem tổng quan môn học"),
+  search_library: translate("Tìm trong Thư viện"),
+  read_document: translate("Đọc tài liệu"),
+  list_decks: translate("Xem các bộ thẻ"),
+  get_deck: translate("Đọc bộ thẻ"),
+  list_quizzes: translate("Xem các quiz"),
+  get_my_study_stats: translate("Xem thống kê học tập"),
+  get_my_notebook: translate("Đọc Sổ tay"),
+  propose_flashcards: translate("Soạn bộ thẻ"),
+  propose_quiz: translate("Soạn quiz"),
 };
 
 const AssistantContext = createContext(null);

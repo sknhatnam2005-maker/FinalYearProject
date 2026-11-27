@@ -11,6 +11,7 @@ import RoleFields, { roleFieldsError } from "./RoleFields";
 import { GENDERS } from "../roles";
 import FriendsModal from "./FriendsModal";
 
+import { translate } from "../i18n";
 // Kích thước ảnh sau khi cắt/thu nhỏ ở trình duyệt
 const AVATAR_SIZE = [256, 256];
 const COVER_SIZE = [1200, 400];
@@ -124,10 +125,10 @@ export default function MyProfile({ user, postCount, onUpdated, onOpenPerson, on
           {editing && (
             <div className="absolute top-3 right-3 flex gap-2">
               <ImageButton onClick={() => coverInput.current.click()}>
-                <Camera size={14} /> {coverUrl ? "Đổi ảnh bìa" : "Thêm ảnh bìa"}
+                <Camera size={14} /> {coverUrl ? translate("Đổi ảnh bìa") : translate("Thêm ảnh bìa")}
               </ImageButton>
               {coverUrl && (
-                <ImageButton title="Xoá ảnh bìa" onClick={() => setForm((f) => ({ ...f, coverUrl: "" }))}>
+                <ImageButton title={translate("Xoá ảnh bìa")} onClick={() => setForm((f) => ({ ...f, coverUrl: "" }))}>
                   <Trash2 size={14} />
                 </ImageButton>
               )}
@@ -145,7 +146,7 @@ export default function MyProfile({ user, postCount, onUpdated, onOpenPerson, on
                 <button
                   type="button"
                   onClick={() => avatarInput.current.click()}
-                  title="Đổi ảnh đại diện"
+                  title={translate("Đổi ảnh đại diện")}
                   className="absolute inset-0 rounded-full flex items-center justify-center opacity-80 hover:opacity-100"
                   style={{ background: "rgba(28,37,65,0.45)", color: "#fff" }}
                 >
@@ -156,7 +157,7 @@ export default function MyProfile({ user, postCount, onUpdated, onOpenPerson, on
                 <button
                   type="button"
                   onClick={() => setForm((f) => ({ ...f, avatarUrl: "" }))}
-                  title="Xoá ảnh đại diện"
+                  title={translate("Xoá ảnh đại diện")}
                   className="absolute -bottom-1 -right-1 w-7 h-7 rounded-full flex items-center justify-center"
                   style={{ background: C.card, color: C.coral, border: `1px solid ${C.line}` }}
                 >
@@ -171,7 +172,7 @@ export default function MyProfile({ user, postCount, onUpdated, onOpenPerson, on
                 className="mt-3 flex items-center gap-1.5 text-sm font-semibold px-4 py-1.5 rounded-full hover:opacity-80"
                 style={{ background: C.card, color: C.ink, border: `1px solid ${C.ink}` }}
               >
-                <Pencil size={14} /> Chỉnh sửa hồ sơ
+                <Pencil size={14} /> {translate("Chỉnh sửa hồ sơ")}
               </button>
             )}
           </div>
@@ -179,7 +180,7 @@ export default function MyProfile({ user, postCount, onUpdated, onOpenPerson, on
           {editing ? (
             <div className="mt-4 space-y-3">
               <div>
-                <label className="text-xs font-medium" style={labelStyle}>Tên hiển thị</label>
+                <label className="text-xs font-medium" style={labelStyle}>{translate("Tên hiển thị")}</label>
                 <input value={form.name} onChange={set("name")} maxLength={50} className="mt-1 w-full px-3 py-2 rounded-lg text-sm outline-none" style={inputStyle} />
               </div>
               <div>
@@ -191,12 +192,12 @@ export default function MyProfile({ user, postCount, onUpdated, onOpenPerson, on
               </div>
               <div>
                 <label className="text-xs font-medium flex justify-between" style={labelStyle}>
-                  Giới thiệu <span style={{ color: C.mute }}>{form.bio.length}/160</span>
+                  {translate("Giới thiệu")} <span style={{ color: C.mute }}>{form.bio.length}/160</span>
                 </label>
-                <textarea value={form.bio} onChange={set("bio")} maxLength={160} rows={3} placeholder="Bạn đang học gì, quan tâm chủ đề nào?" className="mt-1 w-full px-3 py-2 rounded-lg text-sm outline-none resize-none" style={inputStyle} />
+                <textarea value={form.bio} onChange={set("bio")} maxLength={160} rows={3} placeholder={translate("Bạn đang học gì, quan tâm chủ đề nào?")} className="mt-1 w-full px-3 py-2 rounded-lg text-sm outline-none resize-none" style={inputStyle} />
               </div>
               <div>
-                <label className="text-xs font-medium" style={labelStyle}>Thông tin cá nhân</label>
+                <label className="text-xs font-medium" style={labelStyle}>{translate("Thông tin cá nhân")}</label>
                 <div className="mt-1">
                   <RoleFields
                     value={{ birthDate: form.birthDate, gender: form.gender, school: form.school, role: form.role, teachingSubjects: form.teachingSubjects }}
@@ -214,7 +215,7 @@ export default function MyProfile({ user, postCount, onUpdated, onOpenPerson, on
                   className="flex items-center gap-1.5 text-sm font-semibold px-4 py-1.5 rounded-full hover:opacity-80"
                   style={{ color: C.ink, border: `1px solid ${C.line}` }}
                 >
-                  <X size={14} /> Huỷ
+                  <X size={14} /> {translate("Huỷ")}
                 </button>
                 <button
                   onClick={save}
@@ -222,7 +223,7 @@ export default function MyProfile({ user, postCount, onUpdated, onOpenPerson, on
                   className="flex items-center gap-1.5 text-sm font-semibold px-4 py-1.5 rounded-full hover:opacity-90 disabled:opacity-50"
                   style={{ background: C.ink, color: C.paper }}
                 >
-                  {saving ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />} Lưu
+                  {saving ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />} {translate("Lưu")}
                 </button>
               </div>
             </div>
@@ -239,27 +240,27 @@ export default function MyProfile({ user, postCount, onUpdated, onOpenPerson, on
           {(user.birthDate || user.gender) && (
             <div className="mt-1.5 flex items-center gap-1.5 flex-wrap text-xs" style={{ fontFamily: "'Inter', sans-serif", color: C.mute }}>
               <Lock size={11} />
-              {user.birthDate && <span>Sinh ngày {new Date(user.birthDate).toLocaleDateString("vi-VN", { timeZone: "UTC" })}</span>}
+              {user.birthDate && <span>{translate("Sinh ngày")} {new Date(user.birthDate).toLocaleDateString("vi-VN", { timeZone: "UTC" })}</span>}
               {user.birthDate && user.gender && <span>·</span>}
               {user.gender && <span>{GENDERS[user.gender]}</span>}
-              <span>· chỉ bạn thấy</span>
+              <span>{translate("· chỉ bạn thấy")}</span>
             </div>
           )}
           {user.role === "giang_vien" && user.teachingSubjects?.length > 0 && (
             <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs" style={{ fontFamily: "'Inter', sans-serif", color: C.mute }}>
-              Giảng dạy: {user.teachingSubjects.map((s) => <SubjectTag key={s} name={s} />)}
+              {translate("Giảng dạy:")} {user.teachingSubjects.map((s) => <SubjectTag key={s} name={s} />)}
             </div>
           )}
               <div className="text-sm" style={{ color: C.mute, fontFamily: "'IBM Plex Mono', monospace" }}>
                 @{user.handle}
               </div>
               <p className="mt-3 text-sm whitespace-pre-line" style={{ color: user.bio ? C.ink2 : C.mute, fontFamily: "'Inter', sans-serif" }}>
-                {user.bio || "Chưa có giới thiệu."}
+                {user.bio || translate("Chưa có giới thiệu.")}
               </p>
               <div className="flex items-center gap-5 text-sm mt-4 flex-wrap" style={{ fontFamily: "'Inter', sans-serif", color: C.ink2 }}>
-                <span><b>{postCount}</b> bài viết</span>
+                <span><b>{postCount}</b> {translate("bài viết")}</span>
                 <button onClick={() => setFriendsModalTab("friends")} className="hover:underline">
-                  <b>{friendCount}</b> bạn bè
+                  <b>{friendCount}</b> {translate("bạn bè")}
                 </button>
                 {incomingCount > 0 && (
                   <button
@@ -268,7 +269,7 @@ export default function MyProfile({ user, postCount, onUpdated, onOpenPerson, on
                     style={{ background: `${alpha(C.coral, "1a")}`, color: C.coral }}
                   >
                     <span className="w-1.5 h-1.5 rounded-full" style={{ background: C.coral }} />
-                    {incomingCount} lời mời kết bạn
+                    {incomingCount} {translate("lời mời kết bạn")}
                   </button>
                 )}
               </div>

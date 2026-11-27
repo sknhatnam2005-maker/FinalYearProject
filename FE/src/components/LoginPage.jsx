@@ -5,7 +5,7 @@ import {
 } from "lucide-react";
 import { C, FONTS, alpha, BRAND } from "../constants";
 import { api, saveToken } from "../api";
-import { useT, LanguageToggle } from "../i18n";
+import { translate, useT, LanguageToggle } from "../i18n";
 import RoleFields, { roleFieldsError } from "./RoleFields";
 import GoogleButton from "./GoogleButton";
 
@@ -13,10 +13,10 @@ const font = { fontFamily: "'Inter', sans-serif" };
 const serif = { fontFamily: "'Fraunces', serif" };
 
 const FEATURES = [
-  { icon: CheckCircle2, title: "Hỏi đáp có lời giải hay nhất", desc: "Câu hỏi đã giải quyết được đánh dấu ✓, không trôi mất như trên mạng xã hội." },
-  { icon: Library, title: "Thư viện tài liệu theo môn", desc: "Slide, đề thi, ghi chép lọc theo môn, giảng viên." },
-  { icon: Radio, title: "Lớp học trực tiếp", desc: "Livestream giảng bài, chia sẻ màn hình, trò chuyện cùng lúc." },
-  { icon: Users, title: "Kết nối bạn học", desc: "Tìm bạn dễ dàng." },
+  { icon: CheckCircle2, title: translate("Hỏi đáp có lời giải hay nhất"), desc: translate("Câu hỏi đã giải quyết được đánh dấu ✓, không trôi mất như trên mạng xã hội.") },
+  { icon: Library, title: translate("Thư viện tài liệu theo môn"), desc: translate("Slide, đề thi, ghi chép lọc theo môn, giảng viên.") },
+  { icon: Radio, title: translate("Lớp học trực tiếp"), desc: translate("Livestream giảng bài, chia sẻ màn hình, trò chuyện cùng lúc.") },
+  { icon: Users, title: translate("Kết nối bạn học"), desc: translate("Tìm bạn dễ dàng.") },
 ];
 
 // Ô nhập có nhãn + icon; viền đậm khi đang gõ, đỏ khi lỗi
@@ -50,10 +50,10 @@ function PasswordField({ label, value, onChange, placeholder, error, showStrengt
   const score = [value.length >= 8, /[a-z]/.test(value) && /[A-Z]/.test(value), /\d/.test(value), /[^\w\s]/.test(value)].filter(Boolean).length;
   const level = !value ? null : value.length < 6 ? 0 : score <= 1 ? 1 : score <= 2 ? 2 : 3;
   const LEVELS = [
-    { label: "Quá ngắn", color: C.coral },
-    { label: "Yếu", color: C.coral },
-    { label: "Trung bình", color: C.mustard },
-    { label: "Mạnh", color: C.green },
+    { label: translate("Quá ngắn"), color: C.coral },
+    { label: translate("Yếu"), color: C.coral },
+    { label: translate("Trung bình"), color: C.mustard },
+    { label: translate("Mạnh"), color: C.green },
   ];
 
   return (
@@ -109,7 +109,7 @@ function BrandPanel() {
         <div className="w-10 h-10 rounded-xl flex items-center justify-center" style={{ background: C.mustard }}>
           <BookOpen size={20} color={BRAND.navy} />
         </div>
-        <span style={{ ...serif, fontWeight: 700 }} className="text-2xl">Góc Học</span>
+        <span style={{ ...serif, fontWeight: 700 }} className="text-2xl">{translate("Góc Học")}</span>
       </div>
 
       <div className="relative my-10">
@@ -137,7 +137,7 @@ function BrandPanel() {
         </div>
       </div>
 
-      <div className="relative text-xs" style={{ ...font, color: "rgba(239,234,216,0.5)" }}>© {new Date().getFullYear()} Góc Học</div>
+      <div className="relative text-xs" style={{ ...font, color: "rgba(239,234,216,0.5)" }}>© {new Date().getFullYear()} {translate("Góc Học")}</div>
     </div>
   );
 }
@@ -243,19 +243,19 @@ function ForgotPassword({ initialEmail, onBack, onAuthed }) {
   const submit = (e) => {
     e.preventDefault();
     if (step === "email") {
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) return setError("Nhập đúng email bạn dùng để đăng ký");
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) return setError(translate("Nhập đúng email bạn dùng để đăng ký"));
       return sendCode();
     }
     if (step === "code") {
-      if (code.length !== 6) return setError("Mã xác nhận gồm 6 chữ số");
+      if (code.length !== 6) return setError(translate("Mã xác nhận gồm 6 chữ số"));
       return run(async () => {
         const r = await api.verifyResetCode(cleanEmail, code);
         setToken(r.token);
         setStep("password");
       });
     }
-    if (password.length < 6) return setError("Mật khẩu cần ít nhất 6 ký tự");
-    if (password !== confirm) return setError("Mật khẩu nhập lại không khớp");
+    if (password.length < 6) return setError(translate("Mật khẩu cần ít nhất 6 ký tự"));
+    if (password !== confirm) return setError(translate("Mật khẩu nhập lại không khớp"));
     run(async () => {
       const data = await api.resetPassword(token, password);
       saveToken(data.token);
@@ -265,9 +265,9 @@ function ForgotPassword({ initialEmail, onBack, onAuthed }) {
 
   const steps = ["email", "code", "password"];
   const TEXT = {
-    email: ["Quên mật khẩu", "Nhập email tài khoản của bạn, Góc Học sẽ gửi mã 6 số để đặt lại mật khẩu.", "Gửi mã"],
-    code: ["Nhập mã xác nhận", "Nhập mã 6 số vừa gửi tới {email}. Không thấy thì xem thêm mục Spam / Quảng cáo.", "Xác nhận"],
-    password: ["Đặt mật khẩu mới", "Đặt xong bạn sẽ được đăng nhập ngay.", "Đổi mật khẩu & đăng nhập"],
+    email: [translate("Quên mật khẩu"), translate("Nhập email tài khoản của bạn, Góc Học sẽ gửi mã 6 số để đặt lại mật khẩu."), translate("Gửi mã")],
+    code: [translate("Nhập mã xác nhận"), translate("Nhập mã 6 số vừa gửi tới {email}. Không thấy thì xem thêm mục Spam / Quảng cáo."), "Xác nhận"],
+    password: [translate("Đặt mật khẩu mới"), translate("Đặt xong bạn sẽ được đăng nhập ngay."), translate("Đổi mật khẩu & đăng nhập")],
   };
   const [title, subtitle, action] = TEXT[step].map((x) => t(x, { email: cleanEmail }));
 
@@ -337,14 +337,14 @@ function ForgotPassword({ initialEmail, onBack, onAuthed }) {
 
         {step === "password" && (
           <>
-            <PasswordField label="Mật khẩu mới" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Ít nhất 6 ký tự" autoComplete="new-password" showStrength />
+            <PasswordField label={translate("Mật khẩu mới")} value={password} onChange={(e) => setPassword(e.target.value)} placeholder={translate("Ít nhất 6 ký tự")} autoComplete="new-password" showStrength />
             <PasswordField
-              label="Nhập lại mật khẩu mới"
+              label={translate("Nhập lại mật khẩu mới")}
               value={confirm}
               onChange={(e) => setConfirm(e.target.value)}
-              placeholder="Nhập lại để chắc chắn"
+              placeholder={translate("Nhập lại để chắc chắn")}
               autoComplete="new-password"
-              error={confirm && confirm !== password ? "Mật khẩu nhập lại không khớp" : ""}
+              error={confirm && confirm !== password ? translate("Mật khẩu nhập lại không khớp") : ""}
             />
           </>
         )}
@@ -368,7 +368,7 @@ function ForgotPassword({ initialEmail, onBack, onAuthed }) {
   );
 }
 
-const STEP_LABEL = { account: "Tài khoản", code: "Xác nhận email", info: "Thông tin cá nhân" };
+const STEP_LABEL = { account: translate("Tài khoản"), code: "Xác nhận email", info: translate("Thông tin cá nhân") };
 
 // Đăng ký: (1) tài khoản, (2) nhập mã gửi về email — chỉ khi BE bật gửi mã, (3) thông tin cá nhân + vai trò
 export default function LoginPage({ onAuthed }) {
@@ -438,18 +438,18 @@ export default function LoginPage({ onAuthed }) {
     e.preventDefault();
     setError("");
 
-    if (!isRegister && (!form.email.trim() || !form.password)) return setError("Vui lòng nhập email và mật khẩu");
+    if (!isRegister && (!form.email.trim() || !form.password)) return setError(translate("Vui lòng nhập email và mật khẩu"));
     if (isRegister && step === "account") {
-      if (!form.name.trim()) return setError("Vui lòng nhập họ tên");
-      if (form.handle.length < 3) return setError("Username cần ít nhất 3 ký tự");
-      if (form.password.length < 6) return setError("Mật khẩu cần ít nhất 6 ký tự");
-      if (mismatch) return setError("Mật khẩu nhập lại không khớp");
+      if (!form.name.trim()) return setError(translate("Vui lòng nhập họ tên"));
+      if (form.handle.length < 3) return setError(translate("Username cần ít nhất 3 ký tự"));
+      if (form.password.length < 6) return setError(translate("Mật khẩu cần ít nhất 6 ký tự"));
+      if (mismatch) return setError(translate("Mật khẩu nhập lại không khớp"));
       // Kiểm tra lại lần cuối (người dùng có thể bấm trước khi kết quả kiểm tra lúc gõ kịp về)
       setLoading(true);
       try {
         const r = await api.checkAccount({ email: form.email.trim(), handle: form.handle });
-        if (!r.email?.valid) return setError("Email không hợp lệ");
-        if (r.email.taken) return setError(r.email.google ? "Email này đã đăng ký bằng Google. Hãy bấm \"Tiếp tục với Google\" để đăng nhập." : "Email này đã được đăng ký. Hãy đăng nhập hoặc dùng email khác.");
+        if (!r.email?.valid) return setError(translate("Email không hợp lệ"));
+        if (r.email.taken) return setError(r.email.google ? translate("Email này đã đăng ký bằng Google. Hãy bấm \"Tiếp tục với Google\" để đăng nhập.") : translate("Email này đã được đăng ký. Hãy đăng nhập hoặc dùng email khác."));
         if (r.email.domainOk === false) return setError(r.email.reason);
         if (r.handle?.taken) return setError(t("@{handle} đã có người dùng, hãy chọn username khác", { handle: form.handle }));
         if (verified?.email === cleanEmail) return setStep("info");
@@ -463,7 +463,7 @@ export default function LoginPage({ onAuthed }) {
       return;
     }
     if (isRegister && step === "code") {
-      if (code.length !== 6) return setError("Mã xác nhận gồm 6 chữ số");
+      if (code.length !== 6) return setError(translate("Mã xác nhận gồm 6 chữ số"));
       setLoading(true);
       try {
         const { token } = await api.verifyEmailCode(cleanEmail, code);
@@ -512,15 +512,15 @@ export default function LoginPage({ onAuthed }) {
     }
   };
 
-  const title = t(!isRegister ? "Chào mừng trở lại 👋" : { account: "Tạo tài khoản", code: "Xác nhận email", info: "Giới thiệu về bạn" }[step]);
+  const title = t(!isRegister ? translate("Chào mừng trở lại 👋") : { account: translate("Tạo tài khoản"), code: "Xác nhận email", info: translate("Giới thiệu về bạn") }[step]);
   const subtitle = t(
     !isRegister
-      ? "Đăng nhập để tiếp tục học cùng cộng đồng."
+      ? translate("Đăng nhập để tiếp tục học cùng cộng đồng.")
       : step === "account"
-      ? "Chỉ mất một phút, miễn phí."
+      ? translate("Chỉ mất một phút, miễn phí.")
       : step === "code"
-      ? "Nhập mã 6 số vừa gửi tới {email}. Không thấy thì xem thêm mục Spam / Quảng cáo."
-      : "Giúp Góc Học gợi ý đúng môn học cho bạn.",
+      ? translate("Nhập mã 6 số vừa gửi tới {email}. Không thấy thì xem thêm mục Spam / Quảng cáo.")
+      : translate("Giúp Góc Học gợi ý đúng môn học cho bạn."),
     { email: cleanEmail }
   );
 
@@ -536,7 +536,7 @@ export default function LoginPage({ onAuthed }) {
             <div className="w-9 h-9 rounded-lg flex items-center justify-center" style={{ background: C.ink }}>
               <BookOpen size={18} color={C.paper} />
             </div>
-            <span style={{ ...serif, color: C.ink, fontWeight: 700 }} className="text-2xl">Góc Học</span>
+            <span style={{ ...serif, color: C.ink, fontWeight: 700 }} className="text-2xl">{translate("Góc Học")}</span>
           </div>
 
           <div className="w-full max-w-md flex justify-end mb-2">
@@ -602,7 +602,7 @@ export default function LoginPage({ onAuthed }) {
                     <input value={form.email} onChange={update("email")} type="email" placeholder="ban@email.com" autoComplete="email" required className={inputCls} style={{ ...font, color: C.ink }} />
                   </Field>
                   <div>
-                    <PasswordField label="Mật khẩu" value={form.password} onChange={update("password")} placeholder="Nhập mật khẩu" autoComplete="current-password" />
+                    <PasswordField label={translate("Mật khẩu")} value={form.password} onChange={update("password")} placeholder={translate("Nhập mật khẩu")} autoComplete="current-password" />
                     <div className="flex justify-end mt-1.5">
                       <button
                         type="button"
@@ -622,13 +622,13 @@ export default function LoginPage({ onAuthed }) {
 
               {isRegister && step === "account" && (
                 <>
-                  <Field label="Họ và tên" icon={User}>
+                  <Field label={translate("Họ và tên")} icon={User}>
                     <input value={form.name} onChange={update("name")} placeholder={t("Nguyễn Văn A")} maxLength={50} autoComplete="name" className={inputCls} style={{ ...font, color: C.ink }} />
                   </Field>
                   <Field
                     label="Username"
                     icon={AtSign}
-                    hint="Bạn bè tìm bạn bằng @username này. Chữ không dấu, số, dấu chấm, gạch dưới."
+                    hint={translate("Bạn bè tìm bạn bằng @username này. Chữ không dấu, số, dấu chấm, gạch dưới.")}
                     error={handleState?.taken ? t("@{handle} đã có người dùng, hãy chọn username khác", { handle: form.handle }) : ""}
                     right={<AvailabilityIcon state={handleState} />}
                   >
@@ -648,7 +648,7 @@ export default function LoginPage({ onAuthed }) {
                     right={<AvailabilityIcon state={emailState} />}
                     error={
                       emailState?.valid === false ? (
-                        "Email không hợp lệ"
+                        translate("Email không hợp lệ")
                       ) : emailState?.taken ? (
                         emailState.google ? (
                           <>{t("Email này đã đăng ký bằng Google. Bấm \"Tiếp tục với Google\" ở dưới để đăng nhập.")}</>
@@ -686,14 +686,14 @@ export default function LoginPage({ onAuthed }) {
                   >
                     <input value={form.email} onChange={update("email")} type="email" placeholder="ban@email.com" autoComplete="email" className={inputCls} style={{ ...font, color: C.ink }} />
                   </Field>
-                  <PasswordField label="Mật khẩu" value={form.password} onChange={update("password")} placeholder="Ít nhất 6 ký tự" autoComplete="new-password" showStrength />
+                  <PasswordField label={translate("Mật khẩu")} value={form.password} onChange={update("password")} placeholder={translate("Ít nhất 6 ký tự")} autoComplete="new-password" showStrength />
                   <PasswordField
-                    label="Nhập lại mật khẩu"
+                    label={translate("Nhập lại mật khẩu")}
                     value={form.confirm}
                     onChange={update("confirm")}
-                    placeholder="Nhập lại mật khẩu"
+                    placeholder={translate("Nhập lại mật khẩu")}
                     autoComplete="new-password"
-                    error={mismatch ? "Mật khẩu nhập lại không khớp" : ""}
+                    error={mismatch ? translate("Mật khẩu nhập lại không khớp") : ""}
                   />
                 </>
               )}
@@ -734,7 +734,7 @@ export default function LoginPage({ onAuthed }) {
                 style={{ background: C.ink, color: C.paper, boxShadow: "0 6px 16px rgba(28,37,65,0.2)", ...font }}
               >
                 {loading && <Loader2 size={15} className="animate-spin" />}
-                {t(!isRegister ? "Đăng nhập" : { account: "Tiếp tục", code: "Xác nhận", info: "Tạo tài khoản" }[step])}
+                {t(!isRegister ? translate("Đăng nhập") : { account: translate("Tiếp tục"), code: "Xác nhận", info: translate("Tạo tài khoản") }[step])}
                 {isRegister && step === "account" && !loading && <ArrowRight size={15} />}
               </button>
             </form>

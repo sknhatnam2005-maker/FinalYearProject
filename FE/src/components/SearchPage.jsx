@@ -9,12 +9,13 @@ import RoleBadge from "./RoleBadge";
 import FriendButton from "./FriendButton";
 import { AskAIButton } from "./Assistant";
 
+import { translate } from "../i18n";
 const font = { fontFamily: "'Inter', sans-serif" };
 const mono = { fontFamily: "'IBM Plex Mono', monospace" };
 
 const TABS = [
-  { key: "posts", label: "Bài viết", icon: FileText },
-  { key: "people", label: "Mọi người", icon: Users },
+  { key: "posts", label: translate("Bài viết"), icon: FileText },
+  { key: "people", label: translate("Mọi người"), icon: Users },
   { key: "tags", label: "Hashtag", icon: Hash },
 ];
 
@@ -121,7 +122,7 @@ export default function SearchPage({ query, currentUser, onSearch, onOpenTopic, 
             className="flex items-center gap-1.5 text-sm font-semibold px-4 py-2 rounded-full disabled:opacity-50"
             style={{ ...font, background: C.card, color: C.ink, border: `1px solid ${C.line}` }}
           >
-            {loadingMore && <Loader2 size={14} className="animate-spin" />} Xem thêm
+            {loadingMore && <Loader2 size={14} className="animate-spin" />} {translate("Xem thêm")}
           </button>
         </div>
       )}
@@ -129,8 +130,8 @@ export default function SearchPage({ query, currentUser, onSearch, onOpenTopic, 
   ) : (
     <EmptyState
       icon={isTag ? Hash : Search}
-      title={isTag ? "Chưa có bài viết nào với hashtag này" : "Không tìm thấy bài viết"}
-      body={isTag ? `Hãy là người đầu tiên đăng bài có ${q}!` : "Thử từ khoá khác, hoặc gõ ít chữ hơn. Không cần gõ dấu."}
+      title={isTag ? translate("Chưa có bài viết nào với hashtag này") : translate("Không tìm thấy bài viết")}
+      body={isTag ? translate("Hãy là người đầu tiên đăng bài có {q}!", { q }) : translate("Thử từ khoá khác, hoặc gõ ít chữ hơn. Không cần gõ dấu.")}
     />
   );
 
@@ -147,13 +148,13 @@ export default function SearchPage({ query, currentUser, onSearch, onOpenTopic, 
                 #{tagInfo?.tag || q.slice(1)}
               </div>
               <div className="text-xs" style={{ ...mono, color: C.mute }}>
-                {loading ? "Đang tải..." : `${tagInfo?.total ?? 0} bài viết`}
+                {loading ? translate("Đang tải...") : translate("{v} bài viết", { v: tagInfo?.total ?? 0 })}
               </div>
             </div>
           </div>
         ) : (
           <>
-            <div className="text-xs mb-0.5" style={{ ...mono, color: C.mute }}>Kết quả tìm kiếm cho</div>
+            <div className="text-xs mb-0.5" style={{ ...mono, color: C.mute }}>{translate("Kết quả tìm kiếm cho")}</div>
             <div className="text-xl break-words" style={{ fontFamily: "'Fraunces', serif", color: C.ink, fontWeight: 700 }}>
               "{q}"
             </div>
@@ -162,8 +163,8 @@ export default function SearchPage({ query, currentUser, onSearch, onOpenTopic, 
       </div>
 
       {!isTag && (
-        <AskAIButton className="w-full justify-center py-2.5" prompt={`Giải thích và tìm trên Góc Học về "${q}"`} context={{ search: q }}>
-          Hỏi trợ lý AI về “{q}”
+        <AskAIButton className="w-full justify-center py-2.5" prompt={translate("Giải thích và tìm trên Góc Học về \"{q}\"", { q })} context={{ search: q }}>
+          {translate("Hỏi trợ lý AI về “")}{q}”
         </AskAIButton>
       )}
 
@@ -215,7 +216,7 @@ export default function SearchPage({ query, currentUser, onSearch, onOpenTopic, 
             ))}
           </div>
         ) : (
-          <EmptyState icon={Users} title="Không tìm thấy người dùng" body={`Không có ai tên hoặc username khớp với "${q}".`} />
+          <EmptyState icon={Users} title={translate("Không tìm thấy người dùng")} body={translate("Không có ai tên hoặc username khớp với \"{q}\".", { q })} />
         )
       ) : tags.length ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -231,13 +232,13 @@ export default function SearchPage({ query, currentUser, onSearch, onOpenTopic, 
               </span>
               <span className="min-w-0">
                 <span className="block text-sm font-semibold truncate" style={{ ...font, color: C.ink }}>#{t.tag}</span>
-                <span className="block text-xs" style={{ ...mono, color: C.mute }}>{t.count} bài viết</span>
+                <span className="block text-xs" style={{ ...mono, color: C.mute }}>{t.count} {translate("bài viết")}</span>
               </span>
             </button>
           ))}
         </div>
       ) : (
-        <EmptyState icon={Hash} title="Không có hashtag phù hợp" body={`Chưa có hashtag nào chứa "${q}".`} />
+        <EmptyState icon={Hash} title={translate("Không có hashtag phù hợp")} body={translate("Chưa có hashtag nào chứa \"{q}\".", { q })} />
       )}
     </div>
   );

@@ -250,7 +250,7 @@ export default function MessagesPage({ currentUser, initialPerson, onUnreadChang
       );
       setConversations((cs) => {
         const rest = cs.filter((c) => targetOf(c)._id !== selected._id);
-        return [{ [selected.isGroup ? "group" : "user"]: selected, lastMessage: content || (media.kind === "gif" ? "[GIF]" : "[Ảnh]"), lastFromMe: true, lastAt: saved.createdAt, unread: 0 }, ...rest];
+        return [{ [selected.isGroup ? "group" : "user"]: selected, lastMessage: content || (media.kind === "gif" ? "[GIF]" : translate("[Ảnh]")), lastFromMe: true, lastAt: saved.createdAt, unread: 0 }, ...rest];
       });
     } catch {
       setMessages((ms) => ms.map((m) => (m._id === tempId ? { ...m, pending: false, failed: true } : m)));

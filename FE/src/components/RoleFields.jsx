@@ -4,7 +4,7 @@ import { C, alpha } from "../constants";
 import { api } from "../api";
 import { ROLES, GENDERS, suggestRole, roleAgeError, ageFromBirthDate } from "../roles";
 import BirthDateInput from "./BirthDateInput";
-import { useT } from "../i18n";
+import { translate, useT } from "../i18n";
 import { subjectColor } from "../data";
 
 const font = { fontFamily: "'Inter', sans-serif" };
@@ -197,11 +197,11 @@ export default function RoleFields({ value, onChange }) {
 
 // Kiểm tra phía FE trước khi gửi (BE vẫn kiểm tra lại)
 export function roleFieldsError({ birthDate, gender, role, teachingSubjects }) {
-  if (!birthDate) return "Vui lòng chọn đủ ngày, tháng, năm sinh";
-  if (!gender) return "Vui lòng chọn giới tính";
-  if (!role) return "Vui lòng chọn vai trò";
+  if (!birthDate) return translate("Vui lòng chọn đủ ngày, tháng, năm sinh");
+  if (!gender) return translate("Vui lòng chọn giới tính");
+  if (!role) return translate("Vui lòng chọn vai trò");
   const ageErr = roleAgeError(role, ageFromBirthDate(birthDate));
   if (ageErr) return ageErr;
-  if (role === "giang_vien" && !teachingSubjects.length) return "Giảng viên cần chọn ít nhất 1 môn giảng dạy";
+  if (role === "giang_vien" && !teachingSubjects.length) return translate("Giảng viên cần chọn ít nhất 1 môn giảng dạy");
   return "";
 }

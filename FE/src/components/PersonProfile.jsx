@@ -12,6 +12,7 @@ import { SubjectStrengths } from "./Reputation";
 import PostCard from "./PostCard";
 import { usePresence, WithPresence, PRESENCE, lastActiveText } from "./Presence";
 
+import { translate } from "../i18n";
 // person có thể là user thật (có _id) hoặc chỉ có handle (vd. từ link) → tra ra user thật
 export default function PersonProfile({ person, currentUser, onBack, onMessage, postProps }) {
   const [profile, setProfile] = useState(null);
@@ -46,7 +47,7 @@ export default function PersonProfile({ person, currentUser, onBack, onMessage, 
       className="absolute top-3 left-3 flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full hover:opacity-80"
       style={{ color: "#fff", background: "rgba(28,37,65,0.45)", fontFamily: "'IBM Plex Mono', monospace" }}
     >
-      <ArrowLeft size={14} /> Quay lại
+      <ArrowLeft size={14} /> {translate("Quay lại")}
     </button>
   );
 
@@ -55,7 +56,7 @@ export default function PersonProfile({ person, currentUser, onBack, onMessage, 
       <div className="rounded-2xl overflow-hidden" style={{ background: C.card, border: `1px solid ${C.line}` }}>
         <div className="h-16 relative" style={{ background: C.ink }}>{backButton}</div>
         <div className="p-5">
-          <EmptyState icon={UserX} title="Không tìm thấy người dùng" body={error} />
+          <EmptyState icon={UserX} title={translate("Không tìm thấy người dùng")} body={error} />
         </div>
       </div>
     );
@@ -97,7 +98,7 @@ export default function PersonProfile({ person, currentUser, onBack, onMessage, 
                   className="flex items-center gap-1.5 text-sm font-semibold px-4 py-1.5 rounded-full hover:opacity-80"
                   style={{ background: C.card, color: C.ink, border: `1px solid ${C.ink}` }}
                 >
-                  <MessageCircle size={15} /> Nhắn tin
+                  <MessageCircle size={15} /> {translate("Nhắn tin")}
                 </button>
                 <FriendButton
                   userId={profile._id}
@@ -125,7 +126,7 @@ export default function PersonProfile({ person, currentUser, onBack, onMessage, 
           )}
           {profile.role === "giang_vien" && profile.teachingSubjects?.length > 0 && (
             <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs" style={{ fontFamily: "'Inter', sans-serif", color: C.mute }}>
-              Giảng dạy: {profile.teachingSubjects.map((s) => <SubjectTag key={s} name={s} />)}
+              {translate("Giảng dạy:")} {profile.teachingSubjects.map((s) => <SubjectTag key={s} name={s} />)}
             </div>
           )}
           <div className="text-sm" style={{ color: C.mute, fontFamily: "'IBM Plex Mono', monospace" }}>
@@ -144,23 +145,23 @@ export default function PersonProfile({ person, currentUser, onBack, onMessage, 
           )}
           {profile.friendStatus === "incoming" && (
             <div className="mt-3 text-xs px-3 py-2 rounded-lg" style={{ background: C.highlight, color: C.ink2, fontFamily: "'Inter', sans-serif" }}>
-              {profile.name} đã gửi cho bạn lời mời kết bạn.
+              {profile.name} {translate("đã gửi cho bạn lời mời kết bạn.")}
             </div>
           )}
 
           <div className="flex gap-5 text-sm mt-4" style={{ fontFamily: "'Inter', sans-serif", color: C.ink2 }}>
-            <span><b>{profile.postCount}</b> bài viết</span>
-            <span><b>{profile.friendCount}</b> bạn bè</span>
+            <span><b>{profile.postCount}</b> {translate("bài viết")}</span>
+            <span><b>{profile.friendCount}</b> {translate("bạn bè")}</span>
           </div>
           <SubjectStrengths userId={profile._id} name={profile.name} onOpenTopic={postProps?.onOpenTopic} />
         </div>
       </div>
 
-      <SectionLabel>Bài viết của {profile.name}</SectionLabel>
+      <SectionLabel>{translate("Bài viết của")} {profile.name}</SectionLabel>
       {posts.length ? (
         posts.map((p) => <PostCard key={p._id} post={p} currentUser={currentUser} {...postProps} />)
       ) : (
-        <EmptyState icon={BookOpen} title="Chưa có bài viết nào" body={`${profile.name} chưa đăng bài viết nào.`} />
+        <EmptyState icon={BookOpen} title={translate("Chưa có bài viết nào")} body={translate("{name} chưa đăng bài viết nào.", { name: profile.name })} />
       )}
     </div>
   );

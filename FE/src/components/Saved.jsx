@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from "react";
-import { translate as tt } from "../i18n";
+import { translate, translate as tt } from "../i18n";
 import { Bookmark, NotebookPen, X, Loader2, Plus, Trash2 } from "lucide-react";
 import { C, alpha } from "../constants";
 import { api } from "../api";
@@ -279,7 +279,7 @@ export function SaveButton({ postId, subject, withLabel = true, size = 16, class
       style={{ color: saved ? C.mustard : C.mute, fontFamily: "'Inter', sans-serif" }}
     >
       {hasNote ? <NotebookPen size={size} /> : <Bookmark size={size} fill={saved ? C.mustard : "none"} />}
-      {withLabel && tt(saved ? (hasNote ? "Có ghi chú" : "Đã lưu") : "Lưu")}
+      {withLabel && tt(saved ? (hasNote ? translate("Có ghi chú") : translate("Đã lưu")) : translate("Lưu"))}
     </button>
   );
 }

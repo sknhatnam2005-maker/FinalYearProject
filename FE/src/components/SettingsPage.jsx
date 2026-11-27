@@ -3,7 +3,7 @@ import { Settings, Sun, Moon, Monitor, Type, Bell, BellOff, Lock, KeyRound, Eye,
 import { C, alpha } from "../constants";
 import { api } from "../api";
 import { loadFontScale, applyFontScale } from "../theme";
-import { useLang, LANGUAGES } from "../i18n";
+import { translate, useLang, LANGUAGES } from "../i18n";
 import { VISIBILITY, loadLastVisibility, saveLastVisibility } from "./VisibilityPicker";
 import { useAssistant } from "./Assistant";
 
@@ -12,26 +12,26 @@ const mono = { fontFamily: "'IBM Plex Mono', monospace" };
 const serif = { fontFamily: "'Fraunces', serif", color: C.ink };
 
 const THEMES = [
-  { key: "light", label: "Sáng", icon: Sun },
-  { key: "dark", label: "Tối", icon: Moon },
-  { key: "system", label: "Theo máy", icon: Monitor },
+  { key: "light", label: translate("Sáng"), icon: Sun },
+  { key: "dark", label: translate("Tối"), icon: Moon },
+  { key: "system", label: translate("Theo máy"), icon: Monitor },
 ];
 
 const SCALES = [
-  { key: "sm", label: "Nhỏ", px: 13 },
-  { key: "md", label: "Vừa", px: 15 },
-  { key: "lg", label: "Lớn", px: 17 },
-  { key: "xl", label: "Rất lớn", px: 19 },
+  { key: "sm", label: translate("Nhỏ"), px: 13 },
+  { key: "md", label: translate("Vừa"), px: 15 },
+  { key: "lg", label: translate("Lớn"), px: 17 },
+  { key: "xl", label: translate("Rất lớn"), px: 19 },
 ];
 
 // Mỗi nhóm bật/tắt gồm một hoặc vài loại thông báo ở BE. Thông báo kiểm duyệt luôn bật nên không có ở đây.
 const NOTIFY_GROUPS = [
-  { key: "like", types: ["like"], label: "Lượt thích", desc: "Khi có người thích bài viết của bạn" },
-  { key: "comment", types: ["comment", "answer_accepted"], label: "Bình luận & lời giải", desc: "Bình luận mới trên bài của bạn, câu trả lời được chọn là lời giải" },
-  { key: "social", types: ["follow", "friend_request", "friend_accept"], label: "Bạn bè & theo dõi", desc: "Lời mời kết bạn, chấp nhận kết bạn, người theo dõi mới" },
-  { key: "live", types: ["live"], label: "Phát trực tiếp", desc: "Khi bạn bè bắt đầu phát trực tiếp" },
-  { key: "srs", types: ["srs_due"], label: "Nhắc ôn thẻ", desc: "Nhắc mỗi ngày khi có thẻ ôn tập đến hạn" },
-  { key: "quiz", types: ["quiz_attached"], label: "Quiz mới cho tài liệu", desc: "Khi có quiz được gắn vào tài liệu của bạn" },
+  { key: "like", types: ["like"], label: translate("Lượt thích"), desc: translate("Khi có người thích bài viết của bạn") },
+  { key: "comment", types: ["comment", "answer_accepted"], label: translate("Bình luận & lời giải"), desc: translate("Bình luận mới trên bài của bạn, câu trả lời được chọn là lời giải") },
+  { key: "social", types: ["follow", "friend_request", "friend_accept"], label: translate("Bạn bè & theo dõi"), desc: translate("Lời mời kết bạn, chấp nhận kết bạn, người theo dõi mới") },
+  { key: "live", types: ["live"], label: translate("Phát trực tiếp"), desc: translate("Khi bạn bè bắt đầu phát trực tiếp") },
+  { key: "srs", types: ["srs_due"], label: translate("Nhắc ôn thẻ"), desc: translate("Nhắc mỗi ngày khi có thẻ ôn tập đến hạn") },
+  { key: "quiz", types: ["quiz_attached"], label: translate("Quiz mới cho tài liệu"), desc: translate("Khi có quiz được gắn vào tài liệu của bạn") },
 ];
 
 function Section({ icon: Icon, title, desc, children }) {
@@ -263,7 +263,7 @@ function AssistantSettings() {
             <Segmented
               options={[
                 { key: "auto", label: t("Theo giao diện"), emoji: "🌐" },
-                { key: "vi", label: "Tiếng Việt", emoji: "VI" },
+                { key: "vi", label: translate("Tiếng Việt"), emoji: "VI" },
                 { key: "en", label: "English", emoji: "EN" },
               ]}
               value={a.prefs.answerLang}

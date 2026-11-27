@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { translate as tt } from "../i18n";
+import { translate, translate as tt } from "../i18n";
 import { UserPlus, UserCheck, Clock, Loader2, Check, X } from "lucide-react";
 import { C } from "../constants";
 import { api } from "../api";
