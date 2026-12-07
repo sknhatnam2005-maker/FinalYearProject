@@ -147,7 +147,7 @@ export default function RoleFields({ value, onChange }) {
 
       <div>
         <div className={labelCls} style={{ ...font, color: C.ink2 }}>
-          {t("Trường")} <span style={{ color: C.mute, fontWeight: 400 }}>({t("không bắt buộc")})</span>
+          {t("Trường")} <span style={{ color: C.mute, fontWeight: 400 }}></span>
         </div>
         <input
           value={value.school || ""}
