@@ -157,7 +157,6 @@ app.post("/api/auth/register", async (req, res) => {
     if (!HANDLE_RE.test(handle)) return res.status(400).json({ message: HANDLE_RULE });
     if (rejectProfanity(res, name, handle, req.body.school)) return;
     if (!req.body.birthDate) return res.status(400).json({ message: "Vui lòng nhập ngày sinh" });
-    if (!req.body.gender) return res.status(400).json({ message: "Vui lòng chọn giới tính" });
     const roleCheck = await validateRole(req.body);
     if (roleCheck.error) return res.status(400).json({ message: roleCheck.error });
     const personal = validatePersonal(req.body);

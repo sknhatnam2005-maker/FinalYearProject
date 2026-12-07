@@ -5,7 +5,7 @@ import { api } from "../api";
 import RoleFields, { roleFieldsError } from "./RoleFields";
 
 import { translate } from "../i18n";
-// Tài khoản tạo trước khi có các trường này: bắt buộc bổ sung ngày sinh, giới tính, vai trò trước khi dùng tiếp
+// Tài khoản tạo trước khi có các trường này: bắt buộc bổ sung ngày sinh, vai trò trước khi dùng tiếp (giới tính không bắt buộc)
 export default function CompleteProfileModal({ user, onDone, onLogout }) {
   const [info, setInfo] = useState({
     birthDate: user.birthDate ? String(user.birthDate).slice(0, 10) : "",

@@ -124,7 +124,9 @@ export default function RoleFields({ value, onChange }) {
       </div>
 
       <div>
-        <div className={labelCls} style={{ ...font, color: C.ink2 }}>{t("Giới tính")}</div>
+        <div className={labelCls} style={{ ...font, color: C.ink2 }}>
+          {t("Giới tính")} <span style={{ color: C.mute, fontWeight: 400 }}>({t("không bắt buộc")})</span>
+        </div>
         <div className="grid grid-cols-3 gap-2">
           {Object.entries(GENDERS).map(([key, label]) => {
             const active = value.gender === key;
@@ -132,7 +134,7 @@ export default function RoleFields({ value, onChange }) {
               <button
                 type="button"
                 key={key}
-                onClick={() => set({ gender: key })}
+                onClick={() => set({ gender: active ? "" : key })} // bấm lại để bỏ chọn
                 className="py-2 rounded-xl text-sm font-medium"
                 style={{ ...font, background: active ? C.ink : C.card, color: active ? C.paper : C.ink2, border: `1px solid ${active ? C.ink : C.line}` }}
               >
@@ -196,9 +198,8 @@ export default function RoleFields({ value, onChange }) {
 }
 
 // Kiểm tra phía FE trước khi gửi (BE vẫn kiểm tra lại)
-export function roleFieldsError({ birthDate, gender, role, teachingSubjects }) {
+export function roleFieldsError({ birthDate, role, teachingSubjects }) {
   if (!birthDate) return translate("Vui lòng chọn đủ ngày, tháng, năm sinh");
-  if (!gender) return translate("Vui lòng chọn giới tính");
   if (!role) return translate("Vui lòng chọn vai trò");
   const ageErr = roleAgeError(role, ageFromBirthDate(birthDate));
   if (ageErr) return ageErr;

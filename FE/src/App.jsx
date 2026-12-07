@@ -538,7 +538,7 @@ export default function GocHoc() {
     <AssistantProvider currentUser={currentUser} pageContext={assistantContext} onNavigate={navigateFromAssistant}>
     <div style={{ background: C.paper, minHeight: "100vh" }}>
       <style>{FONTS}</style>
-      {(!currentUser.role || !currentUser.birthDate || !currentUser.gender) && (
+      {(!currentUser.role || !currentUser.birthDate) && (
         <CompleteProfileModal user={currentUser} onDone={setCurrentUser} onLogout={handleLogout} />
       )}
 

@@ -360,7 +360,6 @@ export const EN = {
   "Tháng {m}": "Month {m}",
   "Năm": "Year",
   "Vui lòng chọn đủ ngày, tháng, năm sinh": "Please choose your full date of birth",
-  "Vui lòng chọn giới tính": "Please choose your gender",
   "Vui lòng chọn vai trò": "Please choose your role",
   "Giảng viên cần chọn ít nhất 1 môn giảng dạy": "Lecturers need to choose at least 1 subject",
 
